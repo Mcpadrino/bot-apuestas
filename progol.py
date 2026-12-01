@@ -44,7 +44,9 @@ LIGAS = ["fifa.friendly", "fifa.worldq.uefa", "fifa.worldq.concacaf", "fifa.worl
          "mex.1", "mex.2", "usa.1", "eng.1", "eng.2", "esp.1", "esp.2", "ita.1", "ita.2", "ger.1", "ger.2", "fra.1", "fra.2",
          "por.1", "ned.1", "bel.1", "sco.1", "tur.1", "bra.1", "bra.2", "arg.1", "col.1", "chi.1", "uru.1", "par.1", "ecu.1", "per.1",
          "jpn.1", "kor.1", "chn.1", "ksa.1", "aus.1", "uefa.champions", "uefa.wchampions", "uefa.europa", "uefa.europa.conf",
-         "conmebol.libertadores", "conmebol.sudamericana", "concacaf.champions"]
+         "conmebol.libertadores", "conmebol.sudamericana", "concacaf.champions",
+         # copas nacionales: entre semana la Media Semana suele traer partidos de copa
+         "ger.dfb_pokal", "esp.copa_del_rey", "eng.league_cup", "eng.fa", "ita.coppa_italia", "fra.coupe_de_france", "mex.copa_mx"]
 # Nombres del boleto (español, abreviados) → como los escribe ESPN
 NOMBRES = {
     "japon": "japan", "brasil": "brazil", "panama": "panama", "curazao": "curacao", "irl norte": "northern ireland",
