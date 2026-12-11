@@ -56,9 +56,9 @@ const ESCENAS = [
   ["tema-libreta", "normal", { hash: "inicio", tema: { estilo: "libreta" } }],
   ["tema-estadio", "normal", { hash: "inicio", tema: { estilo: "estadio" } }],
   ["tema-estampas", "normal", { hash: "inicio", tema: { estilo: "estampas" } }],
-  ["tema-editorial", "normal", { hash: "inicio", tema: { estilo: "editorial" } }],
-  ["tema-minimal", "normal", { hash: "inicio", tema: { estilo: "minimal" } }],
-  ["tema-neon", "normal", { hash: "inicio", tema: { estilo: "neon" } }],
+  ["tema-editorial", "normal", { hash: "inicio", tema: { preset: "editorial", acento: "#2156E0", modo: "claro", fondo: { tipo: "ninguno" } } }],
+  ["tema-minimal", "normal", { hash: "inicio", tema: { preset: "minimal", acento: "#5B6B82", modo: "claro", fondo: { tipo: "ninguno" } } }],
+  ["tema-neon", "normal", { hash: "inicio", tema: { preset: "neon", acento: "#39ff14", modo: "oscuro", fondo: { tipo: "degradado" }, fuerza: 45 } }],
   ["tema-degradado", "normal", { hash: "comunidad", tema: { modo: "oscuro", acento: "#ff7a00", fondo: { tipo: "degradado" }, fuerza: 45 } }],
   ["tema-claro-comunidad", "normal", { hash: "comunidad", tema: { modo: "claro" } }],
 ];
