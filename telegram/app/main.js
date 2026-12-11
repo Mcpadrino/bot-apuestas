@@ -138,7 +138,7 @@ function irA(v) {
   document.querySelectorAll(".menu-item").forEach(t => t.dataset.v === vista ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current"));
   Object.keys(SECCIONES).forEach(k => { const d = $("v-" + k); if (d) d.hidden = k !== vista; });
   $("v-reg").hidden = !["bot", "normal"].includes(vista);
-  $("sec-ico").textContent = SECCIONES[vista][0]; $("sec-nombre").textContent = SECCIONES[vista][1];
+  pintarShell();
   if (cambio) {
     [$("v-" + vista), $("sec-actual")].forEach(d => { d.classList.remove("vista-anim"); void d.offsetWidth; d.classList.add("vista-anim"); });
     window.scrollTo({ top: 0 });
@@ -176,6 +176,27 @@ function irA(v) {
   confirmando = null;
   $("mov-form").hidden = true;
   render();
+}
+// ---- shell Nexo: ícono de sección, ruta padre, destino activo e indicador de la barra
+const DESTINOS = { inicio: ["inicio", "Inicio"], hoy: ["deportes", "Deportes"], comunidad: ["comunidad", "Comunidad"], resultados: ["bitacora", "Bitácora"], perfil: ["perfil", "Perfil"] };
+const SEC_ICONO = { laboratorio: "laboratorio", melate: "esfera", progol: "balon", guru: "grafica", duelo: "barras", archivo: "calendario", tablas: "tabla",
+  equipo: "escudo", diseno: "paleta", avisos: "campana", admin: "administrador", mate: "grafica", bot: "bitacora", normal: "bitacora", conviene: "check",
+  lineas: "grafica", quiniela: "quiniela", retos: "reto", practica: "boleto", opiniones: "comunidad", lol: "trofeo", juegos: "trofeo" };
+const NOMBRE_NEXO = { hoy: "Deportes", resultados: "Bitácora", bot: "Registro guiado", normal: "Registro libre", mate: "Estadísticas", diseno: "Personalización", avisos: "Notificaciones", tablas: "Clasificaciones" };
+function iconoSvg(nombre, cls = "ico") {
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), use = document.createElementNS(ns, "use");
+  svg.setAttribute("class", cls); svg.setAttribute("aria-hidden", "true"); use.setAttribute("href", "#i-" + nombre); svg.append(use); return svg;
+}
+function pintarShell() {
+  const destino = mainRoute(vista) || "inicio";
+  document.body.dataset.vista = vista; document.body.dataset.destino = destino;
+  $("sec-ico").replaceChildren(iconoSvg(SEC_ICONO[vista] || DESTINOS[destino][0]));
+  $("sec-nombre").textContent = NOMBRE_NEXO[vista] || SECCIONES[vista][1];
+  const padre = vista !== destino ? DESTINOS[destino][1] : "";
+  $("sec-padre").textContent = padre; $("sec-padre").hidden = !padre;
+  const orden = Object.keys(DESTINOS);
+  $("v2-nav").style.setProperty("--nav-i", String(Math.max(0, orden.indexOf(destino))));
+  document.querySelectorAll("#v2-nav [data-extra]").forEach(a => a.dataset.extra === vista ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
 }
 // ---- menú lateral
 function abrirMenu() {
@@ -592,6 +613,7 @@ $("cfg").addEventListener("submit", async e => {
 $("refrescar").addEventListener("click", cargar);
 // ↻ también vuelve a bajar Melate y las quinielas si estás en esas secciones
 $("refrescar").addEventListener("click", () => {
+  const r = $("refrescar"); r.classList.remove("girando"); void r.offsetWidth; r.classList.add("girando");
   for (const k in mlCache) mlCache[k]._t = 0;
   if (!$("v-melate").hidden) mlCargar();
   if (!$("v-progol").hidden) { pgDatos = null; pgCargar(); }
@@ -1775,13 +1797,14 @@ function pintarHistorias(lista) {
   document.querySelectorAll("[data-hz]").forEach(cont => {
     cont.innerHTML = "";
     const mas = el("button", "hz-burb mas"); mas.type = "button"; mas.setAttribute("aria-label", "Subir una historia");
-    const am = el("span", "hz-aro"); am.append(el("span", "", "+")); mas.append(am, el("span", "hz-n", "Tu historia")); mas.onclick = () => abrirNuevaHistoria(null);
+    const am = el("span", "hz-aro"), amc = el("span"); amc.append(iconoSvg("mas")); am.append(amc); mas.append(am, el("span", "hz-n", "Tu historia")); mas.onclick = () => abrirNuevaHistoria(null);
     cont.append(mas);
     hzGrupos.forEach((g, gi) => {
       const b = el("button", "hz-burb" + (g.nueva ? "" : " vista")); b.type = "button"; b.setAttribute("aria-label", `Ver historias de ${g.autor}`);
       const aro = el("span", "hz-aro"), cara = el("span"); ponerCara(cara, avatares[authorUid(g.l[0])], g.autor);
       const ult = g.l.at(-1).apuesta;
-      if (ult && ult.resultado) cara.append(el("span", "hz-res", ult.resultado === "gana" ? "✅" : ult.resultado === "pierde" ? "❌" : "➖"));
+      if (ult && ult.resultado) { const r = el("span", "hz-res " + ult.resultado); r.append(iconoSvg(ult.resultado === "gana" ? "check" : ult.resultado === "pierde" ? "cerrar" : "info"));
+        r.setAttribute("aria-hidden", "true"); aro.append(r); b.setAttribute("aria-label", `Ver historias de ${g.autor}`); }
       aro.append(cara); b.append(aro, el("span", "hz-n", g.autor));
       b.onclick = () => verHistoria(gi);
       cont.append(b);
@@ -1810,8 +1833,8 @@ function hzActualizarGlobal() {
     if (hzGrupos.length) {
       const c = el("span", "caritas");
       hzGrupos.slice(0, 4).forEach(gr => { const a = el("span", "avatar"); ponerCara(a, avatares[authorUid(gr.l[0])], gr.autor); c.append(a); });
-      m.append(c, `📸 Historias (${hzGrupos.reduce((n, gr) => n + gr.l.length, 0)})`, el("small", "", "· ya las viste ▾"));
-    } else m.append("📸 Sube tu historia", el("small", "", "▾"));
+      m.append(c, `Historias (${hzGrupos.reduce((n, gr) => n + gr.l.length, 0)})`, el("small", "", "ya vistas"), iconoSvg("chevron", "ico abajo"));
+    } else m.append(iconoSvg("historia"), "Sube tu historia", iconoSvg("chevron", "ico abajo"));
   }
 }
 $("hz-mini").addEventListener("click", () => { hzAbierto = true; hzActualizarGlobal(); hzRefrescar(true); });
@@ -2020,7 +2043,7 @@ function pintarFeed(todo) {
       av.onclick = () => abrirPerfil(uid);
     }
     const q = el("div", "quien-pub"); const b = el("b", "", p.mio ? "Tú" : p.autor);
-    q.append(b, document.createTextNode(" · " + hace(Date.parse(p.creada))));
+    const t = el("time", "", hace(Date.parse(p.creada))); t.dateTime = p.creada; q.append(b, t);
     cab.append(av, q); m.append(cab);
     if (p.apuesta) m.append(tarjetaApuesta(p.apuesta));
     if (p.foto) {
@@ -2037,7 +2060,7 @@ function pintarFeed(todo) {
     }
     if (p.texto) m.append(el("p", "", p.texto));
     if (p.link && /^https:\/\//.test(p.link)) {
-      const a = el("a", "ir", "Abrir apuesta ↗"); a.href = p.link; a.target = "_blank"; a.rel = "noopener noreferrer";
+      const a = el("a", "ir"); a.append(iconoSvg("enlace"), "Abrir enlace"); a.href = p.link; a.target = "_blank"; a.rel = "noopener noreferrer";
       m.append(a);
     }
     const reac = el("div", "reacciones");
@@ -2053,7 +2076,7 @@ function pintarFeed(todo) {
       reac.append(bt);
     });
     m.append(reac);
-    const pie = el("div", "pie"); pie.append(el("span", "", quedan(Date.parse(p.expira))));
+    const pie = el("div", "pie"), vida = el("span", "vida"); vida.append(iconoSvg("reloj"), quedan(Date.parse(p.expira))); pie.append(vida);
     if (p.mio) {
       const bajar = el("button", "", "Bajar"); bajar.type = "button";
       bajar.onclick = async () => {
@@ -2100,6 +2123,11 @@ $("p-foto").addEventListener("change", async () => {
     $("p-mini").hidden = false;
   } catch (e) { estado(e.message); fotoData = null; }
 });
+$("p-ver-link").addEventListener("click", () => {
+  const abierto = $("pub").classList.toggle("con-link");
+  $("p-ver-link").setAttribute("aria-expanded", String(abierto));
+  if (abierto) $("p-link").focus();
+});
 $("p-quitar").addEventListener("click", () => { fotoData = null; $("p-foto").value = ""; $("p-mini").hidden = true; });
 $("pub").addEventListener("submit", async e => {
   e.preventDefault();
@@ -2140,7 +2168,7 @@ function aplicarTema() {
   if (okUrl(e.logo)) { raiz.setProperty("--fav-logo", `url("${e.logo}")`); $("menu-fav").innerHTML = ""; $("menu-fav").append(imagen(e.logo)); }
   b.classList.add("con-equipo");
   if (e.intensidad === "mucho") b.classList.add("equipo-mucho");
-  document.querySelector('meta[name="theme-color"]').content = e.intensidad === "mucho" ? mezclar(base, "#000000", .3) : (oscuro() ? "#0d1411" : "#eef2ef");
+  document.querySelector('meta[name="theme-color"]').content = e.intensidad === "mucho" ? mezclar(base, "#000000", .3) : (oscuro() ? "#0B1220" : "#F2F4F7");
 }
 async function cargarPerfil() {
   try {
@@ -5219,7 +5247,8 @@ $("ds-fuerza").addEventListener("input", () => { tema.fuerza = Number($("ds-fuer
 $("ds-reset").addEventListener("click", () => { tema = { ...TEMA_BASE, inicio: tema.inicio, inicioOcultas: tema.inicioOcultas }; aplicarDiseno(); guardarTema(); pintarDiseno(); });
 
 // ---------------------------------------------------------------- 🏠 Inicio (tarjetas que puedes mover y ocultar)
-const TARJETAS = { hoy: "Partidos de hoy", equipo: "Mi equipo", noticias: "Noticias", actividad: "Actividad de la comunidad", banca: "Mi registro", pendientes: "Pendientes", racha: "Mi rendimiento", senales: "Datos del mercado" };
+const TARJETAS = { hoy: "Marcadores", equipo: "Mi equipo", noticias: "Portada", actividad: "Comunidad", laboratorio: "Laboratorio", banca: "Mi registro", pendientes: "Pendientes", racha: "Mi rendimiento", senales: "Datos del mercado" };
+const TARJETA_ICONO = { hoy: "envivo", equipo: "escudo", noticias: "noticias", actividad: "comunidad", laboratorio: "laboratorio", banca: "bitacora", pendientes: "reloj", racha: "barras", senales: "grafica" };
 let editandoInicio = false;
 function ordenInicio() { return orderedCards(TARJETAS, tema, true); }
 function guardarTarjetas(orden, ocultas) {
@@ -5228,112 +5257,187 @@ function guardarTarjetas(orden, ocultas) {
   guardarTema();
   pintarInicio();
 }
-$("ini-editar").addEventListener("click", () => { editandoInicio = !editandoInicio; $("ini-editar").textContent = editandoInicio ? "✓ Listo" : "✏️ Editar inicio"; pintarInicio(); });
+function botonIcono(icono, etiqueta, cls = "nx-icon-btn") {
+  const b = el("button", cls); b.type = "button"; b.setAttribute("aria-label", etiqueta); b.title = etiqueta; b.append(iconoSvg(icono)); return b;
+}
+$("ini-editar").addEventListener("click", () => {
+  editandoInicio = !editandoInicio;
+  $("ini-editar").replaceChildren(iconoSvg(editandoInicio ? "check" : "ajustes"), editandoInicio ? "Listo" : "Editar inicio");
+  $("ini-editar").setAttribute("aria-pressed", String(editandoInicio));
+  pintarInicio();
+});
 async function pintarInicio() {
   const cont = $("inicio"); cont.innerHTML = "";
-  const hora = new Date().getHours();
-  $("ini-fecha").textContent = `${hora < 12 ? "☀️ Buenos días" : hora < 19 ? "🌤️ Buenas tardes" : "🌙 Buenas noches"}${perfil && perfil.nombre ? ", " + perfil.nombre : ""} · ${new Date().toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" })}`;
+  cont.classList.toggle("editando", editandoInicio);
+  const ahora = new Date(), hora = ahora.getHours();
+  $("ini-dia").textContent = ahora.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
+  $("ini-fecha").textContent = `${hora < 12 ? "Buenos días" : hora < 19 ? "Buenas tardes" : "Buenas noches"}${perfil && perfil.nombre ? ", " + perfil.nombre : ""}.`;
   const orden = ordenInicio(), ocultas = orden.filter(key => hiddenCard(key, tema));
   orden.forEach((k, i) => {
     if (!editandoInicio && ocultas.includes(k)) return;
-    const t = el("section", "tarjeta" + (k === "banca" ? " hero-ini" : "") + (ocultas.includes(k) ? " oculta" : "")); t.dataset.k = k;
-    const h = el("h3", "", TARJETAS[k]); t.append(h);
+    const t = el("section", "tarjeta ini-mod ini-" + k + (k === "banca" ? " hero-ini" : "") + (ocultas.includes(k) ? " oculta" : "")); t.dataset.k = k;
+    t.style.setProperty("--i", String(i));
+    const h = el("h3", "nx-h"); h.append(TARJETAS[k]); t.append(h);
     if (editandoInicio) {
       const bar = el("div", "editar-bar");
-      [["▲", -1], ["▼", 1]].forEach(([s, d]) => { const b = el("button", "", s); b.type = "button"; b.disabled = (d < 0 && i === 0) || (d > 0 && i === orden.length - 1);
+      [["arriba", -1, "Subir"], ["abajo", 1, "Bajar"]].forEach(([ic, d, txt]) => { const b = botonIcono(ic, `${txt} ${TARJETAS[k]}`); b.disabled = (d < 0 && i === 0) || (d > 0 && i === orden.length - 1);
         b.onclick = () => { const o = ordenInicio(); [o[i], o[i + d]] = [o[i + d], o[i]]; guardarTarjetas(o, ocultas); }; bar.append(b); });
-      const ver = el("button", "", ocultas.includes(k) ? "🙈" : "👁"); ver.type = "button";
-      ver.onclick = () => { guardarTarjetas(orden, ocultas.includes(k) ? ocultas.filter(x => x !== k) : [...ocultas, k]); };
+      const oculta = ocultas.includes(k), ver = botonIcono(oculta ? "oculto" : "ojo", `${oculta ? "Mostrar" : "Ocultar"} ${TARJETAS[k]}`);
+      ver.setAttribute("aria-pressed", String(!oculta));
+      ver.onclick = () => { guardarTarjetas(orden, oculta ? ocultas.filter(x => x !== k) : [...ocultas, k]); };
       bar.append(ver); t.append(bar);
+      if (oculta) h.append(el("span", "nx-plate", "Oculto"));
     }
-    const cuerpo = el("div"); t.append(cuerpo); cont.append(t);
-    Promise.resolve().then(() => RENDER_INI[k](cuerpo, h)).catch(() => {
-      cuerpo.replaceChildren(el("p", "hint", "No se pudo cargar. Actualiza para reintentar."));
+    const cuerpo = el("div", "ini-cuerpo"); t.append(cuerpo); cont.append(t);
+    if (editandoInicio) { cuerpo.append(el("p", "hint", "Usa las flechas para cambiar el orden y el ojo para mostrar u ocultar este módulo.")); return; }
+    cuerpo.append(el("div", "nx-skel ini-skel"));
+    Promise.resolve().then(() => { cuerpo.querySelector(".ini-skel")?.remove(); return RENDER_INI[k](cuerpo, h); }).catch(() => {
+      cuerpo.replaceChildren(estadoNexo("alerta", "No se pudo cargar", "La fuente no respondió. Se vuelve a intentar al actualizar.", () => pintarInicio()));
     });
   });
 }
-const irBtn = (h, txt, v) => { const b = el("button", "", txt); b.type = "button"; b.onclick = () => irA(v); h.append(b); };
+// Estado vacío o de error con ícono, título y acción opcional de reintento
+function estadoNexo(icono, titulo, texto, reintentar) {
+  const c = el("div", "nx-estado"), b = el("b"); b.append(iconoSvg(icono), titulo); c.append(b);
+  if (texto) c.append(el("span", "", texto));
+  if (reintentar) { const r = el("button", "", "Reintentar"); r.type = "button"; r.onclick = reintentar; c.append(r); }
+  return c;
+}
+const irBtn = (h, txt, v) => { const b = el("button", "nx-h-acc", txt); b.type = "button"; b.append(iconoSvg("chevron")); b.onclick = () => irA(v); h.append(b); };
+const horaCorta = t => new Date(t).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+// Placa de estado del partido: en vivo (naranja), programado (azul) o final (contorno). Texto + color, nunca solo color.
+function placaPartido(p) {
+  if (p.estado === "in") { const s = el("span", "nx-plate vivo"); s.append(el("i", "punto-vivo"), "En vivo · " + (p.detalle || "")); return s; }
+  if (p.estado === "post") return el("span", "nx-plate final", "Final");
+  return el("span", "nx-plate prox", horaCorta(p.inicio));
+}
+// Ficha compacta de marcador (franja de Inicio y acceso sin cuenta)
+function fichaMarcador(p, onclick) {
+  const f = el(onclick ? "button" : "div", "ini-fila nexo-match nx-score" + (p.estado === "in" ? " en-vivo" : p.estado === "post" ? " final" : " prox"));
+  if (onclick) { f.type = "button"; f.onclick = onclick; f.setAttribute("aria-label", `${p.visita.nombre} contra ${p.local.nombre}. ${p.estado === "in" ? "En vivo " + (p.detalle || "") + ", " + p.visita.marcador + " a " + p.local.marcador : p.estado === "post" ? "Final, " + p.visita.marcador + " a " + p.local.marcador : "Empieza a las " + horaCorta(p.inicio)}`); }
+  const top = el("span", "nx-score-top"); top.append(placaPartido(p), el("small", "", p.liga || "")); f.append(top);
+  [p.visita, p.local].forEach(t => {
+    const fila = el("span", "nx-score-eq" + (p.estado === "post" ? (t.ganador ? " gano" : " perdio") : ""));
+    fila.append(okUrl(t.logo) ? imagen(t.logo) : el("span", "nx-escudo-vacio", (t.nombre || "?").trim()[0] || "?"), el("span", "n", t.nombre),
+      el("b", "num", p.estado === "pre" ? "" : String(t.marcador ?? "")));
+    f.append(fila);
+  });
+  return f;
+}
 const RENDER_INI = {
   banca(c, h) {
     const bot = bancaBotActual(), en = apuestas.filter(b => b.cartera === "bot" && b.resultado === "pendiente").reduce((s, b) => s + b.monto, 0);
     const g = el("div", "ini-banca"), a = el("div"), n = el("div");
-    a.append(el("small", "", "🤖 Banca del bot"), el("b", "", fmt(bot)), el("small", "", en ? `${fmt(en)} en juego` : "Nada en juego"));
-    const gn = gananciaNormal(); n.append(el("small", "", "🎲 Normales"), el("b", "", sign(gn)), el("small", "", (movs.libre && (movs.libre.depositado || movs.libre.retirado)) ? `Saldo ${fmt(saldoNormal())}` : "ganancia total"));
-    g.append(a, n); c.append(g); irBtn(h, "Ver →", "bot");
+    a.append(el("small", "", "Registro guiado"), el("b", "num", fmt(bot)), el("small", "", en ? `${fmt(en)} en juego` : "Nada en juego"));
+    const gn = gananciaNormal(); n.append(el("small", "", "Registro libre"), el("b", clase(gn), sign(gn)), el("small", "", (movs.libre && (movs.libre.depositado || movs.libre.retirado)) ? `Saldo ${fmt(saldoNormal())}` : "Resultado acumulado"));
+    g.append(a, n); c.append(g); irBtn(h, "Bitácora", "bot");
   },
   pendientes(c, h) {
-    irBtn(h, "Todas →", "bot");
+    irBtn(h, "Todas", "bot");
     const p = apuestas.filter(b => b.resultado === "pendiente").sort((a, b) => b.creada - a.creada);
-    if (!p.length) { c.append(el("p", "hint", "Sin apuestas pendientes. 👌")); return; }
-    p.slice(0, 4).forEach(b => { const f = el("div", "ini-fila"), x = el("span"); if (b.logo) x.append(imagen(b.logo), " ");
-      x.append(`${b.seleccion} ${aAmericano(b.cuota)}`); f.append(x, el("b", "num", fmt(b.monto))); c.append(f); });
+    if (!p.length) { c.append(el("p", "hint", "Sin registros pendientes.")); return; }
+    p.slice(0, 4).forEach(b => { const f = el("div", "ini-fila"), x = el("span", "sel-logo"); if (b.logo) x.append(imagen(b.logo));
+      x.append(el("span", "", `${b.seleccion} ${aAmericano(b.cuota)}`)); f.append(x, el("b", "num", fmt(b.monto))); c.append(f); });
     if (p.length > 4) c.append(el("p", "hint", `y ${p.length - 4} más`));
   },
   async senales(c, h) {
-    irBtn(h, "Comparar →", "conviene");
+    irBtn(h, "Comparar", "conviene");
     if (Date.now() - senalesCargadas > 120000) { try { senalesDatos = await api("senales"); senalesCargadas = Date.now(); } catch (e) {} }
     const ops = senalesDatos.filter(p => Date.parse(p.inicio) > Date.now())
       .flatMap(p => (p.mercados.h2h || []).map(o => ({ ...o, partido: p.partido, deporte: p.deporte, inicio: p.inicio }))).sort((a, b) => b.prob - a.prob).slice(0, 3);
-    if (!ops.length) { c.append(el("p", "hint", "Sin señales vigentes. El bot escanea a las 7:00 y 18:00.")); return; }
-    ops.forEach(o => { const f = el("div", "ini-fila"); f.append(el("span", "", `${DEP(o.deporte)} ${o.seleccion} · ${(o.prob * 100).toFixed(0)}%`), el("b", "num", aAmericano(o.minima) + " o mejor")); c.append(f); });
+    if (!ops.length) { c.append(el("p", "hint", "Sin datos de mercado vigentes. El escaneo corre a las 7:00 y 18:00.")); return; }
+    ops.forEach(o => { const f = el("div", "ini-fila"); f.append(el("span", "", `${o.seleccion} · ${(o.prob * 100).toFixed(0)}%`), el("b", "num", aAmericano(o.minima) + " o mejor")); c.append(f); });
   },
   async equipo(c, h) {
     const fav = perfil && perfil.equipo_fav;
-    if (!fav || !fav.ruta) { c.append(el("p", "hint", "Elige tu equipo favorito para ver sus partidos aquí.")); irBtn(h, "Elegir →", "equipo"); return; }
-    irBtn(h, "Su página →", "equipo");
+    if (!fav || !fav.ruta) {
+      c.classList.add("ini-vacio");
+      c.append(el("p", "", "Elige tu equipo y Nexo tomará sus colores, te mostrará su forma reciente y su próximo partido."));
+      const b = el("button", "primary", "Elegir mi equipo"); b.type = "button"; b.onclick = () => irA("equipo"); c.append(b); return;
+    }
+    irBtn(h, "Su página", "equipo");
     const query = new URLSearchParams({ op: "equipo", ruta: fav.ruta, id: fav.id });
     const d = await sportsData("/api/deportes?" + query, 5 * 60000);
+    const banda = el("div", "ini-eq-banda");
+    if (okUrl(fav.logo)) banda.append(imagen(fav.logo, "ini-eq-escudo"));
+    const nom = el("div"); nom.append(el("b", "", fav.nombre || d.nombre || "Mi equipo"));
+    if (d.posicion) nom.append(el("small", "", `${d.posicion.pos}° de ${d.posicion.total} · ${d.posicion.pts ?? (d.posicion.g + "-" + d.posicion.p)} pts`));
+    else if (d.record) nom.append(el("small", "", d.record));
+    banda.append(nom); c.append(banda);
+    const ult = (d.ultimos || []).slice(0, 5).reverse();
+    if (ult.length) {
+      const fo = el("div", "forma"); fo.setAttribute("aria-label", "Forma reciente: " + ult.map(u => ({ G: "ganó", E: "empató", P: "perdió" }[u.res] || u.res)).join(", "));
+      ult.forEach(u => { const x = el("span", u.res, u.res); x.title = `${u.rival || ""}`; fo.append(x); });
+      const w = el("div", "ini-eq-forma"); w.append(el("small", "", "Últimos 5"), fo); c.append(w);
+    }
     const p = (d.proximos || [])[0];
-    if (!p && !d.posicion && !d.ultimos?.length) c.append(el("p", "hint", "No hay información reciente del equipo."));
-    const fo = el("div", "forma"); (d.ultimos || []).slice(0, 5).reverse().forEach(u => fo.append(el("span", u.res, u.res))); c.append(fo);
-    if (p) { const f = el("div", "ini-fila"), x = el("span"); if (okUrl(p.logo)) x.append(imagen(p.logo), " ");
-      x.append(`${p.local ? "vs" : "@"} ${p.rival}`); f.append(x, el("span", "hint", cuando(p.fecha))); c.append(f); }
-    if (d.posicion) c.append(el("p", "hint", `${d.posicion.pos}° de ${d.posicion.total} · ${d.posicion.pts || d.posicion.g + "-" + d.posicion.p} pts`));
+    if (p) { const f = el("div", "ini-fila ini-eq-prox"), x = el("span", "sel-logo"); if (okUrl(p.logo)) x.append(imagen(p.logo));
+      x.append(el("span", "", `${p.local ? "vs" : "en casa de"} ${p.rival}`)); f.append(el("small", "", "Próximo"), x, el("span", "nx-plate prox", cuando(p.fecha))); c.append(f); }
+    if (!p && !d.posicion && !ult.length) c.append(el("p", "hint", "No hay información reciente del equipo."));
   },
   async hoy(c, h) {
-    irBtn(h, "Todos →", "hoy");
+    irBtn(h, "Todos", "hoy");
     const { partidos = [] } = await sportsData("/api/hoy?fecha=" + fechaDia(0), 45000);
     const lista = relevantGames(partidos, perfil?.equipo_fav);
-    if (!lista.length) { c.append(el("p", "hint", "No hay partidos disponibles para hoy.")); return; }
-    lista.forEach(p => {
-      const f = el("button", "ini-fila nexo-match");
-      f.type = "button";
-      f.onclick = () => abrirFicha(p.ruta, p.id);
-      f.append(el("span", "", `${p.visita.nombre} ${p.estado === "pre" ? "" : p.visita.marcador} – ${p.estado === "pre" ? "" : p.local.marcador} ${p.local.nombre}`),
-        el("span", p.estado === "in" ? "vivo" : "hint", p.estado === "in" ? p.detalle : p.estado === "post" ? "Final" : new Date(p.inicio).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })));
-      c.append(f); });
+    const vivos = partidos.filter(p => p.estado === "in").length;
+    if (vivos) { const v = el("span", "nx-plate vivo"); v.append(el("i", "punto-vivo"), `${vivos} en vivo`); h.insertBefore(v, h.querySelector(".nx-h-acc")); }
+    if (!lista.length) { c.append(estadoNexo("calendario", "Sin partidos hoy", "No hay partidos de tus ligas en este día. Revisa mañana en Deportes.")); return; }
+    const franja = el("div", "nx-franja"); franja.setAttribute("role", "list");
+    lista.forEach(p => { const f = fichaMarcador(p, () => { abrirModalFicha("Partido"); abrirFicha(p.ruta, p.id); }); f.setAttribute("role", "listitem"); franja.append(f); });
+    c.append(franja);
   },
   async noticias(c, h) {
-    irBtn(h, "Deportes", "hoy");
+    irBtn(h, "Más noticias", "hoy");
     const { noticias = [] } = await sportsData("/api/noticias", 30 * 60000);
-    const articles = noticias.filter(item => okUrl(item.link)).slice(0, 4);
-    if (!articles.length) c.append(el("p", "hint", "No hay noticias recientes."));
-    for (const item of articles) {
-      const a = el("a", "ini-fila", item.titulo);
-      a.href = item.link;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      c.append(a);
-    }
+    const articles = noticias.filter(item => okUrl(item.link)).slice(0, 5);
+    if (!articles.length) { c.append(estadoNexo("noticias", "Sin noticias recientes", "La portada se llena con las notas de las últimas 24 horas de tus ligas.")); return; }
+    articles.forEach((item, n) => {
+      // Toda la nota es clicable: el enlace del título se estira sobre la tarjeta (::after)
+      const nota = el("article", n === 0 ? "ini-nota lider" : "ini-nota");
+      if (n === 0 && okUrl(item.imagen)) { const fig = el("span", "ini-nota-img"); fig.append(imagen(item.imagen)); nota.append(fig); nota.classList.add("con-img"); }
+      if (n > 0) nota.append(el("span", "ini-nota-n num", String(n + 1).padStart(2, "0")));
+      const t = el("div", "ini-nota-txt"), a = el("a", "", item.titulo);
+      a.href = item.link; a.target = "_blank"; a.rel = "noopener noreferrer";
+      t.append(a);
+      const meta = [item.liga, item.publicada ? hace(Date.parse(item.publicada)) : ""].filter(Boolean).join(" · ");
+      if (meta) t.append(el("small", "", meta));
+      nota.append(t); c.append(nota);
+    });
   },
   async actividad(c, h) {
-    irBtn(h, "Comunidad", "comunidad");
+    irBtn(h, "Abrir", "comunidad");
     c.classList.add("nexo-activity");
+    await cargarAvatares();
     const feed = await api("feed");
-    const posts = feed.filter(post => !post.historia).slice(-3).reverse();
-    if (!posts.length) c.append(el("p", "hint", "Todavía no hay publicaciones."));
+    const posts = feed.filter(post => !post.historia).sort((a, b) => Date.parse(b.creada) - Date.parse(a.creada)).slice(0, 3);
+    if (!posts.length) { c.append(estadoNexo("comunidad", "Todavía no hay publicaciones", "Sé la primera persona en compartir un análisis.")); return; }
     for (const post of posts) {
-      c.append(el("b", "", post.mio ? "Tú" : post.autor),
-        el("p", "", post.texto?.slice(0, 140) || "Compartió una publicación."));
+      const fila = el("button", "ini-post"); fila.type = "button"; fila.onclick = () => irA("comunidad");
+      const av = el("span", "avatar"); ponerCara(av, avatares[authorUid(post)], post.autor);
+      const cuerpo = el("span", "ini-post-c"), quien = el("span", "ini-post-q");
+      quien.append(el("b", "", post.mio ? "Tú" : post.autor), el("small", "", hace(Date.parse(post.creada))));
+      cuerpo.append(quien, el("p", "", post.texto?.slice(0, 160) || (post.foto ? "Compartió una foto." : "Compartió una publicación.")));
+      fila.append(av, cuerpo); c.append(fila);
     }
   },
+  laboratorio(c, h) {
+    irBtn(h, "Entrar", "laboratorio");
+    c.append(el("p", "ini-lab-txt", "Modelos, simulaciones y sorteos puestos a prueba con datos reales. Probabilidades, no certezas."));
+    const g = el("div", "ini-lab");
+    [["melate", "esfera", "Melate a prueba", "Teorías contra el azar"], ["progol", "balon", "Progol a prueba", "Probabilidad por partido"],
+     ["guru", "grafica", "Modelos", "Dixon-Coles · Elo · xG"], ["duelo", "barras", "Evaluación", "Modelo frente a mercado"]].forEach(([v, ic, t, s]) => {
+      const a = el("a", "ini-lab-it"); a.href = "#" + v; a.append(iconoSvg(ic)); const tx = el("span"); tx.append(el("b", "", t), el("small", "", s)); a.append(tx); g.append(a);
+    });
+    c.append(g);
+  },
   racha(c, h) {
-    irBtn(h, "Historial →", "resultados");
-    const cer = apuestas.filter(b => b.resultado !== "pendiente").sort((a, b) => (b.cerrada || b.creada) - (a.cerrada || a.creada)).slice(0, 8).reverse();
-    if (!cer.length) { c.append(el("p", "hint", "Todavía no hay apuestas cerradas.")); return; }
-    const r = el("div", "racha"); cer.forEach(b => r.append(el("span", { gana: "g", pierde: "p", nula: "e" }[b.resultado], { gana: "✓", pierde: "✗", nula: "–" }[b.resultado]))); c.append(r);
+    irBtn(h, "Historial", "resultados");
+    const cer = apuestas.filter(b => b.resultado !== "pendiente").sort((a, b) => (b.cerrada || b.creada) - (a.cerrada || a.creada)).slice(0, 10).reverse();
+    if (!cer.length) { c.append(el("p", "hint", "Todavía no hay registros cerrados.")); return; }
+    const r = el("div", "racha"); r.setAttribute("aria-label", "Últimos resultados, del más antiguo al más reciente");
+    cer.forEach(b => { const x = el("span", { gana: "g", pierde: "p", nula: "e" }[b.resultado], { gana: "G", pierde: "P", nula: "N" }[b.resultado]); x.title = { gana: "Ganada", pierde: "Perdida", nula: "Nula" }[b.resultado]; r.append(x); }); c.append(r);
     const cl = apuestas.filter(b => b.clv != null);
-    if (cl.length) c.append(el("p", "hint", `CLV promedio ${((cl.reduce((s, b) => s + b.clv, 0) / cl.length) * 100).toFixed(1)}% en ${cl.length} apuestas`));
+    if (cl.length) c.append(el("p", "hint", `CLV promedio ${((cl.reduce((s, b) => s + b.clv, 0) / cl.length) * 100).toFixed(1)}% en ${cl.length} registros`));
   },
 };
 

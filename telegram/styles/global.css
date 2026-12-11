@@ -486,11 +486,7 @@ body.con-equipo .summary.hero:not(.morado):not(.dorado) .escudo-fondo { display:
 .escudo-fondo { display: none; position: absolute !important; right: -24px; bottom: -30px; width: 150px; height: 150px; opacity: .16;
   background: var(--fav-logo) center / contain no-repeat; transform: rotate(-10deg); z-index: 0 !important; pointer-events: none; }
 body.equipo-mucho .escudo-fondo { opacity: .26; width: 190px; height: 190px; }
-body.equipo-mucho header { background: linear-gradient(90deg, var(--h1), var(--h3)); margin: -16px -16px 0; padding: 14px 16px;
-  border-radius: 0 0 18px 18px; color: #fff; }
-body.equipo-mucho header .seccion-actual .ico { background: rgba(255,255,255,.2); color: #fff; box-shadow: none; }
-body.equipo-mucho header .burger, body.equipo-mucho header #refrescar { background: rgba(255,255,255,.14); border-color: transparent; color: #fff; }
-body.equipo-mucho header .burger span, body.equipo-mucho header .burger span::before, body.equipo-mucho header .burger span::after { background: #fff; }
+/* La cabecera con colores del equipo (intensidad "mucho") vive en nexo.css */
 
 /* ---------- Mi equipo ---------- */
 .mi-equipo { display: flex; gap: 14px; align-items: center; padding: 16px; border-radius: 16px; color: #fff; position: relative; overflow: hidden;
@@ -1369,31 +1365,4 @@ body.cuadradas input, body.cuadradas select, body.cuadradas .menu-item, body.cua
 .estilos .e-estampas { background: repeating-linear-gradient(45deg, #2D5BD3 0 12px, #2550C0 12px 24px); color: #fff; border: 0; }
 .estilos .e-estampas b { font: 800 1.05rem "Bricolage Grotesque", sans-serif; background: #FFD23F; color: #14183A; justify-self: start; padding: 1px 8px; border-radius: 99px; }
 
-/* V2: identidad editorial y navegación social */
-:root:not([data-estilo]){--font-body:system-ui,sans-serif;--font-display:"Barlow Condensed",system-ui,sans-serif;--bg:#f4f5f7;--surface:#fff;--line:#dfe4eb;--fg:#152235;--muted:#586779;--accent:#087c67;--accent-ink:#fff;}
-@media(prefers-color-scheme:dark){:root:not([data-estilo]):not([data-theme="light"]){--bg:#0d1420;--surface:#151f2e;--line:#293649;--fg:#f1f5f9;--muted:#a3b1c4;--accent:#58dfb8;--accent-ink:#08241d;}}
-:root[data-theme="dark"]:not([data-estilo]){--bg:#0d1420;--surface:#151f2e;--line:#293649;--fg:#f1f5f9;--muted:#a3b1c4;--accent:#58dfb8;--accent-ink:#08241d;}
-.wrap{max-width:760px;padding-bottom:calc(110px + env(safe-area-inset-bottom,0px));}
-.marca h1{font-size:2.3rem;letter-spacing:-.04em;text-transform:none;}
-.marca h1 small{display:block;font:600 9px/1.5 system-ui,sans-serif;letter-spacing:.13em;color:var(--muted);}
-.v2-dot{color:var(--accent)}
-#v2-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,760px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));z-index:35;background:var(--surface);border:1px solid var(--line);border-radius:20px 20px 0 0;padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 30px #0001;}
-#v2-nav button{display:grid;justify-items:center;gap:4px;background:none;border:0;border-radius:12px;color:var(--muted);font-size:10px;padding:8px 0;min-width:0;}
-#v2-nav button[aria-current="page"]{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);}
-#v2-nav button:focus-visible{outline:2px solid var(--accent);}
-body.menu-abierto #v2-nav{visibility:hidden}
-#v-comunidad .msg,#v-comunidad .msg.mio{width:100%;max-width:100%;justify-self:stretch;border:1px solid var(--line);background:var(--surface);border-radius:18px;padding:16px;gap:10px;}
-#v-comunidad .composer{position:relative;bottom:auto;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;grid-row:3;}
-#v-comunidad .feed{grid-row:4;}
-.v2-feed-head{padding:20px;border-radius:20px;background:var(--brand-ink);color:var(--brand-on-ink);}
-.v2-feed-head span{font-size:10px;font-weight:700;letter-spacing:.18em;color:var(--brand-highlight);}
-.v2-feed-head h2{font-size:2rem;color:inherit;letter-spacing:0;text-transform:none;margin:4px 0;}
-.v2-feed-head p{margin:0;font-size:13px;color:var(--brand-muted-on-ink);}
-.menu-item[data-v="juegos"],.menu-item[data-v="lol"],#mascota-punto,#lol-punto{display:none!important}
-.summary,.tarjeta,.juego,.bet,.res{border-radius:var(--radius-panel);}
-@media(prefers-reduced-motion:reduce){#v2-nav *,#v-comunidad *{animation:none!important;transition:none!important;}}
-.nexo-links { display:flex; flex-wrap:wrap; gap:8px; }
-.nexo-links a { display:inline-flex; align-items:center; min-height:44px; padding:8px 12px;
-  background:var(--surface); color:var(--fg); border:1px solid var(--line); border-radius:var(--radius-panel); }
-.nexo-match { width:100%; text-align:start; min-height:44px; }
-.nexo-activity p { overflow-wrap:anywhere; white-space:pre-wrap; }
+/* La identidad Nexo (tokens, shell, navegación y componentes) vive en styles/nexo.css. */
