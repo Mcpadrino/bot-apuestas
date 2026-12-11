@@ -55,11 +55,23 @@
   <button type="button" class="hz-mini" id="hz-mini" hidden aria-label="Ver historias"></button>
   <div class="hz-jala" id="hz-jala" aria-hidden="true"><svg class="ico"><use href="#i-historia"/></svg></div>
   <div class="instalar" id="instalar" hidden>
-    <span id="inst-txt">📲 Instala Nexo como app en tu celular.</span>
+    <span id="inst-txt">Instala Nexo como app en tu celular.</span>
     <span class="inst-btns"><button type="button" class="primary" id="inst-si">Instalar</button><button type="button" id="inst-no">Ahora no</button></span>
   </div>
 
   <section class="login" id="v-login" hidden>
+    <div class="acc-hero">
+      <svg class="acc-campo" viewBox="0 0 400 260" aria-hidden="true" focusable="false" preserveAspectRatio="xMidYMid slice">
+        <g fill="none" stroke="currentColor" stroke-width="1.2"><rect x="20" y="20" width="360" height="220"/><line x1="200" y1="20" x2="200" y2="240"/>
+          <circle cx="200" cy="130" r="38"/><rect x="20" y="80" width="46" height="100"/><rect x="334" y="80" width="46" height="100"/></g>
+        <g class="acc-red" stroke-width="1.4"><path d="M196 44 L262 92 L340 60 M262 92 L318 150 L252 206 L196 150 L262 92"/></g>
+        <g class="acc-nodos"><circle cx="196" cy="44" r="4"/><circle cx="262" cy="92" r="5"/><circle cx="340" cy="60" r="4"/><circle cx="318" cy="150" r="5"/><circle cx="252" cy="206" r="4"/><circle cx="196" cy="150" r="4"/></g>
+      </svg>
+      <p class="acc-kicker">Red social deportiva independiente</p>
+      <p class="acc-titulo">Deporte.<br>Datos.<br><span>Comunidad.</span></p>
+      <p class="acc-txt">Marcadores al momento, análisis con datos y la conversación de tu grupo, en un solo lugar.</p>
+    </div>
+    <div class="acc-panel">
     <h2>Iniciar sesión</h2>
     <form id="login" autocomplete="on">
       <label>Usuario<input id="l-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
@@ -67,7 +79,7 @@
       <button class="primary" type="submit" id="l-btn">Entrar</button>
     </form>
     <details id="reg-det">
-      <summary>🎟️ ¿Tienes un código de invitación? Crea tu cuenta</summary>
+      <summary>¿Tienes un código de invitación? Crea tu cuenta</summary>
       <form id="reg" style="display:grid;gap:8px;margin-top:10px" autocomplete="on">
         <p class="hint" style="margin:0">Crea tu cuenta de Nexo desde esta página. El código te lo da el administrador.</p>
         <label>Código<input id="r-cod" required autocapitalize="characters" spellcheck="false" maxlength="12" style="text-transform:uppercase;letter-spacing:.15em"></label>
@@ -82,12 +94,13 @@
       <summary>Acceso y recuperación para cuentas vinculadas a Telegram</summary>
       <p class="hint" style="margin-top:8px">Escríbele a tu bot de Telegram:<br><b class="num">cuenta tuusuario tucontraseña</b><br>
       Este método sirve para cuentas vinculadas. Si tu cuenta se creó por invitación y perdiste la contraseña, contacta al administrador.</p>
-      <p style="margin-top:8px"><a href="https://t.me/meapuestinlaverginbot" target="_blank" rel="noopener">Abrir el bot en Telegram →</a></p>
+      <p style="margin-top:8px"><a href="https://t.me/meapuestinlaverginbot" target="_blank" rel="noopener">Abrir el bot en Telegram</a></p>
     </details>
     <details id="partidos-publicos">
       <summary>Consultar marcadores sin cuenta</summary>
       <div id="marcadores-publicos" aria-live="polite"></div>
     </details>
+    </div>
   </section>
 
   <p class="status" id="status" hidden></p>
@@ -96,7 +109,7 @@
   <div id="v-bot" class="vista" hidden>
     <section class="summary hero" aria-label="Banca del bot">
       <div class="escudo-fondo"></div>
-      <div class="hero-saludo" id="b-saludo">🤖 Banca del bot</div>
+      <div class="hero-saludo" id="b-saludo">Banca del bot</div>
       <div class="bank">
         <div><div class="label">Banca actual</div><div class="big num" id="b-banca">$200.00</div></div>
         <div style="text-align:right"><div class="label">Ganancia real</div><div class="num" id="b-gan" style="font-size:1.3rem">$0.00</div></div>
@@ -109,11 +122,11 @@
         <div><span class="label">En juego</span><span class="num" id="b-juego">$0.00</span></div>
       </div>
       <div class="mov-btns">
-        <button type="button" id="btn-retiro">💸 Retirar a mi tarjeta</button>
-        <button type="button" id="btn-dep">➕ Depositar</button>
+        <button type="button" id="btn-retiro">Retirar a mi tarjeta</button>
+        <button type="button" id="btn-dep">Depositar</button>
       </div>
       <form class="mov-form" id="mov-form" hidden>
-        <b id="mov-tit">💸 ¿Cuánto retiraste?</b>
+        <b id="mov-tit">¿Cuánto retiraste?</b>
         <div class="row">
           <label>Monto $<input id="mov-monto" inputmode="decimal" placeholder="50" autocomplete="off"></label>
           <label>Nota (opcional)<input id="mov-nota" maxlength="80" placeholder="A mi tarjeta" autocomplete="off"></label>
@@ -123,17 +136,17 @@
       </form>
       <p class="verdict" id="b-verdict"></p>
     </section>
-    <div class="salto-bar"><button type="button" id="salto-sen">🎯 Señales</button><button type="button" id="salto-mis">📋 Mis apuestas</button></div>
+    <div class="salto-bar"><button type="button" id="salto-sen">Señales</button><button type="button" id="salto-mis">Mis apuestas</button></div>
     <section class="section" id="suerte-sec">
-      <div class="head"><h2>📏 ¿Vas bien o es suerte?</h2></div>
+      <div class="head"><h2>¿Vas bien o es suerte?</h2></div>
       <div class="clv-kpis" id="clv-kpis"></div>
       <div class="suerte-graf"><svg id="suerte" viewBox="0 0 320 150" preserveAspectRatio="none" aria-label="Ganancia real contra esperada"></svg>
         <div class="leyenda"><span><i class="lr"></i>Real</span><span><i class="le"></i>Esperada</span><span><i class="lb"></i>Suerte normal (95%)</span></div></div>
       <p class="hint" id="suerte-txt"></p>
     </section>
     <section class="section sen-sec" id="sen-sec">
-      <div class="head"><h2>🎯 Señales del bot</h2><span class="label" id="sen-cuando"></span></div>
-      <button type="button" class="primary" id="ir-conviene" style="justify-self:start">✅ ¿Conviene? Compara con Caliente y Draftea →</button>
+      <div class="head"><h2>Señales del bot</h2><span class="label" id="sen-cuando"></span></div>
+      <button type="button" class="primary" id="ir-conviene" style="justify-self:start">¿Conviene? Compara con Caliente y Draftea →</button>
       <p class="hint" style="margin:0">Lo último que mandó el bot por Telegram. Apuesta solo si tu casa paga igual o mejor.</p>
       <div class="chips-ligas" id="sen-filtro" role="group" aria-label="Filtrar señales"></div>
       <div class="list" id="senales"><p class="empty">Cargando…</p></div>
@@ -144,7 +157,7 @@
   <!-- ===================== APUESTA NORMAL ===================== -->
   <div id="v-normal" class="vista vista-normal" hidden>
     <section class="summary hero morado" aria-label="Apuestas normales">
-      <div class="hero-saludo">🎲 Tus apuestas por tu cuenta</div>
+      <div class="hero-saludo">Tus apuestas por tu cuenta</div>
       <div class="bank">
         <div><div class="label">Ganancia / pérdida</div><div class="big num" id="n-res">$0.00</div></div>
         <div style="text-align:right"><div class="label">Total apostado</div><div class="num" id="n-apos" style="font-size:1.3rem">$0.00</div></div>
@@ -156,30 +169,30 @@
         <div><span class="label">En juego</span><span class="num" id="n-juego">$0.00</span></div>
       </div>
       <div class="limite" id="n-limite" hidden>
-        <div class="bank"><span class="label">🛑 Límite semanal</span><span class="num" id="n-lim-txt"></span></div>
+        <div class="bank"><span class="label">Límite semanal</span><span class="num" id="n-lim-txt"></span></div>
         <div class="tope"><i id="n-lim-barra"></i></div>
         <small id="n-lim-nota"></small>
       </div>
       <div class="saldo-n" id="n-saldo" hidden>
-        <div class="bank"><span class="label">💳 Saldo en tu casa</span><span class="num" id="n-saldo-v" style="font-size:1.25rem">$0.00</span></div>
+        <div class="bank"><span class="label">Saldo en tu casa</span><span class="num" id="n-saldo-v" style="font-size:1.25rem">$0.00</span></div>
         <small id="n-saldo-det"></small>
       </div>
       <div class="mov-btns" id="n-mov-btns">
-        <button type="button" id="btn-retiro-n">💸 Retirar a mi tarjeta</button>
-        <button type="button" id="btn-dep-n">➕ Depositar</button>
+        <button type="button" id="btn-retiro-n">Retirar a mi tarjeta</button>
+        <button type="button" id="btn-dep-n">Depositar</button>
       </div>
-      <details class="movs-n" id="n-movs-wrap" hidden><summary>💸 Retiros y depósitos</summary><div class="list" id="movs-n"></div></details>
+      <details class="movs-n" id="n-movs-wrap" hidden><summary>Retiros y depósitos</summary><div class="list" id="movs-n"></div></details>
       <p class="verdict">Parlays y apuestas por tu cuenta. No tocan la banca del bot; aquí solo se suma lo que ganas o pierdes. Puedes ponerte un tope semanal escribiéndole al bot <b>limite 300</b>.</p>
     </section>
   </div>
 
   <!-- Formulario y pendientes (compartidos por Banca bot y Apuesta normal) -->
   <div id="v-reg" class="section" hidden>
-    <div class="divisor-mis" id="mis-apuestas"><span>📋 Mis apuestas</span></div>
+    <div class="divisor-mis" id="mis-apuestas"><span>Mis apuestas</span></div>
     <section class="section">
       <h2 id="f-titulo">Nueva apuesta</h2>
       <form id="f">
-        <div class="ocr"><label class="foto" for="f-foto">📷 Llenar con foto del boleto</label><input id="f-foto" type="file" accept="image/*" hidden>
+        <div class="ocr"><label class="foto" for="f-foto">Llenar con foto del boleto</label><input id="f-foto" type="file" accept="image/*" hidden>
           <div class="hint" id="f-ocr-txt" style="margin:0">Sube la captura de Caliente o Draftea (sencilla o parlay) y la leo por ti.</div></div>
         <label>Partido<input id="f-partido" placeholder="Jaguars @ Ravens" autocomplete="off"></label>
         <div class="row">
@@ -194,7 +207,7 @@
         <label class="chk-pa"><input type="checkbox" id="f-pa"><span>⏩ <b>Tiene pago anticipado</b><small>Ganador del partido en Caliente/Draftea: te pagan si tu equipo llega a ir arriba por 2 goles (20 pts NBA, 17 NFL, 5 carreras MLB).</small></span></label>
         <div class="f-estado-w"><span>¿Ya terminó?</span>
           <div class="seg seg4" id="f-estado" role="group" aria-label="Estado de la apuesta">
-            <button type="button" data-r="" aria-pressed="true">⏳ En juego</button><button type="button" data-r="gana" aria-pressed="false">✓ Ganó</button>
+            <button type="button" data-r="" aria-pressed="true">En juego</button><button type="button" data-r="gana" aria-pressed="false">✓ Ganó</button>
             <button type="button" data-r="pierde" aria-pressed="false">✗ Perdió</button><button type="button" data-r="nula" aria-pressed="false">Nula</button></div></div>
         <p class="preview num" id="f-prev" style="white-space:pre-line"></p>
         <p class="hint" id="f-cola" hidden style="margin:0"></p>
@@ -211,7 +224,7 @@
         <label>Banca inicial $<input id="cfg-banca" inputmode="decimal" value="200"></label>
         <button type="submit">Guardar banca inicial</button>
       </form>
-      <div class="section" style="margin-top:14px"><h2>💸 Retiros y depósitos</h2><div class="list" id="movs"></div></div>
+      <div class="section" style="margin-top:14px"><h2>Retiros y depósitos</h2><div class="list" id="movs"></div></div>
       <button type="button" id="salir" style="margin-top:12px">Cerrar sesión en este navegador</button>
     </details>
   </div>
@@ -249,33 +262,33 @@
   </div>
   <div class="pf" id="pf" hidden role="dialog" aria-modal="true" aria-labelledby="pf-nombre">
     <div class="pf-portada" id="pf-portada"><button type="button" class="pf-x" id="pf-cerrar" aria-label="Cerrar">✕</button>
-      <label class="pf-cam pf-cam-portada" id="pf-cam-portada" hidden>📷 Cambiar portada<input type="file" accept="image/*" id="pf-in-portada" hidden></label>
+      <label class="pf-cam pf-cam-portada" id="pf-cam-portada" hidden>Cambiar portada<input type="file" accept="image/*" id="pf-in-portada" hidden></label>
       <div class="pf-acom" id="pf-acom" hidden><canvas id="pf-acom-cv" aria-label="Arrastra la foto para acomodarla"></canvas>
         <span class="pf-acom-tip">✋ Arrastra para acomodar · pellizca o usa la barra para acercar</span>
-        <div class="pf-acom-bar"><span>🔍</span><input type="range" id="pf-acom-zoom" min="1" max="3" step="0.01" value="1" aria-label="Acercar">
+        <div class="pf-acom-bar"><svg class="ico" aria-hidden="true"><use href="#i-buscar"/></svg><input type="range" id="pf-acom-zoom" min="1" max="3" step="0.01" value="1" aria-label="Acercar">
           <button type="button" id="pf-acom-no">Cancelar</button><button type="button" class="primary" id="pf-acom-ok">Listo</button></div></div></div>
     <div class="pf-ver" id="pf-ver" hidden><button type="button" class="pf-x" id="pf-ver-x" aria-label="Cerrar">✕</button><div id="pf-ver-c" class="hz-cuerpo"></div><div id="pf-ver-pie" class="hz-pie"></div></div>
     <div class="pf-cuerpo">
       <div class="pf-cab"><span class="pf-av-caja"><span class="avatar pf-av" id="pf-av"></span>
-        <label class="pf-cam pf-cam-av" id="pf-cam-av" hidden aria-label="Cambiar foto de perfil">📷<input type="file" accept="image/*" id="pf-in-av" hidden></label></span>
+        <label class="pf-cam pf-cam-av" id="pf-cam-av" hidden aria-label="Cambiar foto de perfil"><svg class="ico" aria-hidden="true"><use href="#i-camara"/></svg><input type="file" accept="image/*" id="pf-in-av" hidden></label></span>
         <div><b id="pf-nombre"></b><span id="pf-frase" class="pf-frase"></span></div></div>
       <p id="pf-bio" class="pf-bio"></p>
       <div class="pf-chips" id="pf-chips"></div>
       <div class="pf-stats" id="pf-stats"></div>
       <div id="pf-mejor"></div>
-      <div><h2 class="pf-h">🏅 Insignias</h2><div class="pf-insignias" id="pf-insignias"></div></div>
-      <div><div class="pf-tk-cab"><h2 class="pf-h">🎟️ Tickets</h2><button type="button" id="pf-subir" class="chico" hidden>➕ Subir ticket</button></div>
+      <div><h2 class="pf-h">Insignias</h2><div class="pf-insignias" id="pf-insignias"></div></div>
+      <div><div class="pf-tk-cab"><h2 class="pf-h">Tickets</h2><button type="button" id="pf-subir" class="chico" hidden>Subir ticket</button></div>
         <div class="pf-grid" id="pf-grid"></div></div>
-      <div><h2 class="pf-h">👥 El grupo</h2><div class="pf-grupo" id="pf-grupo"></div></div>
-      <div class="pf-acciones"><button type="button" id="pf-historias" class="primary" hidden></button><button type="button" id="pf-editar" hidden>✏️ Editar mi perfil</button></div>
+      <div><h2 class="pf-h">El grupo</h2><div class="pf-grupo" id="pf-grupo"></div></div>
+      <div class="pf-acciones"><button type="button" id="pf-historias" class="primary" hidden></button><button type="button" id="pf-editar" hidden>Editar mi perfil</button></div>
       <form class="pf-editor" id="pf-editor" hidden>
-        <h2 class="pf-h">✏️ Tu perfil</h2>
+        <h2 class="pf-h">Tu perfil</h2>
         <div class="pf-foto-fila"><span class="avatar pf-av" id="pf-e-av"></span>
-          <label class="foto">📷 Foto<input id="pf-e-foto" type="file" accept="image/*" hidden></label><button type="button" id="pf-e-sinfoto">Quitar foto</button></div>
+          <label class="foto">Foto<input id="pf-e-foto" type="file" accept="image/*" hidden></label><button type="button" id="pf-e-sinfoto">Quitar foto</button></div>
         <label>Tu carita (si no subes foto)</label><div class="pf-emojis" id="pf-e-emojis"></div>
         <label>Tu color</label><div class="swatches" id="pf-e-colores"></div>
         <label>Portada</label>
-        <div class="pf-foto-fila"><label class="foto">📷 Foto de portada<input id="pf-e-portada-foto" type="file" accept="image/*" hidden></label><button type="button" id="pf-e-acomodar">↔️ Acomodar</button><button type="button" id="pf-e-sinportada">Quitar</button></div>
+        <div class="pf-foto-fila"><label class="foto">Foto de portada<input id="pf-e-portada-foto" type="file" accept="image/*" hidden></label><button type="button" id="pf-e-acomodar">↔️ Acomodar</button><button type="button" id="pf-e-sinportada">Quitar</button></div>
         <small class="hint" style="margin:0">Si no subes foto, se usa uno de estos fondos:</small>
         <div class="pf-portadas" id="pf-e-portadas"></div>
         <label for="pf-e-frase">Tu frase (sale junto a tu nombre)</label><input id="pf-e-frase" maxlength="40" placeholder="Ej. El rey de los unders">
@@ -287,22 +300,22 @@
   </div>
   <div class="festejo" id="cmp" hidden role="dialog" aria-modal="true" aria-labelledby="cmp-tit">
     <div class="festejo-caja hz-nueva-caja">
-      <b id="cmp-tit">📤 ¿Qué hacemos con esta apuesta?</b>
+      <b id="cmp-tit">¿Qué hacemos con esta apuesta?</b>
       <div id="cmp-prev" class="hz-prev"></div>
-      <button type="button" class="primary" id="cmp-historia">📸 Subirla a mi historia</button>
-      <button type="button" id="cmp-muro">🎟️ Subirla a mi perfil</button>
-      <button type="button" id="cmp-registrar">📝 Registrarla en mi Bitácora (leo el boleto)</button>
-      <button type="button" id="cmp-chat">💬 Mandarla al chat del grupo</button>
+      <button type="button" class="primary" id="cmp-historia">Subirla a mi historia</button>
+      <button type="button" id="cmp-muro">Subirla a mi perfil</button>
+      <button type="button" id="cmp-registrar">Registrarla en mi Bitácora (leo el boleto)</button>
+      <button type="button" id="cmp-chat">Mandarla al chat del grupo</button>
       <button type="button" id="cmp-cancelar">Cancelar</button>
     </div>
   </div>
   <div class="festejo" id="hz-nueva" hidden role="dialog" aria-modal="true" aria-labelledby="hz-n-tit">
     <form class="festejo-caja hz-nueva-caja" id="hz-form">
-      <b id="hz-n-tit">📸 Compartir apuesta</b>
-      <div class="seg" id="hz-donde" role="group" aria-label="Dónde publicarla"><button type="button" data-d="historia" aria-selected="true">📸 Historia 24 h</button><button type="button" data-d="muro" aria-selected="false">🎟️ Mi perfil</button></div>
+      <b id="hz-n-tit">Compartir apuesta</b>
+      <div class="seg" id="hz-donde" role="group" aria-label="Dónde publicarla"><button type="button" data-d="historia" aria-selected="true">Historia 24 h</button><button type="button" data-d="muro" aria-selected="false">Mi perfil</button></div>
       <p id="hz-n-ayuda">Dura 24 horas. Si es una apuesta registrada, se califica sola cuando termine el partido.</p>
       <div id="hz-prev" class="hz-prev"></div>
-      <label class="foto hz-foto" id="hz-foto-l">📷 Agregar captura del boleto<input id="hz-foto" type="file" accept="image/*"></label>
+      <label class="foto hz-foto" id="hz-foto-l">Agregar captura del boleto<input id="hz-foto" type="file" accept="image/*"></label>
       <textarea id="hz-texto" maxlength="300" placeholder="¿Por qué la jugaste? (opcional)"></textarea>
       <label class="hz-chk" id="hz-monto-l" hidden><input type="checkbox" id="hz-monto"> <span id="hz-monto-t">Mostrar cuánto aposté</span></label>
       <div class="hz-botones"><button type="button" id="hz-cancelar">Cancelar</button><button type="submit" class="primary" id="hz-subir">Subir historia</button></div>
@@ -310,7 +323,7 @@
   </div>
   <div class="festejo" id="terminos" hidden role="dialog" aria-modal="true" aria-labelledby="tm-tit" style="z-index:96">
     <div class="festejo-caja tm-caja" style="justify-items:stretch;text-align:left;max-height:90vh;overflow:auto;font-size:.9rem">
-      <b id="tm-tit" class="tm-tit" style="text-align:center">⚖️ Antes de seguir</b>
+      <b id="tm-tit" class="tm-tit" style="text-align:center">Antes de seguir</b>
       <p class="tm-nuevo" style="margin:0;font-size:.85rem;color:var(--muted);text-align:center">Términos actualizados el 10 de noviembre de 2026.</p>
       <p style="margin:0">Nexo es una herramienta de <b>información y estadística</b> hecha entre amigos. No es casa de apuestas ni asesoría financiera, y no maneja dinero real.</p>
       <ul style="margin:0;padding-left:18px;display:grid;gap:4px;font-size:.92rem">
@@ -349,11 +362,11 @@
   <!-- ===================== ¿CONVIENE? ===================== -->
   <div id="v-conviene" class="vista section" hidden>
     <div class="seg" role="tablist" aria-label="¿Conviene?">
-      <button type="button" role="tab" data-c="senales" aria-selected="true">🎯 Señales</button>
-      <button type="button" role="tab" data-c="analisis" aria-selected="false">📊 Análisis</button>
+      <button type="button" role="tab" data-c="senales" aria-selected="true">Señales</button>
+      <button type="button" role="tab" data-c="analisis" aria-selected="false">Análisis</button>
     </div>
     <section class="checador" aria-label="Checador rápido">
-      <b>🔎 ¿El casino te ofrece esto?</b>
+      <b>¿El casino te ofrece esto?</b>
       <form id="ck-form">
         <input id="ck-texto" placeholder="Ravens -250  ·  más 2.5 1.90" autocomplete="off" aria-label="Apuesta y momio que te ofrecen">
         <select id="ck-casa" aria-label="Casa"><option>Caliente</option><option>Draftea</option><option value="">No guardar</option></select>
@@ -362,20 +375,20 @@
       <div id="ck-res" aria-live="polite"></div>
     </section>
     <section class="checador cap-sec" aria-label="Subir captura">
-      <b>📸 Sube la captura de la casa</b>
+      <b>Sube la captura de la casa</b>
       <span class="hint" style="margin:0">Toma captura de la lista de partidos en Caliente o Draftea (pestaña Ganador / Money line / 1 X 2) y la leo: comparo todos los momios contra el bot de una vez. Se lee en tu celular, no se sube la imagen.</span>
-      <label class="cap-btn" for="cap-foto">📷 Elegir captura</label><input id="cap-foto" type="file" accept="image/*" hidden>
+      <label class="cap-btn" for="cap-foto">Elegir captura</label><input id="cap-foto" type="file" accept="image/*" hidden>
       <div id="cap-res" aria-live="polite"></div>
     </section>
 
     <div id="cv-senales" class="section">
       <p class="explica">Escribe lo que paga tu casa (por ejemplo <b class="num">-150</b> o <b class="num">+120</b>) y te digo al instante si
-        <span class="sube">✅ conviene</span> o <span class="baja">❌ no vale</span>. Lo que captures lo ven tus amigos, pueden votar si la
+        <span class="sube">conviene</span> o <span class="baja">no vale</span>. Lo que captures lo ven tus amigos, pueden votar si la
         apuestan, y si encuentras valor les llega un aviso por Telegram. Todo se guarda para el análisis.</p>
       <div class="filters" role="group" aria-label="Mostrar">
         <button type="button" data-cf="todas" aria-pressed="true">Todas</button>
-        <button type="button" data-cf="valor" aria-pressed="false">✅ Con valor</button>
-        <button type="button" data-cf="votadas" aria-pressed="false">👍 Votadas</button>
+        <button type="button" data-cf="valor" aria-pressed="false">Con valor</button>
+        <button type="button" data-cf="votadas" aria-pressed="false">Votadas</button>
       </div>
       <div class="list" id="cv-lista"><p class="empty">Cargando…</p></div>
     </div>
@@ -391,14 +404,14 @@
       <p>Aquí no hay "picks seguros": hay cuentas. Lo que de verdad llevas, cuánto te cobra la casa, qué tan probable es tu parlay y si un tipster vende humo.</p>
     </div>
     <div class="mt-tabs" role="tablist" aria-label="Herramientas">
-      <button type="button" role="tab" data-mt="cuenta" aria-selected="true">📒 Mi cuenta real</button>
-      <button type="button" role="tab" data-mt="impuesto" aria-selected="false">🏦 Impuesto</button>
-      <button type="button" role="tab" data-mt="parlay" aria-selected="false">🎰 Parlays</button>
-      <button type="button" role="tab" data-mt="suerte" aria-selected="false">🍀 ¿Suerte?</button>
-      <button type="button" role="tab" data-mt="humo" aria-selected="false">💨 Detector de humo</button>
-      <button type="button" role="tab" data-mt="sim" aria-selected="false">🎲 Simulador</button>
-      <button type="button" role="tab" data-mt="habitos" aria-selected="false">🧠 Mis hábitos</button>
-      <button type="button" role="tab" data-mt="modelo" aria-selected="false">🔮 Modelo abierto</button>
+      <button type="button" role="tab" data-mt="cuenta" aria-selected="true">Mi cuenta real</button>
+      <button type="button" role="tab" data-mt="impuesto" aria-selected="false">Impuesto</button>
+      <button type="button" role="tab" data-mt="parlay" aria-selected="false">Parlays</button>
+      <button type="button" role="tab" data-mt="suerte" aria-selected="false">¿Suerte?</button>
+      <button type="button" role="tab" data-mt="humo" aria-selected="false">Detector de humo</button>
+      <button type="button" role="tab" data-mt="sim" aria-selected="false">Simulador</button>
+      <button type="button" role="tab" data-mt="habitos" aria-selected="false">Mis hábitos</button>
+      <button type="button" role="tab" data-mt="modelo" aria-selected="false">Modelo abierto</button>
     </div>
 
     <section class="mt-panel" data-panel="cuenta">
@@ -459,12 +472,12 @@
         <button type="button" class="primary" id="mt-h-revisar">Revisar picks</button>
         <div id="mt-h-picks-res" class="mt-res"></div></div>
       <div class="mt-card"><h3>Señales de humo</h3><ul class="mt-lista">
-        <li>🚩 "Pick seguro", "candado", "100%": en apuestas no existe lo seguro.</li>
-        <li>🚩 Enseña solo los boletos que pegaron, nunca un historial completo con fechas.</li>
-        <li>🚩 Te cobra por grupo VIP: si de verdad ganara, no necesitaría venderte nada.</li>
-        <li>🚩 Parlays gigantes como "estrategia": pegan poco y la casa cobra margen en cada pierna.</li>
-        <li>🚩 No te dice <b>a qué momio</b> ya no conviene. Sin precio no hay análisis.</li>
-        <li>✅ Lo serio: probabilidad, momio mínimo, monto chico y el registro de TODO, también lo que pierde.</li></ul></div>
+        <li>"Pick seguro", "candado", "100%": en apuestas no existe lo seguro.</li>
+        <li>Enseña solo los boletos que pegaron, nunca un historial completo con fechas.</li>
+        <li>Te cobra por grupo VIP: si de verdad ganara, no necesitaría venderte nada.</li>
+        <li>Parlays gigantes como "estrategia": pegan poco y la casa cobra margen en cada pierna.</li>
+        <li>No te dice <b>a qué momio</b> ya no conviene. Sin precio no hay análisis.</li>
+        <li>Lo serio: probabilidad, momio mínimo, monto chico y el registro de TODO, también lo que pierde.</li></ul></div>
     </section>
 
     <section class="mt-panel" data-panel="sim" hidden>
@@ -500,27 +513,46 @@
     <section class="mt-panel" data-panel="modelo" hidden>
       <div class="mt-card"><h3>Un modelo, no un gurú</h3>
         <ul class="mt-lista">
-          <li>🧮 <b>De dónde sale el %:</b> es una estimación basada en los momios de Pinnacle después de quitar el margen.</li>
-          <li>💲 <b>Cuándo conviene:</b> solo cuando tu casa paga más que ese precio justo. Si paga menos, no se recomienda aunque sea el favorito.</li>
-          <li>🔮 <b>El Gurú:</b> dos modelos propios (Dixon-Coles y xG) que se comparan contra Pinnacle a la vista de todos, con aciertos Y fallos.</li>
-          <li>🔧 <b>Aprende:</b> al juntar 200 partidos se recalibra cada semana con sus propios errores.</li>
-          <li>🗄️ <b>Todo queda guardado:</b> cada marcador, qué dijo cada quien y a qué momio. Nadie puede borrar los fallos.</li>
-          <li>🚫 <b>Lo que nunca hará:</b> decirte "seguro", cobrarte por picks o esconder lo que pierde.</li></ul>
-        <div class="mt-fila"><button type="button" data-ir="duelo">🥊 Ver el duelo Gurú vs Pinnacle</button><button type="button" data-ir="archivo">🗄️ Partidos pasados</button></div>
+          <li><b>De dónde sale el %:</b> es una estimación basada en los momios de Pinnacle después de quitar el margen.</li>
+          <li><b>Cuándo conviene:</b> solo cuando tu casa paga más que ese precio justo. Si paga menos, no se recomienda aunque sea el favorito.</li>
+          <li><b>El Gurú:</b> dos modelos propios (Dixon-Coles y xG) que se comparan contra Pinnacle a la vista de todos, con aciertos Y fallos.</li>
+          <li><b>Aprende:</b> al juntar 200 partidos se recalibra cada semana con sus propios errores.</li>
+          <li><b>Todo queda guardado:</b> cada marcador, qué dijo cada quien y a qué momio. Nadie puede borrar los fallos.</li>
+          <li><b>Lo que nunca hará:</b> decirte "seguro", cobrarte por picks o esconder lo que pierde.</li></ul>
+        <div class="mt-fila"><button type="button" data-ir="duelo">Ver el duelo Gurú vs Pinnacle</button><button type="button" data-ir="archivo">Partidos pasados</button></div>
       </div>
     </section>
   </div>
   <div id="v-laboratorio" class="vista section" hidden>
-    <h2>Laboratorio de Nexo</h2>
-    <p class="hint">Compara pronósticos y resultados históricos. Los modelos estiman probabilidades y pueden fallar. En un sorteo justo, los patrones pasados no cambian la probabilidad del próximo resultado.</p>
-    <nav class="nexo-links" aria-label="Experimentos"><a href="#melate">Melate a prueba</a><a href="#progol">Progol a prueba</a><a href="#guru">Dixon-Coles, Elo y xG</a><a href="#duelo">Modelos frente al mercado</a><a href="#archivo">Archivo histórico</a><a href="#mate">Simulaciones</a><a href="#practica">Modo práctica</a></nav>
+    <header class="lab-hero">
+      <span class="nx-plate lab">Laboratorio</span>
+      <h2 class="lab-tit">Datos puestos a prueba</h2>
+      <p>Compara pronósticos y resultados históricos. Los modelos estiman probabilidades y pueden fallar. En un sorteo justo, los patrones pasados no cambian la probabilidad del próximo resultado.</p>
+    </header>
+    <nav class="lab-grid" aria-label="Experimentos">
+      <a href="#melate" class="lab-exp"><svg class="ico" aria-hidden="true"><use href="#i-esfera"/></svg><span><b>Melate a prueba</b><small>Calientes, fríos, atrasados y patrones contra los sorteos oficiales.</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+      <a href="#progol" class="lab-exp"><svg class="ico" aria-hidden="true"><use href="#i-balon"/></svg><span><b>Progol a prueba</b><small>Probabilidad partido por partido y el boleto de la semana.</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+      <a href="#guru" class="lab-exp"><svg class="ico" aria-hidden="true"><use href="#i-grafica"/></svg><span><b>Modelos de pronóstico</b><small>Dixon-Coles, Elo y xG para los próximos partidos.</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+      <a href="#duelo" class="lab-exp"><svg class="ico" aria-hidden="true"><use href="#i-barras"/></svg><span><b>Modelos frente al mercado</b><small>Quién atina más, con aciertos y fallos a la vista.</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+      <a href="#archivo" class="lab-exp"><svg class="ico" aria-hidden="true"><use href="#i-calendario"/></svg><span><b>Archivo histórico</b><small>Marcadores y pronósticos de partidos ya jugados.</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+      <a href="#mate" class="lab-exp"><svg class="ico" aria-hidden="true"><use href="#i-movimientos"/></svg><span><b>Simulaciones</b><small>Parlays, impuestos, rachas y lo que dice la matemática.</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+      <a href="#practica" class="lab-exp"><svg class="ico" aria-hidden="true"><use href="#i-boleto"/></svg><span><b>Modo práctica</b><small>Registros con dinero de mentira para probar sin riesgo.</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+    </nav>
   </div>
   <div id="v-perfil" class="vista section" hidden>
-    <h2>Mi perfil</h2>
-    <p class="hint">Edita tu foto, portada y biografía. Desde el editor puedes controlar la visibilidad de tus cantidades.</p>
-    <button type="button" id="perfil-abrir">Ver y editar mi perfil</button>
-    <nav class="nexo-links" aria-label="Configuración de perfil"><a href="#equipo">Equipo favorito</a><a href="#diseno">Personalización</a><a href="#avisos">Notificaciones</a></nav>
-    <button type="button" id="perfil-salir">Cerrar sesión</button>
+    <section class="pf-tarjeta" aria-labelledby="pf-tj-nom">
+      <span class="avatar pf-tj-av" id="pf-tj-av" aria-hidden="true"></span>
+      <div class="pf-tj-txt"><h2 class="pf-tj-nom" id="pf-tj-nom">Mi perfil</h2><p class="pf-tj-eq" id="pf-tj-eq"></p></div>
+      <button type="button" id="perfil-abrir" class="primary">Ver y editar mi perfil</button>
+      <p class="pf-tj-nota">Tu foto, portada y biografía se editan en tu perfil. Tú decides si los demás ven tus cantidades.</p>
+    </section>
+    <h3 class="nx-h">Ajustes</h3>
+    <nav class="nx-lista" aria-label="Configuración de perfil">
+      <a href="#equipo"><svg class="ico" aria-hidden="true"><use href="#i-escudo"/></svg><span><b>Equipo favorito</b><small>Sus colores, su forma y su próximo partido</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+      <a href="#diseno"><svg class="ico" aria-hidden="true"><use href="#i-paleta"/></svg><span><b>Personalización</b><small>Estilo, modo claro u oscuro, colores y menú</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+      <a href="#avisos"><svg class="ico" aria-hidden="true"><use href="#i-campana"/></svg><span><b>Notificaciones</b><small>Qué te avisamos y por dónde</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+    </nav>
+    <button type="button" id="perfil-salir" class="nx-salir"><svg class="ico" aria-hidden="true"><use href="#i-salir"/></svg>Cerrar sesión</button>
   </div>
 
   <div id="v-melate" class="vista section" hidden>
@@ -530,27 +562,27 @@
       <p>Todas las teorías famosas (calientes, fríos, atrasados, patrones, reducciones) con los sorteos oficiales reales. Arma tu combinación con cada una y ponla a prueba contra la historia: ¿le gana al azar?</p>
     </div>
     <div class="mt-tabs" id="ml-juegos" role="tablist" aria-label="Juego">
-      <button type="button" role="tab" data-j="melate" aria-selected="true">🎱 Melate</button>
-      <button type="button" role="tab" data-j="revancha" aria-selected="false">🔁 Revancha</button>
-      <button type="button" role="tab" data-j="revanchita" aria-selected="false">🔂 Revanchita</button>
-      <button type="button" role="tab" data-j="retro" aria-selected="false">📼 Retro</button>
+      <button type="button" role="tab" data-j="melate" aria-selected="true">Melate</button>
+      <button type="button" role="tab" data-j="revancha" aria-selected="false">Revancha</button>
+      <button type="button" role="tab" data-j="revanchita" aria-selected="false">Revanchita</button>
+      <button type="button" role="tab" data-j="retro" aria-selected="false">Retro</button>
     </div>
     <div id="ml-ultimo"></div>
-    <label class="ml-per" id="ml-per"><span>📅 Periodo</span>
+    <label class="ml-per" id="ml-per"><span>Periodo</span>
       <select id="ml-per-sel" aria-label="Periodo a analizar">
         <option value="1">Último mes</option><option value="6">Últimos 6 meses</option><option value="12">Último año</option>
         <option value="24">Últimos 2 años</option><option value="60">Últimos 5 años</option><option value="0" selected>Toda la historia</option>
       </select></label>
     <div class="mt-tabs" id="ml-tabs" role="tablist" aria-label="Teorías">
-      <button type="button" role="tab" data-ml="numeros" aria-selected="true">📊 Números</button>
-      <button type="button" role="tab" data-ml="calientes" aria-selected="false">🔥 Calientes</button>
-      <button type="button" role="tab" data-ml="frios" aria-selected="false">🧊 Fríos</button>
-      <button type="button" role="tab" data-ml="atrasados" aria-selected="false">⏳ Atrasados</button>
-      <button type="button" role="tab" data-ml="patrones" aria-selected="false">🧩 Patrones</button>
-      <button type="button" role="tab" data-ml="reduccion" aria-selected="false">🗂️ Reducciones</button>
-      <button type="button" role="tab" data-ml="prueba" aria-selected="false">🧪 A prueba</button>
-      <button type="button" role="tab" data-ml="justo" aria-selected="false">⚖️ ¿Es justo?</button>
-      <button type="button" role="tab" data-ml="registro" aria-selected="false">📒 ¿Cómo nos fue?</button>
+      <button type="button" role="tab" data-ml="numeros" aria-selected="true">Números</button>
+      <button type="button" role="tab" data-ml="calientes" aria-selected="false">Calientes</button>
+      <button type="button" role="tab" data-ml="frios" aria-selected="false">Fríos</button>
+      <button type="button" role="tab" data-ml="atrasados" aria-selected="false">Atrasados</button>
+      <button type="button" role="tab" data-ml="patrones" aria-selected="false">Patrones</button>
+      <button type="button" role="tab" data-ml="reduccion" aria-selected="false">Reducciones</button>
+      <button type="button" role="tab" data-ml="prueba" aria-selected="false">A prueba</button>
+      <button type="button" role="tab" data-ml="justo" aria-selected="false">¿Es justo?</button>
+      <button type="button" role="tab" data-ml="registro" aria-selected="false">¿Cómo nos fue?</button>
     </div>
     <div id="ml-panel" class="mt-panel"></div>
     <p class="hint" style="text-align:center">Datos oficiales de la Lotería Nacional, se actualizan solos después de cada sorteo. Esto es para entender el juego, no para predecirlo: cada combinación tiene la misma probabilidad.</p>
@@ -562,22 +594,22 @@
       <p>Progol, Revancha, Media Semana y Protouch con la probabilidad estimada de cada partido. Arma el boleto real más probable de cada tamaño y ve, concurso tras concurso, cuánto costó y cuánto habría pagado.</p>
     </div>
     <div class="pg-juegos" id="pg-juegos" role="tablist" aria-label="Juego">
-      <button type="button" role="tab" data-pj="progol" aria-selected="true">⚽ Progol</button>
-      <button type="button" role="tab" data-pj="revancha" aria-selected="false">🔁 Revancha</button>
+      <button type="button" role="tab" data-pj="progol" aria-selected="true">Progol</button>
+      <button type="button" role="tab" data-pj="revancha" aria-selected="false">Revancha</button>
       <button type="button" role="tab" data-pj="media" aria-selected="false">½ Media Semana</button>
-      <button type="button" role="tab" data-pj="protouch" aria-selected="false">🏈 Protouch</button>
+      <button type="button" role="tab" data-pj="protouch" aria-selected="false">Protouch</button>
     </div>
     <div class="mt-tabs" id="pg-tabs" role="tablist" aria-label="Progol">
-      <button type="button" role="tab" data-pg="boleto" aria-selected="true">🎟️ Boleto de la semana</button>
-      <button type="button" role="tab" data-pg="arma" aria-selected="false">🧮 Arma tu boleto</button>
-      <button type="button" role="tab" data-pg="fue" aria-selected="false">📒 ¿Cómo nos fue?</button>
+      <button type="button" role="tab" data-pg="boleto" aria-selected="true">Boleto de la semana</button>
+      <button type="button" role="tab" data-pg="arma" aria-selected="false">Arma tu boleto</button>
+      <button type="button" role="tab" data-pg="fue" aria-selected="false">¿Cómo nos fue?</button>
     </div>
     <div id="pg-panel" class="mt-panel"></div>
     <p class="hint" style="text-align:center">Quiniela y resultados oficiales de la Lotería Nacional; probabilidades de momios y líneas publicadas (ESPN) o del ranking Elo de selecciones. Precios y límites de dobles y triples: tabla oficial de quinielas múltiples. Se actualiza solo.</p>
   </div>
   <div id="v-archivo" class="vista section" hidden>
     <section id="ar-sec">
-      <div class="head"><h2>🔎 Busca un partido</h2><span class="label" id="ar-n"></span></div>
+      <div class="head"><h2>Busca un partido</h2><span class="label" id="ar-n"></span></div>
       <p class="hint">Todos los marcadores se guardan para siempre: quién ganó, qué dijo el Gurú, qué dijo Pinnacle y a qué momio. Busca por equipo, liga o fecha.</p>
       <form id="ar-form" class="ar-form" autocomplete="off">
         <input id="ar-q" placeholder="Equipo (ej. Chivas, Real Madrid)" aria-label="Equipo">
@@ -591,9 +623,9 @@
       <div class="chips-ligas" id="ar-filtro" role="group" aria-label="Filtrar">
         <button type="button" data-a="todos" aria-pressed="true">Todos</button>
         <button type="button" data-a="con" aria-pressed="false">Con pronóstico</button>
-        <button type="button" data-a="guru" aria-pressed="false">🔮 Acertó el Gurú</button>
-        <button type="button" data-a="pinn" aria-pressed="false">📌 Acertó Pinnacle</button>
-        <button type="button" data-a="ninguno" aria-pressed="false">❌ Fallaron</button>
+        <button type="button" data-a="guru" aria-pressed="false">Acertó el Gurú</button>
+        <button type="button" data-a="pinn" aria-pressed="false">Acertó Pinnacle</button>
+        <button type="button" data-a="ninguno" aria-pressed="false">Fallaron</button>
       </div>
       <div class="gh-resumen" id="ar-resumen"></div>
       <div class="list" id="ar-lista"></div>
@@ -603,46 +635,46 @@
   </div>
   <div id="v-duelo" class="vista section" hidden>
     <div class="seg" role="tablist" aria-label="Modelo del Gurú" id="duelo-modelo">
-      <button type="button" role="tab" data-dm="dc" aria-selected="true">🔮 Gurú (Dixon-Coles)</button>
-      <button type="button" role="tab" data-dm="xg" aria-selected="false">🧪 Gurú xG</button>
+      <button type="button" role="tab" data-dm="dc" aria-selected="true">Gurú (Dixon-Coles)</button>
+      <button type="button" role="tab" data-dm="xg" aria-selected="false">Gurú xG</button>
     </div>
     <section class="summary hero guru-hero" aria-label="Gurú contra Pinnacle">
-      <div class="hero-saludo">🔮 Gurú vs 📌 Pinnacle · <span id="g-n">últimos 200</span></div>
+      <div class="hero-saludo">Gurú vs Pinnacle · <span id="g-n">últimos 200</span></div>
       <div class="duelo">
-        <div><span class="label">🔮 Gurú</span><b class="num" id="g-ag">0</b><small>aciertos</small></div>
+        <div><span class="label">Gurú</span><b class="num" id="g-ag">0</b><small>aciertos</small></div>
         <div class="vs-g">VS</div>
-        <div><span class="label">📌 Pinnacle</span><b class="num" id="g-ap">0</b><small>aciertos</small></div>
+        <div><span class="label">Pinnacle</span><b class="num" id="g-ap">0</b><small>aciertos</small></div>
       </div>
       <div class="tira" aria-hidden="true"><i id="g-tira-g"></i><i id="g-tira-p"></i></div>
       <div class="bank"><small id="g-cerca">Más cerca del resultado: —</small><small id="g-ll"></small><small id="g-poly"></small></div>
       <p class="verdict" id="g-veredicto">Cuando terminen los primeros partidos aquí verás quién atina más.</p>
-      <button type="button" id="g-ver-hist" style="justify-self:start;padding:7px 12px;border-radius:999px;font-size:.82rem">📚 Ver partido por partido ↓</button>
+      <button type="button" id="g-ver-hist" style="justify-self:start;padding:7px 12px;border-radius:999px;font-size:.82rem">Ver partido por partido ↓</button>
     </section>
     <section class="section" id="g-hist-sec">
-      <div class="head"><h2>📚 Partidos ya jugados</h2><span class="label" id="g-hist-n"></span></div>
+      <div class="head"><h2>Partidos ya jugados</h2><span class="label" id="g-hist-n"></span></div>
       <div class="chips-ligas" id="g-hist-filtro" role="group" aria-label="Filtrar historial">
         <button type="button" data-h="todos" aria-pressed="true">Todos</button>
-        <button type="button" data-h="guru" aria-pressed="false">🔮 Acertó el Gurú</button>
-        <button type="button" data-h="pinn" aria-pressed="false">📌 Acertó Pinnacle</button>
+        <button type="button" data-h="guru" aria-pressed="false">Acertó el Gurú</button>
+        <button type="button" data-h="pinn" aria-pressed="false">Acertó Pinnacle</button>
         <button type="button" data-h="ninguno" aria-pressed="false">Ninguno</button>
       </div>
       <div class="gh-resumen" id="g-hist-extra"></div>
       <div class="list" id="g-hist"></div>
       <button type="button" class="sen-mas" id="g-hist-mas" hidden></button>
     </section>
-    <p class="hint">¿Quieres ver los pronósticos de los próximos partidos? <a href="#guru" data-ir2="guru">🔮 Ir a Pronósticos</a></p>
+    <p class="hint">¿Quieres ver los pronósticos de los próximos partidos? <a href="#guru" data-ir2="guru">Ir a Pronósticos</a></p>
   </div>
   <div id="v-guru" class="vista section" hidden>
-    <a class="duelo-mini" href="#duelo" data-ir2="duelo" id="duelo-mini">🔮 vs 📌 ¿Quién atina más? Ver el duelo ›</a>
-    <h2 style="margin-top:6px">🔮 Próximos partidos</h2>
+    <a class="duelo-mini" href="#duelo" data-ir2="duelo" id="duelo-mini">Gurú contra Pinnacle: ¿quién atina más? Ver el duelo ›</a>
+    <h2 style="margin-top:6px">Próximos partidos</h2>
     <div class="filters" role="group" aria-label="Deporte">
       <button type="button" data-g="todos" aria-pressed="true">Todos</button>
-      <button type="button" data-g="futbol" aria-pressed="false">⚽ Fútbol</button>
-      <button type="button" data-g="nfl" aria-pressed="false">🏈 NFL</button>
-      <button type="button" data-g="nba" aria-pressed="false">🏀 NBA</button>
-      <button type="button" data-g="mlb" aria-pressed="false">⚾ MLB</button>
-      <button type="button" data-g="valor" aria-pressed="false">🔥 Discrepa</button>
-      <button type="button" data-g="xg" aria-pressed="false">🧪 Gurú xG</button>
+      <button type="button" data-g="futbol" aria-pressed="false">Fútbol</button>
+      <button type="button" data-g="nfl" aria-pressed="false">NFL</button>
+      <button type="button" data-g="nba" aria-pressed="false">NBA</button>
+      <button type="button" data-g="mlb" aria-pressed="false">MLB</button>
+      <button type="button" data-g="valor" aria-pressed="false">Discrepa</button>
+      <button type="button" data-g="xg" aria-pressed="false">Gurú xG</button>
     </div>
     <div class="list" id="g-lista"><p class="empty">Cargando…</p></div>
     <details><summary>¿Cómo calcula el gurú?</summary>
@@ -657,9 +689,9 @@
   <!-- ===================== MINIJUEGOS ===================== -->
   <div id="v-juegos" class="vista section" hidden>
     <div class="seg seg3" role="tablist" aria-label="Minijuegos">
-      <button type="button" role="tab" data-j="mascota" aria-selected="true">🐾 Mascota</button>
-      <button type="button" role="tab" data-j="juegos" aria-selected="false">🎯 Juegos</button>
-      <button type="button" role="tab" data-j="ranking" aria-selected="false">🏅 Ranking</button>
+      <button type="button" role="tab" data-j="mascota" aria-selected="true">Mascota</button>
+      <button type="button" role="tab" data-j="juegos" aria-selected="false">Juegos</button>
+      <button type="button" role="tab" data-j="ranking" aria-selected="false">Ranking</button>
     </div>
     <div id="j-mascota" class="section">
       <section class="corral" id="corral">
@@ -674,11 +706,11 @@
       <p class="hint" id="especies-txt"></p>
       <p class="hint" id="playera-txt"></p>
       <div class="cartera">
-        <div><span class="label">💰 Cartera virtual</span><b class="num" id="w-saldo">$0</b></div>
+        <div><span class="label">Cartera virtual</span><b class="num" id="w-saldo">$0</b></div>
         <div class="w-det"><small id="w-det"></small><small>No es dinero real ni sale de tu banca.</small></div>
       </div>
-      <div class="hambre"><span class="label">🍽️ Hambre</span><div class="tope"><i id="hambre-barra"></i></div><small id="hambre-txt"></small></div>
-      <h2>🛒 Tienda</h2>
+      <div class="hambre"><span class="label">Hambre</span><div class="tope"><i id="hambre-barra"></i></div><small id="hambre-txt"></small></div>
+      <h2>Tienda</h2>
       <div class="tienda" id="tienda"></div>
     </div>
     <div id="j-juegos" class="section" hidden>
@@ -704,10 +736,10 @@
       <div class="lol-canales" id="lol-canales"></div>
     </section>
     <div class="filters" role="group" aria-label="Partidos">
-      <button type="button" data-lf="prox" aria-pressed="true">⏳ Próximos y en vivo</button>
-      <button type="button" data-lf="res" aria-pressed="false">✅ Resultados</button>
+      <button type="button" data-lf="prox" aria-pressed="true">Próximos y en vivo</button>
+      <button type="button" data-lf="res" aria-pressed="false">Resultados</button>
     </div>
-    <details class="pickem" id="pickem" open><summary><b>🏆 Pick'em del Mundial</b> <span class="hint" id="pickem-mio"></span></summary>
+    <details class="pickem" id="pickem" open><summary><b>Pick'em del Mundial</b> <span class="hint" id="pickem-mio"></span></summary>
       <p class="hint">Elige quién gana cada serie (toca el equipo). 1 punto por acierto. Los picks de tus amigos se ven cuando empieza la serie.</p>
       <div class="tabla-q" id="pickem-tabla"></div></details>
     <div class="list" id="lol-lista"><p class="empty">Cargando…</p></div>
@@ -734,43 +766,43 @@
 
   <!-- ===================== MI DISEÑO ===================== -->
   <div id="v-diseno" class="vista section" hidden>
-    <h2>🔢 Cómo ver los momios</h2>
+    <h2>Cómo ver los momios</h2>
     <div class="seg" role="group" aria-label="Formato de momio">
       <button type="button" data-momio="americano" aria-pressed="true">Americano · +150 / -200</button>
       <button type="button" data-momio="decimal" aria-pressed="false">Decimal · 2.50 / 1.50</button>
     </div>
     <p class="hint" style="margin:0">Todo se te muestra así, aunque otros lo hayan escrito en el otro formato. Puedes escribir momios en cualquiera de los dos.</p>
-    <h2>🖼️ Estilo de la app</h2>
+    <h2>Estilo de la app</h2>
     <div class="estilos" id="ds-estilos" role="group" aria-label="Estilo de la app">
-      <button type="button" class="e-clasico" data-estilo="clasico"><b>Clásico</b><small>El de siempre, con tus colores</small></button>
+      <button type="button" class="e-clasico" data-estilo="clasico"><b>Nexo</b><small>El estilo base, con tus colores</small></button>
       <button type="button" class="e-libreta" data-estilo="libreta"><b>Libreta</b><small>Tu cuaderno de cuentas</small></button>
       <button type="button" class="e-estadio" data-estilo="estadio"><b>ESTADIO</b><small>Tablero LED de noche</small></button>
       <button type="button" class="e-estampas" data-estilo="estampas"><b>Estampas</b><small>Álbum de colección</small></button>
     </div>
-    <p class="hint" style="margin:0">Libreta y Estampas siempre se ven en claro; Estadio, en oscuro. Los colores de abajo solo cambian el estilo Clásico.</p>
-    <h2>✨ Estilos listos</h2>
+    <p class="hint" style="margin:0">Libreta y Estampas siempre se ven en claro; Estadio, en oscuro. Los estilos listos y colores de abajo cambian el estilo Nexo.</p>
+    <h2>Estilos listos</h2>
     <div class="presets" id="ds-presets"></div>
-    <h2>🎨 Color principal</h2>
+    <h2>Color principal</h2>
     <div class="swatches" id="ds-colores"></div>
-    <h2>🌗 Modo</h2>
-    <div class="seg seg3" id="ds-modo"><button type="button" data-m="auto">Automático</button><button type="button" data-m="claro">☀️ Claro</button><button type="button" data-m="oscuro">🌙 Oscuro</button></div>
-    <h2>🖼️ Fondo</h2>
+    <h2>Modo</h2>
+    <div class="seg seg3" id="ds-modo"><button type="button" data-m="auto">Automático</button><button type="button" data-m="claro">Claro</button><button type="button" data-m="oscuro">Oscuro</button></div>
+    <h2>Fondo</h2>
     <div class="chips" id="ds-fondo"></div>
     <div id="ds-estadios" class="estadios" hidden></div>
     <label id="ds-fuerza-w">Qué tanto se ve el fondo<input type="range" id="ds-fuerza" min="10" max="80" value="35"></label>
-    <h2>🔠 Letra y forma</h2>
+    <h2>Letra y forma</h2>
     <div class="seg seg3" id="ds-letra"><button type="button" data-l="chica">Chica</button><button type="button" data-l="normal">Normal</button><button type="button" data-l="grande">Grande</button></div>
-    <div class="seg" id="ds-esquinas"><button type="button" data-e="redondas">⬭ Redondas</button><button type="button" data-e="cuadradas">▭ Cuadradas</button></div>
-    <h2>📋 Tu menú</h2>
-    <p class="hint">⭐ = sale hasta arriba del menú · 👁 = mostrar u ocultar.</p>
+    <div class="seg" id="ds-esquinas"><button type="button" data-e="redondas">Redondas</button><button type="button" data-e="cuadradas">Cuadradas</button></div>
+    <h2>Tu menú</h2>
+    <p class="hint">La estrella fija una sección arriba del menú; el ojo la muestra u oculta.</p>
     <div class="list" id="ds-menu"></div>
-    <button type="button" id="ds-reset">↺ Volver al diseño original</button>
+    <button type="button" id="ds-reset">Volver al diseño original</button>
     <p class="hint" id="ds-guardado"></p>
   </div>
 
   <!-- ===================== MOVIMIENTO DE LÍNEAS ===================== -->
   <div id="v-lineas" class="vista section" hidden>
-    <p class="explica">📈 Cómo cambió la probabilidad de <b>Pinnacle</b> (la casa de los profesionales) entre los escaneos del bot.
+    <p class="explica">Cómo cambió la probabilidad de <b>Pinnacle</b> (la casa de los profesionales) entre los escaneos del bot.
       Si una selección <span class="sube">sube</span> mucho, es que el dinero fuerte le está entrando; si <span class="baja">baja</span>, se está alejando.</p>
     <div class="filters" role="group" aria-label="Mostrar">
       <button type="button" data-l="mueven" aria-pressed="true">Las que más se mueven</button>
@@ -783,7 +815,7 @@
   <div id="v-quiniela" class="vista section" hidden>
     <section class="summary hero" aria-label="Quiniela">
       <div class="escudo-fondo"></div>
-      <div class="hero-saludo">🏆 Quiniela de la jornada</div>
+      <div class="hero-saludo">Quiniela de la jornada</div>
       <div class="bank"><div><div class="label" id="q-liga">—</div><div class="big num" id="q-mis">0 / 0</div></div>
         <div style="text-align:right"><div class="label">Tus puntos (10 días)</div><div class="num" id="q-pts" style="font-size:1.3rem">0</div></div></div>
       <p class="verdict">Elige quién gana o si empatan. Sin dinero: 1 punto por acierto. Los picks de tus amigos se ven cuando empieza cada partido.</p>
@@ -799,13 +831,13 @@
   <!-- ===================== RETOS ===================== -->
   <div id="v-retos" class="vista section" hidden>
     <section class="summary hero morado" aria-label="Retos">
-      <div class="hero-saludo">⚔️ Retos 1 vs 1</div>
+      <div class="hero-saludo">Retos 1 vs 1</div>
       <div class="marcador-retos"><div><b class="pos" id="rt-g">0</b><span class="label">Ganados</span></div>
         <div><b id="rt-e">0</b><span class="label">Empates</span></div><div><b class="neg" id="rt-p">0</b><span class="label">Perdidos</span></div></div>
       <p class="verdict">Reta a un amigo a un partido: tú eliges equipo y él se queda con el otro. Sin dinero; si quieren, pongan un castigo (los tacos, la cheve…). El bot avisa a los dos quién ganó.</p>
     </section>
     <details id="rt-nuevo" open>
-      <summary><b>➕ Nuevo reto</b></summary>
+      <summary><b>Nuevo reto</b></summary>
       <form id="rt-form" style="margin-top:10px">
         <label>¿A quién retas?<select id="rt-rival"></select></label>
         <label>Partido<select id="rt-partido"></select></label>
@@ -821,11 +853,11 @@
   <!-- ===================== PRÁCTICA ===================== -->
   <div id="v-practica" class="vista section" hidden>
     <div class="seg" role="group" aria-label="Modo" id="pr-modo">
-      <button type="button" data-m="libre" aria-selected="true">🎮 Práctica libre</button>
-      <button type="button" data-m="torneo" aria-selected="false">🏆 Torneo semanal</button>
+      <button type="button" data-m="libre" aria-selected="true">Práctica libre</button>
+      <button type="button" data-m="torneo" aria-selected="false">Torneo semanal</button>
     </div>
     <section class="summary hero dorado" aria-label="Modo práctica">
-      <div class="hero-saludo" id="pr-saludo">🎮 Modo práctica · dinero de mentira</div>
+      <div class="hero-saludo" id="pr-saludo">Modo práctica · dinero de mentira</div>
       <div class="bank"><div><div class="label" id="pr-banca-lbl">Banca de práctica</div><div class="big num" id="pr-banca">$1,000</div></div>
         <div style="text-align:right"><div class="label">En juego</div><div class="num" id="pr-juego" style="font-size:1.3rem">$0</div></div></div>
       <div class="stats"><div><span class="label">Ganancia</span><span class="num" id="pr-gan">$0</span></div>
@@ -839,7 +871,7 @@
     <div class="list" id="pr-opciones"><p class="empty">Cargando…</p></div>
     <h2 id="pr-mis-tit">Mis apuestas de práctica</h2>
     <div class="list" id="pr-lista"></div>
-    <button type="button" id="pr-reset">🔄 Empezar de cero ($1,000)</button>
+    <button type="button" id="pr-reset">Empezar de cero ($1,000)</button>
     <div class="boleto" id="boleto" hidden>
       <div class="head"><b id="bo-tit">Boleto</b><button type="button" id="bo-limpiar" style="padding:4px 10px;font-size:.8rem">Limpiar</button></div>
       <div class="sels" id="bo-sels"></div>
@@ -854,18 +886,18 @@
 
   <!-- ===================== MI EQUIPO ===================== -->
   <div id="v-avisos" class="vista section" hidden>
-    <div class="tarjeta av-cel"><b>📱 Notificaciones en este celular</b>
+    <div class="tarjeta av-cel"><b>Notificaciones en este celular</b>
       <span class="hint" style="margin:0" id="av-cel-estado">Revisando…</span>
       <div class="av-botones">
-        <button type="button" class="primary" id="av-cel-activar">🔔 Activar en este celular</button>
+        <button type="button" class="primary" id="av-cel-activar">Activar en este celular</button>
         <button type="button" id="av-cel-probar" hidden>Mandarme una de prueba</button>
         <button type="button" id="av-cel-quitar" hidden>Desactivar aquí</button>
       </div>
       <span class="hint" style="margin:0" id="av-cel-otros"></span></div>
-    <div class="tarjeta"><b>🔔 Qué quieres que te avise y por dónde</b>
+    <div class="tarjeta"><b>Qué quieres que te avise y por dónde</b>
       <span class="hint" style="margin:0" id="av-nota">Toca 📱 para recibirlo como notificación del celular y ✈️ para recibirlo por Telegram. Puedes prender los dos o ninguno. En la página siempre ves todo.</span>
       <div class="av-tipos" id="av-tipos"></div></div>
-    <div class="tarjeta"><b>🗓️ Tu resumen</b>
+    <div class="tarjeta"><b>Tu resumen</b>
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="av-res-on" style="width:auto">Mándame un resumen a la hora que yo elija</label>
       <div id="av-res-cfg" class="av-res">
         <label>A las <select id="av-res-hora"></select></label>
@@ -873,14 +905,14 @@
         <div class="chips-ligas" id="av-res-dias"></div>
         <span class="hint" style="margin:0">Qué incluye</span>
         <div class="av-inc" id="av-res-inc"></div>
-        <button type="button" id="av-res-probar">👀 Mándamelo ahora para ver cómo queda</button>
+        <button type="button" id="av-res-probar">Mándamelo ahora para ver cómo queda</button>
       </div></div>
-    <div class="tarjeta"><b>🎯 Señales: ligas</b><span class="hint" style="margin:0">Sin ninguna marcada = todas. Aplica al celular y a Telegram.</span>
+    <div class="tarjeta"><b>Señales: ligas</b><span class="hint" style="margin:0">Sin ninguna marcada = todas. Aplica al celular y a Telegram.</span>
       <div class="chips-ligas" id="av-ligas" style="flex-wrap:wrap"></div></div>
-    <div class="tarjeta"><b>🎯 Señales: probabilidad mínima</b>
+    <div class="tarjeta"><b>Señales: probabilidad mínima</b>
       <span class="hint" style="margin:0">Solo te aviso de selecciones con al menos este % (las más seguras pagan menos).</span>
       <input type="range" id="av-prob" min="0" max="80" step="5" value="0"><div class="num" id="av-prob-txt">Todas</div></div>
-    <div class="tarjeta"><b>🌙 Horas de silencio</b>
+    <div class="tarjeta"><b>Horas de silencio</b>
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="av-sil" style="width:auto">No me mandes nada de</label>
       <div style="display:flex;gap:8px;align-items:center"><select id="av-de"></select><span>a</span><select id="av-a"></select></div>
       <span class="hint" style="margin:0">Ni al celular ni a Telegram. Tu resumen sí llega a la hora que elegiste.</span></div>
@@ -889,8 +921,8 @@
   </div>
   <div id="v-admin" class="vista section" hidden>
     <div class="adm-kpis" id="adm-kpis"></div>
-    <div class="tarjeta"><b>🙋 Solicitudes de acceso (Telegram)</b><div id="adm-sol" class="adm-lista"></div></div>
-    <div class="tarjeta"><b>🎟️ Invitaciones para la página (sin Telegram)</b>
+    <div class="tarjeta"><b>Solicitudes de acceso (Telegram)</b><div id="adm-sol" class="adm-lista"></div></div>
+    <div class="tarjeta"><b>Invitaciones para la página (sin Telegram)</b>
       <span class="hint" style="margin:0">Genera un código y compártelo: con el link entran directo a crear su cuenta.</span>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
         <label>Personas<input id="adm-usos" type="number" min="1" max="100" value="1"></label>
@@ -898,20 +930,20 @@
       <input id="adm-nota" maxlength="60" placeholder="Nota (opcional): para quién es">
       <button type="button" class="primary" id="adm-invitar">Crear invitación</button>
       <div id="adm-inv" class="adm-lista"></div></div>
-    <div class="tarjeta"><b>📊 Uso de la app (14 días)</b><div id="adm-uso-dias" class="adm-barras"></div><div id="adm-uso-sec" class="adm-lista"></div></div>
-    <div class="tarjeta"><b>👥 Usuarios</b><div id="adm-us" class="adm-lista"></div></div>
+    <div class="tarjeta"><b>Uso de la app (14 días)</b><div id="adm-uso-dias" class="adm-barras"></div><div id="adm-uso-sec" class="adm-lista"></div></div>
+    <div class="tarjeta"><b>Usuarios</b><div id="adm-us" class="adm-lista"></div></div>
   </div>
   <div id="v-opiniones" class="vista section" hidden>
     <div class="tarjeta op-hero">
-      <b style="font-size:1.05rem">📝 Ayúdame a mejorar el bot</b>
+      <b style="font-size:1.05rem">Ayúdame a mejorar el bot</b>
       <span class="hint" style="margin:0">Manda ideas, fallas o tu opinión. Llegan directo al creador por Telegram y aquí ves en qué va cada una.</span>
       <div id="op-resumen" class="hint" style="margin:0"></div>
     </div>
     <form id="op-form" class="tarjeta">
       <div class="seg op-tipo" role="group" aria-label="Tipo" style="grid-template-columns:1fr 1fr 1fr">
-        <button type="button" data-t="idea" aria-selected="true">💡 Idea</button>
-        <button type="button" data-t="error" aria-selected="false">🐞 Algo falla</button>
-        <button type="button" data-t="opinion" aria-selected="false">💬 Opinión</button>
+        <button type="button" data-t="idea" aria-selected="true">Idea</button>
+        <button type="button" data-t="error" aria-selected="false">Algo falla</button>
+        <button type="button" data-t="opinion" aria-selected="false">Opinión</button>
       </div>
       <div id="op-estrellas" class="op-estrellas" hidden aria-label="Calificación">
         <button type="button" data-e="1">★</button><button type="button" data-e="2">★</button><button type="button" data-e="3">★</button><button type="button" data-e="4">★</button><button type="button" data-e="5">★</button>
@@ -925,16 +957,16 @@
       <button type="button" data-f="todas" aria-pressed="true">Todas</button>
       <button type="button" data-f="mias" aria-pressed="false">Las mías</button>
       <button type="button" data-f="abiertas" aria-pressed="false">Pendientes</button>
-      <button type="button" data-f="hechas" aria-pressed="false">✅ Hechas</button>
+      <button type="button" data-f="hechas" aria-pressed="false">Hechas</button>
     </div>
     <div id="op-lista" style="display:grid;gap:10px"></div>
   </div>
   <div id="v-equipo" class="vista section" hidden>
-    <div class="mi-equipo" id="eq-actual"><span style="font-size:2.4rem">⭐</span><div><b>Sin equipo</b><small>Elige tu equipo favorito</small></div></div>
+    <div class="mi-equipo" id="eq-actual"><span class="eq-vacio"><svg class="ico" aria-hidden="true"><use href="#i-escudo"/></svg></span><div><b>Sin equipo</b><small>Elige tu equipo favorito</small></div></div>
     <p class="hint">La página toma los colores y el escudo de tu equipo, y el bot te avisa por Telegram poco antes de cada partido suyo.</p>
     <div class="seg" role="group" aria-label="Cuánto cambia el diseño" id="eq-int">
-      <button type="button" data-i="poco" aria-selected="true">🎨 Un poco</button>
-      <button type="button" data-i="mucho" aria-selected="false">🔥 Mucho</button>
+      <button type="button" data-i="poco" aria-selected="true">Un poco</button>
+      <button type="button" data-i="mucho" aria-selected="false">Mucho</button>
     </div>
     <form id="eq-form" style="grid-template-columns:1fr auto;display:grid">
       <input id="eq-q" placeholder="Busca tu equipo: América, Chiefs, Lakers…" autocomplete="off" aria-label="Buscar equipo">
@@ -950,8 +982,8 @@
     <nav class="nexo-links" aria-label="Herramientas de Bitácora"><a href="#bot">Registro guiado</a><a href="#normal">Registro libre</a><a href="#mate">Estadísticas y límites</a></nav>
     <div class="filters" role="group" aria-label="Filtrar">
       <button type="button" data-f="todas" aria-pressed="true">Todas</button>
-      <button type="button" data-f="bot" aria-pressed="false">🤖 Bot</button>
-      <button type="button" data-f="normal" aria-pressed="false">🎲 Normal</button>
+      <button type="button" data-f="bot" aria-pressed="false">Bot</button>
+      <button type="button" data-f="normal" aria-pressed="false">Normal</button>
     </div>
     <div class="totbar">
       <span><span class="pos">✓ <b class="num" id="r-w">0</b></span> · <span class="neg">✗ <b class="num" id="r-l">0</b></span></span>
@@ -960,7 +992,7 @@
     <div class="stats-sec" id="por-liga-sec" hidden><h2>Por liga</h2><div class="stats-sec" id="por-liga"></div></div>
     <div class="stats-sec" id="por-casa-sec" hidden><h2>Por casa</h2><div class="stats-sec" id="por-casa"></div></div>
     <div class="mov-btns"><button type="button" class="descargar" id="excel">⬇️ Descargar mi historial en Excel</button>
-      <button type="button" class="descargar" id="tarjeta-btn">📸 Compartir mi semana</button></div>
+      <button type="button" class="descargar" id="tarjeta-btn">Compartir mi semana</button></div>
     <h2>Apuestas cerradas</h2>
     <div class="list" id="res"></div>
   </div>
@@ -969,8 +1001,8 @@
   <div id="v-hoy" class="vista section" hidden>
     <nav class="nexo-links" aria-label="Herramientas de deportes"><a href="#tablas">Clasificaciones</a><a href="#archivo">Archivo</a><a href="#equipo">Mi equipo</a><a href="#laboratorio">Laboratorio</a></nav>
     <div class="seg" role="tablist" aria-label="Hoy">
-      <button type="button" role="tab" data-s="partidos" aria-selected="true">📺 Partidos</button>
-      <button type="button" role="tab" data-s="noticias" aria-selected="false">📰 Noticias y datos</button>
+      <button type="button" role="tab" data-s="partidos" aria-selected="true">Partidos</button>
+      <button type="button" role="tab" data-s="noticias" aria-selected="false">Noticias y datos</button>
     </div>
     <div class="head" id="hoy-controles">
       <div class="dia" role="group" aria-label="Día">
@@ -984,9 +1016,9 @@
       </div>
     </div>
     <section class="destacado" id="lo-mas" hidden>
-      <h2>📰 Lo más importante</h2>
+      <h2>Lo más importante</h2>
       <div class="destacado" id="notas"><p class="empty">Cargando noticias…</p></div>
-      <h2 id="datos-tit" hidden>🤓 Datos de ayer</h2>
+      <h2 id="datos-tit" hidden>Datos de ayer</h2>
       <div class="destacado" id="datos"></div>
       <p class="hint">Se actualizan solas unas 5 veces al día.</p>
     </section>
@@ -999,50 +1031,50 @@
 <nav class="menu" id="menu" aria-label="Secciones" aria-hidden="true">
   <div class="menu-cab"><img src="/icon-192.png" alt=""><b>Nexo</b>
     <button type="button" class="menu-cerrar" id="cerrar-menu" aria-label="Cerrar menú">✕</button></div>
-  <div class="menu-yo" id="menu-yo"><span class="fav" id="menu-fav">⭐</span><div><small>Hola</small><b id="menu-nombre">—</b></div></div>
+  <div class="menu-yo" id="menu-yo"><span class="fav" id="menu-fav"><svg class="ico" aria-hidden="true"><use href="#i-escudo"/></svg></span><div><small>Hola</small><b id="menu-nombre">—</b></div></div>
   <div class="menu-scroll" id="menu-items">
-    <div class="menu-grupo" id="grupo-favs" hidden>⭐ Favoritos</div>
+    <div class="menu-grupo" id="grupo-favs" hidden>Favoritos</div>
     <div id="menu-favs"></div>
-    <button class="menu-item" data-v="inicio"><span class="mi">🏠</span><span class="txt">Inicio<small>Tu resumen del día</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="mate"><span class="mi">🧮</span><span class="txt">La matemática<small>Sin humo: tu cuenta real, parlays, tipsters</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="inicio"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-inicio"/></svg></span><span class="txt">Inicio<small>Tu resumen del día</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="mate"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-grafica"/></svg></span><span class="txt">La matemática<small>Sin humo: tu cuenta real, parlays, tipsters</small></span><span class="flecha">›</span></button>
     <div class="menu-grupo">Bitácora</div>
-    <button class="menu-item" data-v="bot"><span class="mi">🤖</span><span class="txt">Banca del bot<small>Señales, banca y pendientes</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="conviene"><span class="mi">✅</span><span class="txt">¿Conviene?<small>Compara Caliente y Draftea con el bot</small></span><span class="punto" id="conv-punto" hidden></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="normal"><span class="mi">🎲</span><span class="txt">Apuestas normales<small>Parlays y por tu cuenta</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="resultados"><span class="mi">📜</span><span class="txt">Historial<small>Resultados, estadísticas y Excel</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="bot"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-bitacora"/></svg></span><span class="txt">Banca del bot<small>Señales, banca y pendientes</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="conviene"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span><span class="txt">¿Conviene?<small>Compara Caliente y Draftea con el bot</small></span><span class="punto" id="conv-punto" hidden></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="normal"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-boleto"/></svg></span><span class="txt">Apuestas normales<small>Parlays y por tu cuenta</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="resultados"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-bitacora"/></svg></span><span class="txt">Historial<small>Resultados, estadísticas y Excel</small></span><span class="flecha">›</span></button>
     <div class="menu-grupo">En vivo</div>
-    <button class="menu-item" data-v="hoy"><span class="mi">📺</span><span class="txt">Hoy<small>Marcadores, noticias y datos</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="laboratorio"><span class="mi">🧪</span><span class="txt">Laboratorio<small>Modelos, simulaciones y sorteos a prueba</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="guru"><span class="mi">🔮</span><span class="txt">Gurú · Pronósticos<small>Los próximos partidos según los modelos</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="duelo"><span class="mi">🥊</span><span class="txt">Gurú vs Pinnacle<small>Quién atina más, partido por partido</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="melate"><span class="mi">🎱</span><span class="txt">Melate a prueba<small>Calientes, fríos, patrones… ¿le ganan al azar?</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="progol"><span class="mi">⚽</span><span class="txt">Progol a prueba<small>La quiniela con la probabilidad estimada de cada partido</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="archivo"><span class="mi">🗄️</span><span class="txt">Partidos pasados<small>Marcadores guardados: qué dijo el Gurú y Pinnacle</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="tablas"><span class="mi">📊</span><span class="txt">Tablas<small>Posiciones y goleadores</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="lol"><span class="mi">🐉</span><span class="txt">LoL Worlds<small>Mundial de League of Legends en vivo</small></span><span class="punto" id="lol-punto" hidden>EN VIVO</span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="lineas"><span class="mi">📈</span><span class="txt">Movimiento de líneas<small>Hacia dónde va Pinnacle</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="hoy"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-deportes"/></svg></span><span class="txt">Hoy<small>Marcadores, noticias y datos</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="laboratorio"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-laboratorio"/></svg></span><span class="txt">Laboratorio<small>Modelos, simulaciones y sorteos a prueba</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="guru"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-grafica"/></svg></span><span class="txt">Gurú · Pronósticos<small>Los próximos partidos según los modelos</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="duelo"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-barras"/></svg></span><span class="txt">Gurú vs Pinnacle<small>Quién atina más, partido por partido</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="melate"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-esfera"/></svg></span><span class="txt">Melate a prueba<small>Calientes, fríos, patrones… ¿le ganan al azar?</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="progol"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-balon"/></svg></span><span class="txt">Progol a prueba<small>La quiniela con la probabilidad estimada de cada partido</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="archivo"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-calendario"/></svg></span><span class="txt">Partidos pasados<small>Marcadores guardados: qué dijo el Gurú y Pinnacle</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="tablas"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-tabla"/></svg></span><span class="txt">Tablas<small>Posiciones y goleadores</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="lol"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-trofeo"/></svg></span><span class="txt">LoL Worlds<small>Mundial de League of Legends en vivo</small></span><span class="punto" id="lol-punto" hidden>EN VIVO</span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="lineas"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-movimientos"/></svg></span><span class="txt">Movimiento de líneas<small>Hacia dónde va Pinnacle</small></span><span class="flecha">›</span></button>
     <div class="menu-grupo">Con amigos</div>
-    <button class="menu-item" id="menu-perfil" type="button"><span class="mi">👤</span><span class="txt">Mi perfil<small>Preferencias, privacidad y avisos</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="comunidad"><span class="mi">💬</span><span class="txt">Comunidad<small>Fotos, links y opiniones</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="quiniela"><span class="mi">🏆</span><span class="txt">Quiniela<small>Pronostica la jornada, sin dinero</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="retos"><span class="mi">⚔️</span><span class="txt">Retos 1 vs 1<small>Por el orgullo</small></span><span class="punto" id="retos-punto" hidden></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="juegos"><span class="mi">🕹️</span><span class="txt">Minijuegos<small>Tu mascota, la tienda y juegos</small></span><span class="punto" id="mascota-punto" hidden>!</span><span class="flecha">›</span></button>
+    <button class="menu-item" id="menu-perfil" type="button"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-perfil"/></svg></span><span class="txt">Mi perfil<small>Preferencias, privacidad y avisos</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="comunidad"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-comunidad"/></svg></span><span class="txt">Comunidad<small>Fotos, links y opiniones</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="quiniela"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-quiniela"/></svg></span><span class="txt">Quiniela<small>Pronostica la jornada, sin dinero</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="retos"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-reto"/></svg></span><span class="txt">Retos 1 vs 1<small>Por el orgullo</small></span><span class="punto" id="retos-punto" hidden></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="juegos"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-trofeo"/></svg></span><span class="txt">Minijuegos<small>Tu mascota, la tienda y juegos</small></span><span class="punto" id="mascota-punto" hidden>!</span><span class="flecha">›</span></button>
     <div class="menu-grupo">Para practicar</div>
-    <button class="menu-item" data-v="practica"><span class="mi">🎮</span><span class="txt">Modo práctica<small>Apuestas de mentira con los momios del bot</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="practica"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-boleto"/></svg></span><span class="txt">Modo práctica<small>Apuestas de mentira con los momios del bot</small></span><span class="flecha">›</span></button>
     <div class="menu-grupo">Tú</div>
-    <button class="menu-item" data-v="diseno"><span class="mi">🎨</span><span class="txt">Mi diseño<small>Colores, fondo, estadio y menú</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="equipo"><span class="mi">⭐</span><span class="txt">Mi equipo<small>Su página, colores y avisos</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="opiniones"><span class="mi">📝</span><span class="txt">Opiniones<small>Ideas, fallas y en qué van</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="avisos"><span class="mi">🔔</span><span class="txt">Mis avisos<small>Notificaciones en tu celular o Telegram, y tu resumen diario</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="diseno"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-paleta"/></svg></span><span class="txt">Mi diseño<small>Colores, fondo, estadio y menú</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="equipo"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-escudo"/></svg></span><span class="txt">Mi equipo<small>Su página, colores y avisos</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="opiniones"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-editar"/></svg></span><span class="txt">Opiniones<small>Ideas, fallas y en qué van</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="avisos"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-campana"/></svg></span><span class="txt">Mis avisos<small>Notificaciones en tu celular o Telegram, y tu resumen diario</small></span><span class="flecha">›</span></button>
     <div class="menu-grupo">Ayuda</div>
-    <button class="menu-item" type="button" id="ver-tour"><span class="mi">🧭</span><span class="txt">Tour de la app<small>Te enseño todo paso a paso</small></span><span class="flecha">›</span></button>
-    <a class="menu-item" href="/docs/guia-usuario.pdf" target="_blank" rel="noopener"><span class="mi">📘</span><span class="txt">Guía completa (PDF)<small>Todo explicado desde cero</small></span><span class="flecha">↗</span></a>
-    <a class="menu-item" href="/docs/folleto.pdf" target="_blank" rel="noopener"><span class="mi">📄</span><span class="txt">Folleto<small>Qué es la app, para compartir</small></span><span class="flecha">↗</span></a>
-    <a class="menu-item" href="/terminos.html" target="_blank" rel="noopener"><span class="mi">⚖️</span><span class="txt">Términos y privacidad<small>Responsabilidad y tus datos</small></span><span class="flecha">↗</span></a>
-    <a class="menu-item" href="/monta.html" target="_blank" rel="noopener"><span class="mi">🛠️</span><span class="txt">Guía de instalación de Bitácora V1<small>Gratis, para ti y tus amigos</small></span><span class="flecha">›</span></a>
-    <button class="menu-item" data-v="admin" id="menu-admin" hidden><span class="mi">🛠️</span><span class="txt">Administrador<small>Usuarios, invitaciones y uso</small></span><span class="punto" id="admin-punto" hidden></span><span class="flecha">›</span></button>
+    <button class="menu-item" type="button" id="ver-tour"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-ayuda"/></svg></span><span class="txt">Tour de la app<small>Te enseño todo paso a paso</small></span><span class="flecha">›</span></button>
+    <a class="menu-item" href="/docs/guia-usuario.pdf" target="_blank" rel="noopener"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-noticias"/></svg></span><span class="txt">Guía completa (PDF)<small>Todo explicado desde cero</small></span><span class="flecha">↗</span></a>
+    <a class="menu-item" href="/docs/folleto.pdf" target="_blank" rel="noopener"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-noticias"/></svg></span><span class="txt">Folleto<small>Qué es la app, para compartir</small></span><span class="flecha">↗</span></a>
+    <a class="menu-item" href="/terminos.html" target="_blank" rel="noopener"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-noticias"/></svg></span><span class="txt">Términos y privacidad<small>Responsabilidad y tus datos</small></span><span class="flecha">↗</span></a>
+    <a class="menu-item" href="/monta.html" target="_blank" rel="noopener"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-noticias"/></svg></span><span class="txt">Guía de instalación de Bitácora V1<small>Gratis, para ti y tus amigos</small></span><span class="flecha">›</span></a>
+    <button class="menu-item" data-v="admin" id="menu-admin" hidden><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-administrador"/></svg></span><span class="txt">Administrador<small>Usuarios, invitaciones y uso</small></span><span class="punto" id="admin-punto" hidden></span><span class="flecha">›</span></button>
   </div>
-  <div class="menu-pie"><button type="button" id="menu-salir" style="width:100%">🚪 Cerrar sesión</button></div>
+  <div class="menu-pie"><button type="button" id="menu-salir" style="width:100%"><svg class="ico" aria-hidden="true"><use href="#i-salir"/></svg>Cerrar sesión</button></div>
 </nav>
 
 <nav id="v2-nav" aria-label="Navegación principal" hidden>

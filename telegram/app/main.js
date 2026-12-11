@@ -97,7 +97,7 @@ async function cargar() {
     $("cfg-banca").value = +(bancaInicial - Number(movs.neto || 0)).toFixed(2);
     pintarMovs();
     $("q-nombre").textContent = "";
-    $("b-saludo").textContent = r.nombre ? `🤖 Hola, ${r.nombre} · banca del bot` : "🤖 Banca del bot";
+    $("b-saludo").textContent = r.nombre ? `Hola, ${r.nombre} · banca del bot` : "Banca del bot";
     apuestas = (r.apuestas || []).map(x => ({
       id: String(x.id), partido: String(x.partido || ""), seleccion: String(x.seleccion || ""), casa: String(x.casa || ""),
       cuota: Number(x.cuota) || 2, prob: x.prob ? Number(x.prob) : null, monto: Number(x.monto) || 0,
@@ -187,7 +187,17 @@ function iconoSvg(nombre, cls = "ico") {
   const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), use = document.createElementNS(ns, "use");
   svg.setAttribute("class", cls); svg.setAttribute("aria-hidden", "true"); use.setAttribute("href", "#i-" + nombre); svg.append(use); return svg;
 }
+// Tarjeta de identidad en la página Perfil (datos propios; nada de cantidades)
+async function pintarPerfilPagina() {
+  const nombre = (perfil && perfil.nombre) || "Mi perfil", eq = perfil && perfil.equipo_fav;
+  $("pf-tj-nom").textContent = nombre;
+  $("pf-tj-eq").textContent = eq && eq.nombre ? "Le va a " + eq.nombre : "Sin equipo favorito todavía";
+  let propio = null;
+  try { const a = await cargarAvatares(); propio = Object.values(a).find(x => x.yo) || null; } catch (e) {}
+  ponerCara($("pf-tj-av"), propio, nombre);
+}
 function pintarShell() {
+  if (vista === "perfil" && token) pintarPerfilPagina();
   const destino = mainRoute(vista) || "inicio";
   document.body.dataset.vista = vista; document.body.dataset.destino = destino;
   $("sec-ico").replaceChildren(iconoSvg(SEC_ICONO[vista] || DESTINOS[destino][0]));
@@ -298,7 +308,7 @@ function render() {
   if (vista !== "resultados") {
     const lista = pend(vista === "normal" ? nor : bot);
     $("pend-n").textContent = lista.length ? lista.length + " abiertas" : "";
-    if ($("salto-mis")) $("salto-mis").textContent = `📋 Mis apuestas${lista.length ? " · " + lista.length : ""}`;
+    if ($("salto-mis")) $("salto-mis").textContent = `Mis apuestas${lista.length ? " · " + lista.length : ""}`;
     pintarPendientes(lista);
   }
 
@@ -760,7 +770,7 @@ function pintarHoy() {
     else if (p.estado === "post") est.append(el("span", "", "Final"));
     else est.append(el("span", "", new Date(p.inicio).toLocaleString("es-MX", { weekday: "short", hour: "2-digit", minute: "2-digit" })));
     card.append(est);
-    yo.forEach(b => card.append(el("div", "tu-apuesta", `🎯 Tu apuesta: ${b.seleccion} ${aAmericano(b.cuota)} · ${fmt(b.monto)}`)));
+    yo.forEach(b => card.append(el("div", "tu-apuesta", `Tu apuesta: ${b.seleccion} ${aAmericano(b.cuota)} · ${fmt(b.monto)}`)));
     cont.append(card);
   });
 }
@@ -1528,15 +1538,15 @@ function pintarPerfil() {
   $("pf-nombre").textContent = d.nombre; $("pf-frase").textContent = pr.frase || ""; $("pf-bio").textContent = pr.bio || "";
   const ch = $("pf-chips"); ch.innerHTML = "";
   if (eq && eq.nombre) { const c = el("span"); if (okUrl(eq.logo)) { const im = el("img"); im.src = eq.logo; im.alt = ""; c.append(im); } c.append("Le va a " + eq.nombre); ch.append(c); }
-  ch.append(el("span", "", "📅 Desde " + new Date(d.desde).toLocaleDateString("es-MX", { month: "short", year: "numeric" })));
+  ch.append(el("span", "", "Desde " + new Date(d.desde).toLocaleDateString("es-MX", { month: "short", year: "numeric" })));
   const sg = $("pf-stats"); sg.innerHTML = "";
   const pct = st.ganadas + st.perdidas ? Math.round(st.ganadas / (st.ganadas + st.perdidas) * 100) + "%" : "—";
   [[st.cerradas || 0, "apuestas"], [pct, "pegaron"], [st.roi != null ? (st.roi > 0 ? "+" : "") + st.roi + "%" : "—", "rendimiento"],
-   [st.racha ? "🔥 " + st.racha : "0", "racha actual"], [st.disciplina != null ? st.disciplina + "%" : "—", "con valor 🎯"],
+   [st.racha ? String(st.racha) : "0", "racha actual"], [st.disciplina != null ? st.disciplina + "%" : "—", "con valor"],
    [st.neto != null ? sign(Number(st.neto)) : st.clv != null ? (st.clv > 0 ? "+" : "") + st.clv + "%" : "—", st.neto != null ? "ganancia" : "CLV"]]
     .forEach(([v, t]) => { const x = el("div"); x.append(el("b", "", String(v)), el("small", "", t)); sg.append(x); });
   const mj = $("pf-mejor"); mj.innerHTML = "";
-  if (st.mejor) { const c = el("div", "pf-mejor"); c.append(el("small", "", "💥 Su mejor golpe"), el("b", "", `${st.mejor.seleccion} ${aAmericano(Number(st.mejor.cuota))}`));
+  if (st.mejor) { const c = el("div", "pf-mejor"); c.append(el("small", "", "Su mejor acierto"), el("b", "", `${st.mejor.seleccion} ${aAmericano(Number(st.mejor.cuota))}`));
     if (st.mejor.partido) c.append(el("span", "", st.mejor.partido)); mj.append(c); }
   const ins = $("pf-insignias"); ins.innerHTML = "";
   (d.logros || []).forEach(k => { const l = LOGROS[k]; if (l) { const s = el("span", "", `${l[0]} ${l[1]}`); s.title = l[2]; ins.append(s); } });
@@ -1824,10 +1834,14 @@ function pintarHistorias(lista) {
 let hzAbierto = false, hzCargadas = 0, hzPendiente = null;
 function hzActualizarGlobal() {
   const nuevas = hzGrupos.some(g => g.nueva && g.k !== "__yo");
-  const g = $("hz-global"), ver = !!(listo && token && (nuevas || hzAbierto));
+  // Nexo: las historias viven en Inicio y Comunidad. En el resto de pantallas la barra global solo
+  // aparece al jalar hacia abajo (o con la rueda) y las nuevas se anuncian con un punto en Comunidad.
+  const g = $("hz-global"), ver = !!(listo && token && hzAbierto);
   if (g.hidden === ver) g.hidden = !ver;
-  // escondida: queda una pastillita para volver a abrirlas con un toque
-  const m = $("hz-mini"); m.hidden = !(listo && token) || ver;
+  const nav = document.querySelector('#v2-nav [data-v2="comunidad"]');
+  if (nav) { nav.classList.toggle("hay-nuevo", !!(listo && token && nuevas)); nav.setAttribute("aria-label", nuevas ? "Comunidad, hay historias nuevas" : "Comunidad"); }
+  // escondida: queda una pastillita para volver a abrirlas con un toque (solo tras haberla abierto)
+  const m = $("hz-mini"); m.hidden = true;
   if (!m.hidden) {
     m.innerHTML = "";
     if (hzGrupos.length) {
@@ -2153,7 +2167,7 @@ function aplicarTema() {
   const e = perfil && perfil.equipo_fav, raiz = document.documentElement.style, b = document.body;
   ["--accent", "--accent-ink", "--win", "--h1", "--h2", "--h3", "--fav-logo"].forEach(v => raiz.removeProperty(v));
   b.classList.remove("con-equipo", "equipo-mucho");
-  $("menu-fav").textContent = "⭐";
+  $("menu-fav").replaceChildren(iconoSvg("escudo"));
   if (!e) return;
   let c = hexOk(e.color) || "#1d7a52", c2 = hexOk(e.color2) || c;
   // Si el color principal casi no se ve (muy oscuro en modo oscuro o muy claro en modo claro), usar el secundario
@@ -5092,13 +5106,17 @@ const TEMA_BASE = { estilo: "clasico", preset: "original", acento: null, modo: "
 let tema = { ...TEMA_BASE };
 try { tema = { ...TEMA_BASE, ...(JSON.parse(localStorage.getItem("mi-tema")) || {}) }; } catch (e) {}
 const COLORES = ["#39c08c", "#0d7a57", "#1e88e5", "#5b6cff", "#8e44ad", "#e0567a", "#e53935", "#ff7a00", "#f2c200", "#00bcd4", "#795548", "#607d8b"];
+// Estilos listos. Las claves guardadas en cuentas existentes se conservan; editorial y minimal son nuevas.
+// pv = colores de la vista previa (fondo, superficie, texto, acento).
 const PRESETS = {
-  original: { n: "Original", acento: null, modo: "auto", fondo: { tipo: "ninguno" }, bg: "linear-gradient(140deg,#1d7a52,#0a3324)" },
-  estadio: { n: "🏟️ Estadio", acento: null, modo: "oscuro", fondo: { tipo: "club" }, fuerza: 40, bg: "linear-gradient(140deg,#234,#0b1720)" },
-  neon: { n: "⚡ Neón", acento: "#39ff14", modo: "oscuro", fondo: { tipo: "degradado" }, fuerza: 45, bg: "linear-gradient(140deg,#0f0c29,#39ff14)" },
-  clasico: { n: "📰 Clásico", acento: "#0d7a57", modo: "claro", fondo: { tipo: "ninguno" }, bg: "linear-gradient(140deg,#eef2ef,#0d7a57)" },
-  retro: { n: "📻 Retro", acento: "#e07a2b", modo: "claro", fondo: { tipo: "degradado" }, fuerza: 30, bg: "linear-gradient(140deg,#f3e3c3,#e07a2b)" },
-  equipo: { n: "⭐ Tu equipo", acento: null, modo: "oscuro", fondo: { tipo: "escudo" }, fuerza: 30, bg: "linear-gradient(140deg,var(--h1,#1d7a52),var(--h3,#0a3324))" },
+  original: { n: "Nexo Original", d: "Grafito y menta", acento: null, modo: "auto", fondo: { tipo: "ninguno" }, pv: ["#0B1220", "#141C2B", "#EAF0F6", "#33D1A0"] },
+  editorial: { n: "Editorial", d: "Papel claro y tinta", acento: "#2156E0", modo: "claro", fondo: { tipo: "ninguno" }, pv: ["#F2F4F7", "#FFFFFF", "#0B1220", "#2156E0"] },
+  estadio: { n: "Estadio", d: "Foto de tu estadio de fondo", acento: null, modo: "oscuro", fondo: { tipo: "club" }, fuerza: 40, pv: ["#0E1B2C", "#16263B", "#EAF0F6", "#33D1A0"], foto: true },
+  minimal: { n: "Minimal", d: "Sin color, solo lo esencial", acento: "#5B6B82", modo: "auto", fondo: { tipo: "ninguno" }, pv: ["#F6F8FB", "#FFFFFF", "#141C2B", "#5B6B82"] },
+  neon: { n: "Neón", d: "Noche y verde eléctrico", acento: "#39ff14", modo: "oscuro", fondo: { tipo: "degradado" }, fuerza: 45, pv: ["#0A0D1A", "#121733", "#EAF0F6", "#39FF14"] },
+  equipo: { n: "Mi equipo", d: "Colores y escudo de tu club", acento: null, modo: "oscuro", fondo: { tipo: "escudo" }, fuerza: 30, pv: ["var(--h3,#0B1220)", "var(--h1,#1B2537)", "#FFFFFF", "var(--h2,#33D1A0)"] },
+  clasico: { n: "Clásico", d: "El verde de la primera versión", acento: "#0d7a57", modo: "claro", fondo: { tipo: "ninguno" }, pv: ["#EEF2EF", "#FFFFFF", "#10251B", "#0D7A57"] },
+  retro: { n: "Retro", d: "Papel cálido y naranja", acento: "#e07a2b", modo: "claro", fondo: { tipo: "degradado" }, fuerza: 30, pv: ["#F3E3C3", "#FBF3E2", "#2B1D0E", "#E07A2B"] },
 };
 const ESTILOS = { clasico: { barra: null }, libreta: { barra: "#F6F8FB" }, estadio: { barra: "#081B33" }, estampas: { barra: "#2D5BD3" } };
 let guardarTimer = null;
@@ -5106,7 +5124,7 @@ function guardarTema() {
   try { localStorage.setItem("mi-tema", JSON.stringify(tema)); } catch (e) {}
   clearTimeout(guardarTimer);
   guardarTimer = setTimeout(async () => {
-    try { await api("tema", { tema }); $("ds-guardado") && ($("ds-guardado").textContent = "✓ Guardado en tu cuenta (lo verás igual en cualquier celular)."); }
+    try { await api("tema", { tema }); $("ds-guardado") && ($("ds-guardado").textContent = "Guardado en tu cuenta: lo verás igual en cualquier dispositivo."); }
     catch (e) { $("ds-guardado") && ($("ds-guardado").textContent = "No se pudo guardar en tu cuenta; quedó en este celular."); }
   }, 700);
 }
@@ -5189,7 +5207,13 @@ async function pintarDiseno() {
   // estilos listos
   const pr = $("ds-presets"); pr.innerHTML = "";
   Object.entries(PRESETS).forEach(([k, p]) => {
-    const b = el("button", "preset", p.n); b.type = "button"; b.style.background = p.bg; b.setAttribute("aria-pressed", String(tema.preset === k));
+    const b = el("button", "preset"); b.type = "button"; b.setAttribute("aria-pressed", String(tema.preset === k));
+    // vista previa real en miniatura: barra, ficha de marcador y líneas de texto con los colores del estilo
+    const [bg, sup, fg, acc] = p.pv, pv = el("span", "pv" + (p.foto ? " pv-foto" : "")); pv.setAttribute("aria-hidden", "true");
+    pv.style.cssText = `--pv-bg:${bg};--pv-sup:${sup};--pv-fg:${fg};--pv-acc:${acc}`;
+    pv.append(el("i", "pv-barra"), el("i", "pv-ficha"), el("i", "pv-linea"), el("i", "pv-linea corta"), el("i", "pv-boton"));
+    const tx = el("span", "pv-txt"); tx.append(el("b", "", p.n), el("small", "", p.d));
+    b.append(pv, tx);
     b.onclick = async () => {
       tema = { ...tema, preset: k, acento: p.acento, modo: p.modo, fuerza: p.fuerza || 35 };
       if (p.fondo.tipo === "club") { await elegirFondo("club"); tema.preset = k; } else tema.fondo = { ...p.fondo };
@@ -5199,7 +5223,7 @@ async function pintarDiseno() {
   });
   // colores
   const sw = $("ds-colores"); sw.innerHTML = "";
-  const auto = el("button", "", "⭐"); auto.type = "button"; auto.title = "Color de mi equipo"; auto.style.background = "var(--bg)";
+  const auto = el("button", "sw-equipo"); auto.append(iconoSvg("escudo")); auto.type = "button"; auto.title = "Color de mi equipo"; auto.setAttribute("aria-label", "Color de mi equipo"); auto.style.background = "var(--bg)";
   auto.setAttribute("aria-pressed", String(!tema.acento)); auto.onclick = () => { tema.acento = null; tema.preset = "propio"; aplicarDiseno(); guardarTema(); pintarDiseno(); };
   sw.append(auto);
   COLORES.forEach(c => { const b = el("button"); b.type = "button"; b.style.background = c; b.setAttribute("aria-label", "Color " + c);
@@ -5496,14 +5520,14 @@ async function abrirFicha(ruta, id, sub = "resumen") {
   catch (e) { $("fc-area").innerHTML = ""; $("fc-area").append(el("p", "empty", e.message || "No se pudo cargar el partido.")); return; }
   const a = $("fc-area"); a.innerHTML = "";
   const loc = d.equipos.find(e => e.lado === "home") || d.equipos[0] || {}, vis = d.equipos.find(e => e.lado === "away") || d.equipos[1] || {};
-  $("fc-tit").textContent = `${vis.corto || ""} vs ${loc.corto || ""}`;
+  $("fc-tit").textContent = vis.corto && loc.corto ? `${vis.corto} vs ${loc.corto}` : d.liga || "Partido";
   const m = el("div", "fc-marc"), lado = t => { const x = el("div"); if (okUrl(t.logo)) x.append(imagen(t.logo)); x.append(el("span", "", t.nombre || "")); return x; };
   const mid = el("div"); mid.append(el("div", "num", d.estado === "pre" ? "VS" : `${vis.marcador ?? ""} – ${loc.marcador ?? ""}`), el("small", d.estado === "in" ? "vivo" : "", d.detalle));
   m.append(lado(vis), mid, lado(loc)); a.append(m);
-  if (d.estadio) a.append(el("p", "hint", `🏟️ ${d.estadio}${d.ciudad ? ", " + d.ciudad : ""}`));
+  if (d.estadio) a.append(el("p", "hint", `${d.estadio}${d.ciudad ? ", " + d.ciudad : ""}`));
   // ¿tengo apuesta en este partido?
   apuestas.filter(b => b.logo && [loc.logo, vis.logo].some(l => l && llaveLogo(l) === llaveLogo(b.logo))).slice(0, 3)
-    .forEach(b => a.append(el("div", "tu-apuesta", `🎯 Tu apuesta: ${b.seleccion} ${aAmericano(b.cuota)} · ${fmt(b.monto)} · ${b.resultado === "pendiente" ? "⏳ en juego" : b.resultado === "gana" ? "✅ ganó" : b.resultado === "pierde" ? "❌ perdió" : "➖ nula"}`)));
+    .forEach(b => a.append(el("div", "tu-apuesta", `Tu apuesta: ${b.seleccion} ${aAmericano(b.cuota)} · ${fmt(b.monto)} · ${b.resultado === "pendiente" ? "en juego" : b.resultado === "gana" ? "ganó" : b.resultado === "pierde" ? "perdió" : "nula"}`)));
   const tabs = el("div", "seg seg3"), cont = el("div", "section");
   const subs = [["resumen", "Resumen"], ["stats", "Estadísticas"], [d.alineaciones.length ? "alin" : "lideres", d.alineaciones.length ? "Alineaciones" : "Líderes"]];
   subs.forEach(([k, n]) => { const b = el("button", "", n); b.type = "button"; b.setAttribute("aria-selected", String(k === sub)); b.onclick = () => { sub = k; pintarSub(); tabs.querySelectorAll("button").forEach(x => x.setAttribute("aria-selected", String(x === b))); }; tabs.append(b); });
