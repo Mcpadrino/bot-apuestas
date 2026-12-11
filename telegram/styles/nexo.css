@@ -109,7 +109,7 @@ body.menu-abierto #v2-nav { visibility: hidden; }
   #v2-nav .nav-extra a:hover, #v2-nav .nav-extra a[aria-current="page"] { color: var(--fg); background: var(--surface-2); }
   .wrap { padding-left: 40px; padding-right: 40px; padding-bottom: 64px; }
   .nx-top { margin-inline: -40px; padding-inline: 32px; }
-  .nx-top .burger { display: none; }
+  /* el menú completo sigue disponible en escritorio: Quiniela, Retos, Opiniones y Administrador solo viven ahí */
   .credito-fondo { left: calc(var(--nav-w) + 12px); }
 }
 
@@ -456,7 +456,7 @@ body.equipo-mucho .nx-top::after { content: ""; position: absolute; left: 0; rig
    =================================================================== */
 .login { display: grid; gap: 20px; padding: 0; background: none; border: 0; border-radius: 0; }
 .acc-hero { position: relative; overflow: hidden; display: grid; gap: 10px; align-content: end; min-height: 300px; padding: 22px 20px 24px;
-  border-radius: var(--r-lg); background: var(--nx-ink); color: var(--nx-mist); isolation: isolate; }
+  border-radius: var(--r-lg); background: var(--nx-ink); color: var(--nx-mist); isolation: isolate; border: 1px solid #1E2A3D; }
 .acc-campo { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; color: rgba(234,240,246,.09); }
 .acc-red path { fill: none; stroke: var(--nx-mint); stroke-opacity: .55; stroke-linejoin: round; }
 .acc-nodos circle { fill: var(--nx-ink); stroke: var(--nx-mint); stroke-width: 2; }
