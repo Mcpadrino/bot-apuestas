@@ -3,7 +3,8 @@
 const CACHE = "nexo-shell-01";
 const BASICOS = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png",
   "/app/main.js", "/app/api.js", "/app/session.js", "/app/navigation.js", "/app/post-images.js",
-  "/app/home.js", "/app/theme.js", "/styles/tokens.css", "/styles/global.css"];
+  "/app/home.js", "/app/theme.js", "/styles/tokens.css", "/styles/global.css", "/styles/nexo.css",
+  "/favicon.svg", "/fonts/archivo-latin-var.woff2", "/fonts/barlow-condensed-latin-700-normal.woff2"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(BASICOS)).then(() => self.skipWaiting()));

@@ -107,7 +107,12 @@ await browser.close();
 
 // Sprite dentro de index.html (entre marcadores) para que los íconos no cuesten peticiones.
 const html = await readFile(root + "index.html", "utf8");
-const marcado = `<!-- iconos:inicio -->${sprite()}<!-- iconos:fin -->`;
+// Logotipo e isotipo como símbolos: pilares en currentColor y banda en var(--logo-nexo)
+const conVar = (t) => t.replaceAll('fill="__NEXO__"', 'style="fill:var(--logo-nexo,#33D1A0)"');
+const wm = wordmark({ color: "currentColor", nexo: "__NEXO__", x0: 6 });
+const simbolos = `<symbol id="nx-logo" viewBox="0 0 ${wm.ancho + 10} 48">${conVar(wm.svg)}</symbol>` +
+  `<symbol id="nx-iso" viewBox="0 0 48 48">${conVar(simbolo({ pilar: "currentColor", nexo: "__NEXO__" }))}</symbol>`;
+const marcado = `<!-- iconos:inicio -->${sprite().replace("</svg>", simbolos + "</svg>")}<!-- iconos:fin -->`;
 const nuevo = html.includes("<!-- iconos:inicio -->") ? html.replace(/<!-- iconos:inicio -->[\s\S]*?<!-- iconos:fin -->/, marcado) : html.replace("<body>", "<body>\n" + marcado);
 await writeFile(root + "index.html", nuevo);
 console.log("Marca generada.");

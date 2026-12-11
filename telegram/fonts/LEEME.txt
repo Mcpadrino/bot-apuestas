@@ -1,5 +1,7 @@
-Fuentes libres (SIL Open Font License 1.1), copiadas de Fontsource / Google Fonts:
-- Caveat (The Caveat Project Authors)
-- DotGothic16 (Fontworks Inc.)
-- Bricolage Grotesque (Mathieu Triay)
-Se usan en los estilos Libreta, Estadio y Estampas.
+Fuentes libres (SIL Open Font License 1.1), copiadas de Fontsource / Google Fonts y servidas desde el propio sitio:
+- Archivo, variable (Omnibus-Type): texto, interfaz y títulos de Nexo. Ejes de peso 100–900 y ancho 62–125 %.
+- Barlow Condensed 600, 700 y 700 itálica (Jeremy Tribby): cifras de marcador, rótulos y titulares.
+- Caveat (The Caveat Project Authors): estilo Libreta.
+- DotGothic16 (Fontworks Inc.): estilo Estadio.
+- Bricolage Grotesque (Mathieu Triay): estilo Estampas.
+Solo se incluye el subconjunto latino; las demás grafías caen en la fuente del sistema.

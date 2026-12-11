@@ -22,7 +22,8 @@ export function contrast(first, second) {
 }
 
 export function accessibleAccent(color, darkMode) {
-  const backgrounds = darkMode ? ["#0d1411", "#151f1a"] : ["#eef2ef", "#ffffff"];
+  // Fondos de Nexo (fase 3) y los de V1/V2, para que el acento se lea en cualquiera de ellos
+  const backgrounds = darkMode ? ["#0B1220", "#141C2B", "#1B2537", "#0d1411", "#151f1a"] : ["#F2F4F7", "#EBEFF4", "#ffffff", "#eef2ef"];
   const toward = darkMode ? "#ffffff" : "#000000";
   let accent = color;
   for (let step = 1; backgrounds.some(background => contrast(accent, background) < 4.5); step += 1) {

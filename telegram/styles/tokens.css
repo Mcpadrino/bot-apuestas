@@ -1,22 +1,65 @@
-/* Layout: pestañas arriba (Banca bot · Apuesta normal · Resultados); cada una es su propia libreta */
+/* Nexo · design tokens
+   Carga antes de global.css y nexo.css. Los nombres históricos (--bg, --surface, --accent, --win…) se conservan:
+   los usan los renderers de main.js, los estilos Libreta/Estadio/Estampas y las preferencias guardadas.
+   Ver docs/NEXO-DESIGN-SYSTEM.md. */
+
+@font-face { font-family: "Archivo"; font-style: normal; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap;
+  src: url(/fonts/archivo-latin-var.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url(/fonts/barlow-condensed-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url(/fonts/barlow-condensed-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; font-style: italic; font-display: swap; src: url(/fonts/barlow-condensed-latin-700-italic.woff2) format("woff2"); }
+
 :root {
-  --brand-ink: #152b40;
-  --brand-on-ink: #f3f7fc;
-  --brand-highlight: #68e1ba;
-  --brand-muted-on-ink: #c9d5e2;
-  --radius-panel: 16px;
-  --bg: #eef2ef; --surface: #ffffff; --line: #d5ddd8; --fg: #13201a; --muted: #5d6e65;
-  --accent: #0d7a57; --accent-ink: #ffffff; --win: #0d7a57; --win-bg: #e1f3ea; --loss: #c0392b; --loss-bg: #fbe7e4;
-  --pend: #a86b12; --normal: #6a4fb3;
-  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
-  --font-body: "IBM Plex Sans", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  /* ---- Marca: estable en todos los temas ---- */
+  --nx-ink: #0B1220; --nx-graphite: #141C2B; --nx-slate: #243247; --nx-mist: #EAF0F6; --nx-cloud: #F6F8FB;
+  --nx-mint: #33D1A0; --nx-mint-deep: #087A5A; --nx-blue: #2D6BFF; --nx-orange: #FF8A3D; --nx-red: #FF5D5D; --nx-amber: #FFC247;
+  --brand-ink: var(--nx-ink); --brand-on-ink: var(--nx-mist); --brand-highlight: var(--nx-mint); --brand-muted-on-ink: #93A1B5;
+
+  /* ---- Tipografía ---- */
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;     /* marcadores, cifras, etiquetas de competición */
+  --font-head: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif; /* titulares (se usa con --stretch-head) */
+  --font-body: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Archivo", ui-monospace, monospace;                      /* cifras con tabular-nums; Estadio la cambia por LED */
+  --stretch-head: 112%;
+  --t-2xs: .6875rem; --t-xs: .75rem; --t-sm: .8125rem; --t-base: .9375rem; --t-md: 1.0625rem; --t-lg: 1.3125rem; --t-xl: 1.75rem; --t-2xl: 2.375rem; --t-3xl: 3.25rem;
+
+  /* ---- Espacio, forma, elevación ---- */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-7: 32px; --s-8: 48px;
+  --radius-panel: 14px; --r-sm: 8px; --r-md: 12px; --r-lg: 18px; --r-pill: 999px; --r-plate: 3px;
+  --skew: -10deg;                                     /* inclinación de marca: isotipo, placas y wordmark */
+  --shadow-1: 0 1px 0 rgb(11 18 32 / .04), 0 2px 8px -4px rgb(11 18 32 / .12);
+  --shadow-2: 0 18px 40px -22px rgb(11 18 32 / .45);
+  --tap: 44px;
+
+  /* ---- Movimiento ---- */
+  --ease-out: cubic-bezier(.2, .8, .2, 1); --ease-in-out: cubic-bezier(.6, 0, .25, 1);
+  --dur-1: 120ms; --dur-2: 220ms; --dur-3: 360ms;
+
+  /* ---- Tema claro (por defecto si el sistema no pide oscuro) ---- */
+  --bg: #F2F4F7; --surface: #FFFFFF; --surface-2: #EBEFF4; --line: #DCE3EC; --line-strong: #C3CDDA;
+  --fg: #0B1220; --muted: #546074; --faint: #7A8699;
+  --accent: #087A5A; --accent-ink: #ffffff;
+  --win: #087A5A; --win-bg: #DFF4EC; --loss: #C93434; --loss-bg: #FCE8E8;
+  --pend: #A35A06; --normal: #5B4BC4; --live: #C94A0C; --info: #2156E0; --warn: #A35A06;
+  --focus: #2D6BFF;
+  --nav-bg: rgb(255 255 255 / .88);
+  color-scheme: light;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #0d1411; --surface: #151f1a; --line: #26342d; --fg: #e4ece7; --muted: #92a59a;
-  --accent: #39c08c; --accent-ink: #062016; --win: #39c08c; --win-bg: #133325; --loss: #ef6f5e; --loss-bg: #3a1c18;
-  --pend: #e3a948; --normal: #a990f0; color-scheme: dark } }
+  --bg: #0B1220; --surface: #141C2B; --surface-2: #1B2537; --line: #243247; --line-strong: #34465F;
+  --fg: #EAF0F6; --muted: #93A1B5; --faint: #6B7A90;
+  --accent: #33D1A0; --accent-ink: #04140E;
+  --win: #33D1A0; --win-bg: #0E2E28; --loss: #FF6B6B; --loss-bg: #3A1A22;
+  --pend: #FFB547; --normal: #A796FF; --live: #FF8A3D; --info: #7EA6FF; --warn: #FFC247;
+  --focus: #7EA6FF; --nav-bg: rgb(16 24 38 / .9);
+  --shadow-1: 0 1px 0 rgb(0 0 0 / .2); --shadow-2: 0 22px 48px -22px rgb(0 0 0 / .7);
+  color-scheme: dark } }
 :root[data-theme="dark"] {
-  --bg: #0d1411; --surface: #151f1a; --line: #26342d; --fg: #e4ece7; --muted: #92a59a;
-  --accent: #39c08c; --accent-ink: #062016; --win: #39c08c; --win-bg: #133325; --loss: #ef6f5e; --loss-bg: #3a1c18;
-  --pend: #e3a948; --normal: #a990f0; color-scheme: dark }
+  --bg: #0B1220; --surface: #141C2B; --surface-2: #1B2537; --line: #243247; --line-strong: #34465F;
+  --fg: #EAF0F6; --muted: #93A1B5; --faint: #6B7A90;
+  --accent: #33D1A0; --accent-ink: #04140E;
+  --win: #33D1A0; --win-bg: #0E2E28; --loss: #FF6B6B; --loss-bg: #3A1A22;
+  --pend: #FFB547; --normal: #A796FF; --live: #FF8A3D; --info: #7EA6FF; --warn: #FFC247;
+  --focus: #7EA6FF; --nav-bg: rgb(16 24 38 / .9);
+  --shadow-1: 0 1px 0 rgb(0 0 0 / .2); --shadow-2: 0 22px 48px -22px rgb(0 0 0 / .7);
+  color-scheme: dark }
