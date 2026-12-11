@@ -1,6 +1,6 @@
 // Service worker mínimo: permite instalar la app. Guarda solo la página e íconos para que abra
 // rápido; los datos (/api) siempre van a internet para que nunca veas apuestas viejas.
-const CACHE = "bitacora-v70";
+const CACHE = "bitacora-v2-preview-01";
 const BASICOS = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -46,7 +46,7 @@ self.addEventListener("push", (e) => {
   const acc = (d.acc || []).slice(0, 2);
   // si la app está abierta, que la campanita se actualice sola
   self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((vs) => vs.forEach((v) => v.postMessage({ tipo: "aviso" })));
-  e.waitUntil(self.registration.showNotification(d.t || "Bitácora de Apuestas", {
+  e.waitUntil(self.registration.showNotification(d.t || "Bitácora", {
     body: d.b || "", icon: d.ic || "/icon-192.png", badge: "/badge-96.png", image: d.img || undefined,
     tag: d.tag || undefined, renotify: !!d.tag, vibrate: d.vib || [60], timestamp: d.ts || Date.now(), lang: "es-MX",
     actions: acc.map((a, i) => ({ action: "a" + i, title: a.t })),
