@@ -29,4 +29,3 @@ Base revisada: `291d470`, rama `v2-bitacora-social`. Esta auditoría describe el
 ## Riesgos de regresión
 
 Conservar los hashes que reciben las notificaciones, los enlaces de invitación, el acceso al historial/Excel, la edición de apuestas, el registro libre mediante capturas, la validez de sesiones existentes, el fallback de personalización, las tres variantes de Melate, los cuatro formatos de Progol y la comparación histórica de modelos. Antes de retirar mascota, juegos o Worlds por completo, verificar las referencias en perfiles, torneo, avisos, estilos y workflows. Guardar el esquema versionado por separado del exportador de producción.
-

@@ -1,0 +1,11 @@
+# Handoff para Claude Code
+
+La base de diseño está en `telegram/index.html`, `telegram/styles/tokens.css` y `telegram/styles/global.css`. Puedes editar esos estilos, ajustar el marcado conservando contratos DOM y extraer presentadores de `telegram/app/main.js` por área. Consulta [Mapa de componentes](MAPA-DE-COMPONENTES.md) y [Design tokens](DESIGN-TOKENS.md) antes de mover HTML o estilos.
+
+La iteración añadió Inicio deportivo editable, destinos móviles con aria-current, Perfil y Laboratorio. Mantiene historial, avisos, favoritos, carga de capturas, temas, fondos, códigos de invitación y lectura de pronósticos. El API web mantiene cuerpos y acciones históricos. Las fotos usan `showPostImage` o `postImage` y Authorization. Evita generar URLs de imagen con token, mover el token a otro contexto de navegador o convertir textos de usuarios en HTML.
+
+Conserva IDs del DOM, atributos `data-*`, rutas con hash, controles de monto y privacidad, cierre de diálogos, permisos administrativos, SW y destino `/compartir`. No renombres tablas ni RPC durante el trabajo visual. Respeta el orden y opciones de tarjetas guardadas, y deja mascota, juegos y Worlds fuera de los destinos activos. Melate y Progol deben seguir accesibles en Laboratorio con sus resultados y sus limitaciones. Mantén el término Bitácora para el registro personal.
+
+Diseñar estados de acceso e invitación, sin conexión, fuente deportiva caída, sin eventos, sin publicaciones, historia caducada, imagen no disponible, feed largo, perfil público/propio, ganancia/pérdida, permiso Push concedido o denegado y navegación con teclado. Verificar tamaños de 320 y 390 px y probar tema automático, claro, oscuro, equipo, fondos, Libreta, Estadio y Estampas.
+
+Ejecutar `npm ci` en `telegram/`, instalar Chromium mediante `npx playwright install chromium` si no hay uno disponible, y ejecutar `npm test`. La variable `PLAYWRIGHT_CHROMIUM_EXECUTABLE` permite elegir un Chromium local. Desde la raíz ejecutar `python -m unittest laboratorio.test_evaluar`. El spec móvil usa Chrome y datos de prueba aislados. Para verificar creación real de cuenta, SQL, notificaciones del sistema operativo y proveedores externos se necesita backend aislado. Preview bloquea recursos privados hasta que se configure ese entorno.

@@ -1,0 +1,332 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile, access } from "node:fs/promises";
+import { resolve, extname, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { after, before, test } from "node:test";
+import { chromium, devices } from "playwright";
+import web from "../api/web.js";
+import img from "../api/img.js";
+import automation from "../api/automatizacion.js";
+import { accessibleAccent, contrast } from "../app/theme.js";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const TOKEN = "a".repeat(64);
+const OTHER = "b".repeat(64);
+const FIXTURE_IMAGE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG1sAAAAASUVORK5CYII=";
+const fixturePhoto = "data:image/png;base64," + FIXTURE_IMAGE;
+const posts = [
+  { id: 11, autor: "Ana", uid: "ana", texto: "Análisis de la jornada", foto: true, creada: new Date().toISOString(),
+    expira: new Date(Date.now() + 86400000).toISOString(), apuesta: { seleccion: "Ejemplo", cuota: 2, monto: null, cobro: 45 } },
+  { id: 12, autor: "Ana", uid: "ana", texto: "Historia deportiva", foto: true, historia: true, creada: new Date().toISOString() },
+];
+const bets = [];
+const seen = [];
+const sessions = new Map([[OTHER, "otro"]]);
+const profiles = { ana: { nombre: "Ana" }, luis: { nombre: "Luis" } };
+let browser;
+let server;
+let url;
+const originalFetch = globalThis.fetch;
+
+function fixtureRpc(fn, action, d) {
+  seen.push([fn, action, d]);
+  if (fn === "web") {
+    if (action === "login") {
+      if (d.pass !== "prueba123") return { error: "Credenciales incorrectas." };
+      sessions.set(TOKEN, "nexo");
+      return { token: TOKEN };
+    }
+    if (action === "sesion") return sessions.get(d.token) || null;
+    if (action === "salir") return sessions.delete(d.token);
+    if (action === "todas") return { nombre: "Luis", banca: 200, apuestas: bets.filter(b => b.usuario === d.usuario) };
+  }
+  if (fn === "admin") {
+    if (action === "registro") return d.codigo === "INVITA1" ? { ok: true } : { error: "Invitación inválida." };
+    if (action === "avisos_get") return { momio: "decimal" };
+  }
+  if (fn === "terminos") return { v: "2026-11-10" };
+  if (fn === "comunidad") {
+    if (action === "feed") return posts;
+    if (action === "publicar") {
+      const id = 100 + posts.length;
+      posts.push({ id, autor: "Luis", uid: "luis", mio: true, historia: d.historia, texto: d.texto,
+        creada: new Date().toISOString(), expira: new Date(Date.now() + 86400000).toISOString() });
+      return { id, autor: "Luis" };
+    }
+    if (action === "imagen") return [11, 12].includes(d.id) ? fixturePhoto : null;
+  }
+  if (fn === "perfiles") {
+    if (action === "avatares") return { ...profiles, luis: { ...profiles.luis, yo: true } };
+    if (action === "ver") return { uid: d.uid, mio: d.uid === "luis", nombre: profiles[d.uid].nombre,
+      desde: "2026-01-01", perfil: { bio: "Me gusta el deporte." }, stats: { neto: d.uid === "luis" ? -15 : null }, muro: [] };
+  }
+  if (fn === "bot") {
+    if (action === "registrar") {
+      const bet = { ...d, id: 101, creada: new Date().toISOString(), resultado: "pendiente", logo: "" };
+      bets.push(bet);
+      return bet;
+    }
+    if (action === "cerrar") {
+      const bet = bets.find(item => item.id === d.id && item.usuario === d.usuario);
+      if (!bet) return null;
+      bet.resultado = d.resultado;
+      return bet;
+    }
+  }
+  if (fn === "mas" && action === "perfil") return { nombre: "Luis", tema: {} };
+  if (fn === "mas" && action === "movimientos") return { lista: [] };
+  if (fn === "notif") {
+    if (action === "bandeja_n") return 1;
+    if (action === "bandeja") return { no_leidas: 1, lista: [] };
+    if (action === "gente" || action === "mis" || action === "resumenes") return [];
+  }
+  return {};
+}
+
+function boundary(res) {
+  return {
+    setHeader: (...args) => res.setHeader(...args),
+    status(code) { res.statusCode = code; return this; },
+    json(data) { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(data)); },
+    send(data) { res.end(data); },
+    end() { res.end(); },
+  };
+}
+
+const game = { id: "874", ruta: "soccer/mex.1", liga: "Liga MX", estado: "in", inicio: new Date().toISOString(),
+  detalle: "45′", visita: { nombre: "Visita", marcador: 1 }, local: { nombre: "Local", marcador: 0 } };
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+
+before(async () => {
+  Object.assign(process.env, { SUPABASE_URL: "https://rpc.test", SUPABASE_KEY: "fixture", BOT_CLAVE: "fixture", TELEGRAM_TOKEN: "" });
+  delete process.env.VERCEL;
+  globalThis.fetch = async (input, options) => {
+    const target = new URL(input);
+    if (target.hostname === "rpc.test") {
+      const { p_accion, p_datos } = JSON.parse(options.body);
+      return Response.json(fixtureRpc(target.pathname.split("/").at(-1), p_accion, p_datos));
+    }
+    if (target.hostname.endsWith(".espn.com")) return Response.json({ sports: [], leagues: [] });
+    if (target.hostname === "127.0.0.1") return originalFetch(input, options);
+    throw new Error("La prueba intentó acceder a un servicio externo: " + target.hostname);
+  };
+  server = createServer(async (req, res) => {
+    try {
+      const location = new URL(req.url, "http://localhost");
+      const handler = { "/api/web": web, "/api/img": img, "/api/automatizacion": automation }[location.pathname];
+      const output = boundary(res);
+      if (handler) {
+        let body = "";
+        for await (const chunk of req) body += chunk;
+        req.body = body ? (() => { try { return JSON.parse(body); } catch { return body; } })() : undefined;
+        req.query = Object.fromEntries(location.searchParams);
+        await handler(req, output);
+        return;
+      }
+      if (location.pathname === "/api/hoy") {
+        if (location.searchParams.has("fail")) return output.status(502).json({ error: "Fuente no disponible" });
+        return output.json({ partidos: [game] });
+      }
+      if (location.pathname === "/api/noticias") return output.json({ noticias: [{ titulo: "Noticias de prueba", link: "https://example.test/noticia" }] });
+      if (location.pathname === "/api/deportes") return output.json({ partido: game, estadisticas: [] });
+      if (location.pathname === "/api/melate") {
+        if (location.searchParams.get("op") === "progol") return output.json([{
+          juego: "progol", concurso: 901, datos: { partidos: [
+            { n: 1, local: "Equipo Norte", visita: "Equipo Sur", p: { L: 0.5, E: 0.2, V: 0.3 } },
+          ] }, resultados: { partidos: ["L"] },
+        }]);
+        if (location.searchParams.get("op") === "ver") return output.json({ sorteos: [] });
+        return output.json({ juego: "melate", nombre: "Melate", n: 56, sorteos: [
+          [4000, "2026-11-01", 2, 8, 15, 22, 43, 51, 52],
+          [4001, "2026-11-04", 3, 9, 16, 23, 44, 53, 54],
+        ] });
+      }
+      const file = resolve(root, "." + (location.pathname === "/" ? "/index.html" : location.pathname));
+      if (!file.startsWith(root.endsWith(sep) ? root : root + sep)) return output.status(404).end();
+      const data = await readFile(file);
+      res.setHeader("Content-Type", types[extname(file)] || "application/octet-stream");
+      res.end(data);
+    } catch (error) {
+      res.statusCode = error.code === "ENOENT" ? 404 : 500;
+      res.end();
+    }
+  });
+  await new Promise(done => server.listen(0, "127.0.0.1", done));
+  url = "http://127.0.0.1:" + server.address().port;
+  const localChrome = "C:/Program Files/Google/Chrome/Application/chrome.exe";
+  const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ||
+    await access(localChrome).then(() => localChrome, () => undefined);
+  browser = await chromium.launch({ executablePath });
+});
+
+after(async () => {
+  globalThis.fetch = originalFetch;
+  await browser?.close();
+  await new Promise(done => server?.close(done) ?? done());
+});
+
+test("flujo móvil: acceso, portada, publicación, historia, perfil, registro y Laboratorio", { timeout: 45000 }, async () => {
+  const context = await browser.newContext({ ...devices["Pixel 7"] });
+  await context.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const imageRequests = [];
+  page.on("request", request => { if (request.url().includes("/api/img?")) imageRequests.push(request); });
+  const click = selector => page.locator(selector).click({ timeout: 5000 });
+  const visible = selector => page.locator(selector).waitFor({ state: "visible", timeout: 6000 });
+  await page.goto(url);
+  await visible("#v-login");
+  await click("#partidos-publicos summary");
+  await visible('#marcadores-publicos p:text("Visita – Local")');
+  await page.fill("#l-user", "luis");
+  await page.fill("#l-pass", "incorrecta");
+  await click("#l-btn");
+  await visible('#status:text("Credenciales incorrectas.")');
+  await page.fill("#l-pass", "prueba123");
+  await click("#l-btn");
+  await visible("#inicio .nexo-match");
+  await visible('#inicio a:text("Noticias de prueba")');
+  await visible('#inicio p:text("Análisis de la jornada")');
+  assert.equal(await page.locator('#inicio [data-k="banca"]').count(), 0);
+  assert.equal(await page.locator("#v2-nav button").count(), 5);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+
+  await click('[data-v2="comunidad"]');
+  await visible('#feed img[src^="blob:"]');
+  await click('#feed button[aria-label="Ver perfil de Ana"]');
+  await visible('#pf-nombre:text("Ana")');
+  await click("#pf-cerrar");
+  assert.ok(imageRequests.length);
+  assert.ok(imageRequests.every(request => !new URL(request.url()).searchParams.has("t") &&
+    request.headers().authorization === "Bearer " + TOKEN));
+  await page.fill("#p-texto", "Publicación desde el flujo de prueba");
+  await click("#p-btn");
+  await visible('#feed p:text("Publicación desde el flujo de prueba")');
+
+  await click('[data-v2="inicio"]');
+  await click('#v-inicio [aria-label="Ver historias de Ana"]');
+  await visible('#hz-cuerpo :text("Historia deportiva")');
+  await click("#hz-cerrar");
+  await click('#v-inicio [aria-label="Subir una historia"]');
+  await page.fill("#hz-texto", "Historia nueva");
+  await click("#hz-subir");
+  await page.locator("#hz-nueva").waitFor({ state: "hidden" });
+  assert.ok(posts.some(post => post.historia && post.texto === "Historia nueva"));
+
+  await click('[data-v2="perfil"]');
+  await click("#perfil-abrir");
+  await visible('#pf-bio:text("Me gusta el deporte.")');
+  await click("#pf-cerrar");
+  await click('#v-perfil a[href="#diseno"]');
+  await click('[data-estilo="estadio"]');
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  await visible('#ds-guardado:text("Guardado en tu cuenta")');
+  assert.equal(seen.findLast(row => row[0] === "mas" && row[1] === "tema")[2].tema.estilo, "estadio");
+  await click('[data-v2="perfil"]');
+  await click('#v-perfil a[href="#avisos"]');
+  await visible("#av-tipos .av-tipo:first-child");
+  await click("#campana");
+  await visible("#bj-lista .bj-vacio");
+  await click("#bj-cerrar");
+
+  await click('[data-v2="resultados"]');
+  await click('#v-resultados a[href="#normal"]');
+  await page.fill("#f-sel", "Registro de prueba");
+  await page.fill("#f-cuota", "2.20");
+  await page.fill("#f-monto", "10");
+  await click('#f-estado [data-r="pierde"]');
+  await click("#f-btn");
+  await visible('#status:text("Guardada como perdida")');
+  await click('[data-v2="resultados"]');
+  await visible('#v-resultados :text("Registro de prueba")');
+
+  await click('[data-v2="hoy"]');
+  await click('#v-hoy a[href="#laboratorio"]');
+  await click('#v-laboratorio a[href="#melate"]');
+  try { await visible('#ml-ultimo h3:text("Melate #4001")'); }
+  catch (error) {
+    throw new Error(JSON.stringify({ url: page.url(), errors, panel: await page.locator("#ml-panel").textContent() }), { cause: error });
+  }
+  await page.goto(url + "/#laboratorio");
+  await click('#v-laboratorio a[href="#progol"]');
+  await visible('#pg-panel :text("Equipo Norte – Equipo Sur")');
+
+  const ready = await page.evaluate(async () => Boolean((await navigator.serviceWorker.ready).active));
+  assert.equal(ready, true);
+  const manifest = await fetch(url + "/manifest.webmanifest").then(r => r.json());
+  assert.equal(manifest.name, "Nexo");
+  assert.equal(manifest.start_url, "/#inicio");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  const assets = await page.evaluate(async () => (await (await caches.open("nexo-shell-01")).keys()).map(key => new URL(key.url).pathname));
+  assert.ok(assets.includes("/app/theme.js") && assets.includes("/styles/global.css"));
+  assert.ok(assets.every(path => !path.startsWith("/api/")));
+
+  await click('[data-v2="perfil"]');
+  const revoked = page.waitForResponse(r => r.url().endsWith("/api/web") && r.request().postDataJSON().op === "salir");
+  await click("#perfil-salir");
+  await revoked;
+  await visible("#v-login");
+  assert.equal(await page.evaluate(() => localStorage.getItem("bitacora-token")), null);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("invitación web, permisos y credenciales de notificaciones", async () => {
+  const context = await browser.newContext();
+  await context.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
+  const page = await context.newPage();
+  await page.goto(url + "/?invita=INVITA1#comunidad");
+  await page.locator("#r-nom").fill("Luis invitado");
+  assert.equal(new URL(page.url()).searchParams.has("invita"), false);
+  await page.fill("#r-user", "invitado");
+  await page.fill("#r-pass", "prueba123");
+  await page.check("#r-ok");
+  await page.click("#r-btn");
+  await page.locator("#v-comunidad").waitFor({ state: "visible" });
+  // This ownership check has a fixture independent of the mobile test.
+  bets.push({ id: 102, usuario: "nexo", resultado: "pierde" });
+  const request = (fields, token = OTHER) => fetch(url + "/api/web", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ token, ...fields }),
+  });
+  assert.equal((await request({ op: "admin_panel" })).status, 403);
+  assert.equal(await (await request({ op: "cerrar", datos: { id: 102, resultado: "gana", usuario: "nexo" } })).json(), null);
+  assert.equal(bets.find(bet => bet.id === 102)?.resultado, "pierde");
+  assert.equal(seen.findLast(row => row[0] === "bot" && row[1] === "cerrar")[2].usuario, "otro");
+  const feed = await (await request({ op: "feed" })).json();
+  assert.equal(Object.hasOwn(feed[0].apuesta, "cobro"), false);
+  assert.equal((await fetch(url + "/api/img?id=11&t=" + TOKEN)).status, 401);
+  assert.equal((await fetch(url + "/api/img?id=11", { headers: { Authorization: "Bearer " + "c".repeat(64) } })).status, 401);
+  const image = await fetch(url + "/api/img?id=11", { headers: { Authorization: "Bearer " + OTHER } });
+  assert.equal(image.status, 200);
+  assert.equal(image.headers.get("cache-control"), "private, no-store");
+  assert.equal((await fetch(url + "/api/automatizacion", { method: "POST" })).status, 401);
+  assert.equal((await fetch(url + "/api/web", { method: "POST", body: "{" })).status, 400);
+  await context.close();
+});
+
+
+test("Preview bloquea las integraciones privadas y los acentos mantienen contraste", async () => {
+  Object.assign(process.env, { VERCEL: "1", VERCEL_ENV: "preview" });
+  const previous = process.env.NEXO_ISOLATED_PREVIEW;
+  delete process.env.NEXO_ISOLATED_PREVIEW;
+  try {
+    assert.equal((await fetch(url + "/api/web", { method: "POST", body: JSON.stringify({ op: "login" }) })).status, 503);
+    assert.equal((await fetch(url + "/api/img?id=11")).status, 503);
+    assert.equal((await fetch(url + "/api/automatizacion", { method: "POST" })).status, 503);
+  } finally {
+    delete process.env.VERCEL;
+    delete process.env.VERCEL_ENV;
+    if (previous !== undefined) process.env.NEXO_ISOLATED_PREVIEW = previous;
+  }
+  for (const color of ["#ffffff", "#000000", "#e07a2b", "#009933", "#ff8080"]) {
+    for (const dark of [false, true]) {
+      const { accent, ink } = accessibleAccent(color, dark);
+      assert.ok(contrast(accent, ink) >= 4.5);
+      assert.ok(contrast(accent, dark ? "#151f1a" : "#eef2ef") >= 4.5);
+    }
+  }
+});

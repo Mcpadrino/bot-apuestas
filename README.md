@@ -1,3 +1,16 @@
+# Nexo · Deporte. Datos. Comunidad.
+
+Nexo es la evolución de Bitácora hacia una comunidad deportiva con datos, registro personal y un laboratorio de modelos y azar. No procesa apuestas ni mueve dinero.
+
+- [Arquitectura y contratos de Nexo](docs/ARQUITECTURA-NEXO.md)
+- [Auditoría de Bitácora V2](docs/AUDITORIA-V2.md)
+- [Roadmap y evaluación de modelos](docs/ROADMAP.md)
+- [Handoff para Claude Code](docs/HANDOFF-CLAUDE.md)
+
+La guía que sigue documenta **Bitácora V1**. El montaje de Nexo para desarrollo debe usar una base de pruebas. Consulta [Seguridad y entorno aislado](docs/SEGURIDAD.md) antes de configurar integraciones.
+
+---
+
 # 🧮 Bitácora de apuestas — sin humo
 
 **Una herramienta abierta y gratuita para apostar con matemáticas, no con corazonadas ni con tipsters.**
