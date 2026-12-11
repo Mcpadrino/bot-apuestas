@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/tarjeta.js": {
+      "includeFiles": "node_modules/{harfbuzzjs,@resvg/resvg-wasm,satori}/**/*.wasm"
+    }
+  },
   "headers": [
     {
       "source": "/sw.js",
