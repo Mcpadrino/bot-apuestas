@@ -184,7 +184,14 @@ export async function iniciar(escenario = crearEscenario()) {
           proximos: [{ id: "p1", rival: "Toros del Valle", local: true, logo: logo("tor"), fecha: iso(ahora + 3 * 24 * H) }],
           posicion: { pos: 3, total: 18, pts: 30 }, noticias: [] });
         if (loc.searchParams.get("op") === "estadios") return salida.json({ galeria: [] });
-        return salida.json({ partido: { ...e.partidos[0], estadisticas: [] }, estadisticas: [] });
+        // Ficha de partido (op=partido) con la forma que devuelve lib/espn.js
+        const p0 = e.partidos[0] || { local: equipo("hal", 0), visita: equipo("tor", 0), estado: "pre", detalle: "", liga: "Liga Fixture" };
+        return salida.json({ estado: p0.estado, detalle: p0.detalle, liga: p0.liga, estadio: "Estadio de prueba", ciudad: "Ciudad Fixture",
+          equipos: [{ ...p0.local, lado: "home" }, { ...p0.visita, lado: "away" }],
+          eventos: [{ min: "12'", equipo: p0.local.id, gol: true, tipo: "goal", jugador: "Jugador Ficticio 9", marcador: "1-0", detalle: "Remate de cabeza." },
+            { min: "34'", equipo: p0.visita.id, gol: false, tipo: "yellow card", jugador: "Jugador Ficticio 4", detalle: "Falta táctica." }],
+          stats: [{ nombre: "Posesión", valores: { [p0.local.id]: "54", [p0.visita.id]: "46" } }, { nombre: "Tiros", valores: { [p0.local.id]: "11", [p0.visita.id]: "7" } }],
+          alineaciones: [], lideres: [], noticias: [] });
       }
       if (loc.pathname === "/api/melate") {
         if (loc.searchParams.get("op") === "progol") return salida.json([{ juego: "progol", concurso: 901, datos: { partidos: [
