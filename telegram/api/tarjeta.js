@@ -7,20 +7,22 @@ import fs from "node:fs";
 const F500 = fs.readFileSync(new URL("../fonts/bricolage-grotesque-latin-500-normal.woff", import.meta.url));
 const F800 = fs.readFileSync(new URL("../fonts/bricolage-grotesque-latin-800-normal.woff", import.meta.url));
 
-const C = { bg: "#0b1210", card: "#121c18", line: "#24332c", fg: "#eef4f0", muted: "#8fa398", win: "#3fd39a", loss: "#ff7a68", gold: "#f5c451", soft: "#1a2822" };
+const C = { bg: "#0B1220", card: "#141C2B", line: "#243247", fg: "#EAF0F6", muted: "#93A1B5", win: "#33D1A0", loss: "#FF5D5D", gold: "#FFC247", soft: "#1B2537" };
 
 // h("div", {estilo}, ...hijos) → nodo para satori
 const h = (type, style = {}, ...children) => ({ type, props: { style: { display: "flex", ...style }, children: children.flat().filter((x) => x !== null && x !== undefined && x !== false) } });
 const txt = (t, style = {}) => h("div", style, String(t));
 
+// Isotipo Nexo: dos pilares inclinados unidos por la banda menta (misma geometría que brand/generar-marca.mjs)
 const marca = () => h("div", { alignItems: "center", gap: 12 },
-  { type: "svg", props: { width: 34, height: 34, viewBox: "0 0 24 24", children: [
-    { type: "rect", props: { x: 1, y: 1, width: 22, height: 22, rx: 6, fill: C.soft, stroke: C.line } },
-    { type: "path", props: { d: "M5 16 L10 11 L13 14 L19 8", stroke: C.win, "stroke-width": 2.4, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" } } ] } },
-  txt("BITÁCORA DE APUESTAS", { fontSize: 20, letterSpacing: 2, color: C.muted, fontWeight: 800 }));
+  { type: "svg", props: { width: 36, height: 36, viewBox: "0 0 48 48", children: [
+    { type: "polygon", props: { points: "13.74,9 20.24,9 14.84,39 8.34,39", fill: C.fg } },
+    { type: "polygon", props: { points: "34.24,9 40.74,9 35.34,39 28.84,39", fill: C.fg } },
+    { type: "polygon", props: { points: "13.74,9 20.24,9 35.34,39 28.84,39", fill: C.win, stroke: C.bg, "stroke-width": 1.6 } } ] } },
+  txt("NEXO", { fontSize: 24, letterSpacing: 3, color: C.fg, fontWeight: 800 }));
 
 const marco = (etiqueta, ...cuerpo) => h("div", { width: "100%", height: "100%", flexDirection: "column", background: C.bg, padding: "36px 48px", fontFamily: "Bricolage",
-  backgroundImage: `radial-gradient(circle at 92% 0%, rgba(63,211,154,.20), transparent 45%), radial-gradient(circle at 0% 100%, rgba(63,211,154,.08), transparent 40%)` },
+  backgroundImage: `radial-gradient(circle at 92% 0%, rgba(51,209,160,.16), transparent 45%), radial-gradient(circle at 0% 100%, rgba(45,107,255,.10), transparent 40%)` },
   h("div", { justifyContent: "space-between", alignItems: "center" }, marca(), etiqueta ? txt(etiqueta, { fontSize: 20, color: C.muted, fontWeight: 500 }) : null),
   h("div", { flex: 1, flexDirection: "column", justifyContent: "center" }, ...cuerpo));
 
