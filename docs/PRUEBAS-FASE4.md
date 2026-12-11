@@ -12,3 +12,6 @@ Desde `telegram/` ejecutar `npm ci`, `npm audit --omit=dev` y `npm test`. Desde 
 | `laboratorio.test_evaluar` | Métricas comparables y rechazo de fechas o pronósticos duplicados. |
 
 A falta de un Supabase de beta aprovisionado, quedan por verificar despliegue SQL remoto, emails de Auth reales, Web Push en Android, escritorio e iOS instalado, y un concurso real guardado en el archivo de Progol de beta. Comentarios, seguidores, bloqueos y moderación avanzada aún no forman parte de la implementación.
+## Resultados locales
+
+Se verificaron 205 capturas en cinco anchos y la revisión automatizada de accesibilidad no informó hallazgos. Se añadió una prueba PNG para asegurar el contrato de la tarjeta con el motor de render actualizado. La comprobación de dependencias de producción no informó vulnerabilidades conocidas.

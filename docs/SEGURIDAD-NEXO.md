@@ -13,6 +13,6 @@ El control de Preview exige autorización explícita por entorno, una referencia
 
 - El cache de PWA contiene rutas estáticas y excluye API. El destino de compartir conserva temporalmente el archivo que el usuario eligió, en un cache separado consumido por la aplicación.
 - El sistema limita endpoints Push a proveedores conocidos en beta, verifica forma de las llaves, evita registrar cuerpos del proveedor y retira la suscripción local al cerrar sesión. Las tarjetas con cifras quedan fuera de las notificaciones Push de beta.
-- Se actualizó el generador de tarjetas y se fijó la dependencia afectada. `npm audit --omit=dev` se ejecutó sobre el nuevo lockfile.
+- La tarjeta usa Satori actualizado y Resvg directamente. El envoltorio empaquetaba una versión del renderizador y su actualización falló al cargar en Node. La API conserva el contrato PNG. `npm audit --omit=dev` se ejecutó sobre el nuevo lockfile.
 - Antes de abrir altas públicas, quedan pendientes límites distribuidos por cuenta/origen, política de contenido, reportes, bloqueo, autorización de visibilidad en todas las vistas, límites de tamaño/píxeles, revisión de enlaces y un escaneo de ACL en el proyecto real. La beta opera por invitación. Los renderers nuevos de texto se mantienen en APIs seguras del DOM. El legado conserva renderers HTML y requiere una revisión campo por campo antes de abrir el producto.
 - La recuperación y Auth se probaron a través del contrato HTTP del SDK con fixtures. La entrega de correo y Web Push requiere pruebas reales por dispositivo y proveedor.

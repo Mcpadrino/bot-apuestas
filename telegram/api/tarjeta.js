@@ -1,8 +1,17 @@
 // 🖼️ Tarjeta de imagen para las notificaciones del celular (se ve grande al desplegar la notificación).
 //   GET /api/tarjeta?d=<json en base64url>   → PNG de 1024×512
 // Tipos: resumen · resultado · senal · melate · progol
-import { ImageResponse } from "@vercel/og";
+import { createRequire } from "node:module";
+import { initWasm, Resvg } from "@resvg/resvg-wasm";
+import satori from "satori";
 import fs from "node:fs";
+
+const require = createRequire(import.meta.url);
+let rendererReady;
+function initRenderer() {
+  rendererReady ||= initWasm(fs.readFileSync(require.resolve("@resvg/resvg-wasm/index_bg.wasm")));
+  return rendererReady;
+}
 
 const F500 = fs.readFileSync(new URL("../fonts/bricolage-grotesque-latin-500-normal.woff", import.meta.url));
 const F800 = fs.readFileSync(new URL("../fonts/bricolage-grotesque-latin-800-normal.woff", import.meta.url));
@@ -103,11 +112,18 @@ const TIPOS = { resumen, resultado, senal, melate, progol };
 export default async function handler(req, res) {
   try {
     const d = JSON.parse(Buffer.from(String(req.query.d || ""), "base64url").toString("utf8") || "{}");
-    const f = TIPOS[d.k];
+    const f = d && Object.hasOwn(TIPOS, d.k) ? TIPOS[d.k] : null;
     if (!f) return res.status(400).end();
-    const img = new ImageResponse(f(d), { width: 1024, height: 512,
+    const svg = await satori(f(d), { width: 1024, height: 512,
       fonts: [{ name: "Bricolage", data: F500, weight: 500 }, { name: "Bricolage", data: F800, weight: 800 }] });
-    const buf = Buffer.from(await img.arrayBuffer());
+    await initRenderer();
+    const renderer = new Resvg(svg);
+    let buf;
+    try {
+      const raster = renderer.render();
+      try { buf = Buffer.from(raster.asPng()); }
+      finally { raster.free(); }
+    } finally { renderer.free(); }
     res.setHeader("content-type", "image/png");
     res.setHeader("cache-control", "public, max-age=604800, s-maxage=604800, immutable");
     return res.status(200).send(buf);
