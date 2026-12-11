@@ -26,6 +26,7 @@ const sessions = new Map([[OTHER, "otro"]]);
 const profiles = { ana: { nombre: "Ana" }, luis: { nombre: "Luis" } };
 let browser;
 let server;
+let workerVersionOffset = 0;
 let url;
 const originalFetch = globalThis.fetch;
 
@@ -143,7 +144,10 @@ before(async () => {
       }
       const file = resolve(root, "." + (location.pathname === "/" ? "/index.html" : location.pathname));
       if (!file.startsWith(root.endsWith(sep) ? root : root + sep)) return output.status(404).end();
-      const data = await readFile(file);
+      let data = await readFile(file);
+      if (location.pathname === "/sw.js" && workerVersionOffset) {
+        data = data.toString().replace('const navigacion =', 'self.reached = [e.request.mode, url.pathname, location.origin]; const navigacion =').replace('const key = navigacion', 'self.reached.push(navegacion, typeof caches); const key = navigacion').replace(/nexo-shell-(\d+)/, (_, value) => "nexo-shell-" + (Number(value) + workerVersionOffset));
+      }
       res.setHeader("Content-Type", types[extname(file)] || "application/octet-stream");
       res.end(data);
     } catch (error) {
@@ -265,7 +269,10 @@ test("flujo móvil: acceso, portada, publicación, historia, perfil, registro y 
   assert.equal(manifest.start_url, "/#inicio");
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  const assets = await page.evaluate(async () => (await (await caches.open("nexo-shell-01")).keys()).map(key => new URL(key.url).pathname));
+  const assets = await page.evaluate(async () => {
+    const key = (await caches.keys()).find(name => /^nexo-shell-\d+$/.test(name));
+    return (await (await caches.open(key)).keys()).map(entry => new URL(entry.url).pathname);
+  });
   assert.ok(assets.includes("/app/theme.js") && assets.includes("/styles/global.css"));
   assert.ok(assets.every(path => !path.startsWith("/api/")));
 
@@ -359,5 +366,64 @@ test("marcadores con error recuperable y detalle de acceso", async () => {
   await page.click("#partidos-publicos summary");
   await page.click("#partidos-publicos summary");
   await page.locator('#marcadores-publicos p:text("Visita – Local")').waitFor({ state: "visible" });
+  await context.close();
+});
+
+test("PWA instalada: actualización aceptada, limpieza segura y shell sin conexión", { timeout: 25000 }, async () => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  const oldCache = await page.evaluate(async () => {
+    await caches.open("bitacora-v2-control");
+    await caches.open("compartido");
+    return (await caches.keys()).find(key => /^nexo-shell-\d+$/.test(key));
+  });
+  try {
+    workerVersionOffset = 1;
+    await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
+    await page.locator("#nexo-update").waitFor({ state: "visible" });
+    const refreshed = page.waitForEvent("framenavigated", frame => frame === page.mainFrame());
+    await page.locator("#nexo-update").click();
+    await refreshed;
+    await page.locator("#v-login").waitFor({ state: "visible" });
+    await page.waitForFunction(() => navigator.serviceWorker.controller?.state === "activated");
+    await page.waitForFunction(async old => !(await caches.keys()).includes(old), oldCache);
+    const updated = await page.evaluate(() => caches.keys());
+    assert.ok(updated.includes("bitacora-v2-control") && updated.includes("compartido"));
+    const shell = await page.goto(url + "/?check=cache", { waitUntil: "domcontentloaded" });
+    assert.equal(shell.fromServiceWorker(), true);
+    await context.setOffline(true);
+    await page.goto(url + "/?offline=1", { waitUntil: "domcontentloaded" });
+    await page.locator("#v-login").waitFor({ state: "visible" });
+    assert.equal(await page.evaluate(async () => Boolean(await caches.match("/api/web"))), false);
+  } finally {
+    workerVersionOffset = 0;
+    await context.close();
+  }
+});
+
+test("el enlace de recuperación se limpia y permite elegir contraseña", async () => {
+  const context = await browser.newContext({ ...devices["Pixel 7"] });
+  const page = await context.newPage();
+  const fixtureCode = "x".repeat(64);
+  await page.route("**/api/web", async route => {
+    const { op, datos } = route.request().postDataJSON();
+    if (op === "nexo_config") return route.fulfill({ json: { correo: true, disponible: true } });
+    if (op === "nexo_restablecer") {
+      assert.equal(datos.codigo, fixtureCode);
+      assert.equal(datos.nueva, "una-clave-de-prueba");
+      return route.fulfill({ json: { aviso: "Contraseña actualizada. Inicia sesión de nuevo." } });
+    }
+    return route.continue();
+  });
+  await page.goto(url + "/#auth=restablecer&codigo=" + fixtureCode);
+  await page.locator("#nexo-auth-dialog[open]").waitFor({ state: "visible" });
+  assert.equal(new URL(page.url()).hash, "");
+  assert.equal(await page.locator("#l-user").getAttribute("type"), "email");
+  await page.fill("#nexo-auth-nueva", "una-clave-de-prueba");
+  await page.click("#nexo-auth-aplicar");
+  await page.locator('#nexo-auth-estado:text("Contraseña actualizada")').waitFor({ state: "visible" });
+  assert.equal(await page.locator("#nexo-auth-nueva").inputValue(), "");
   await context.close();
 });
