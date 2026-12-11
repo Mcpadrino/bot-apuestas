@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1411">
-<title>Bitácora de Apuestas</title>
+<title>Bitácora · Deporte. Datos. Comunidad.</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -1403,6 +1403,30 @@ body.cuadradas input, body.cuadradas select, body.cuadradas .menu-item, body.cua
 .estilos .e-estadio b { font: 400 1.05rem "DotGothic16", monospace; color: #FFB000; text-shadow: 0 0 8px rgba(255,176,0,.6); }
 .estilos .e-estampas { background: repeating-linear-gradient(45deg, #2D5BD3 0 12px, #2550C0 12px 24px); color: #fff; border: 0; }
 .estilos .e-estampas b { font: 800 1.05rem "Bricolage Grotesque", sans-serif; background: #FFD23F; color: #14183A; justify-self: start; padding: 1px 8px; border-radius: 99px; }
+
+/* V2: identidad editorial y navegación social */
+:root:not([data-estilo]){--font-body:system-ui,sans-serif;--font-display:"Barlow Condensed",system-ui,sans-serif;--bg:#f4f5f7;--surface:#fff;--line:#dfe4eb;--fg:#152235;--muted:#586779;--accent:#087c67;--accent-ink:#fff;}
+@media(prefers-color-scheme:dark){:root:not([data-estilo]):not([data-theme="light"]){--bg:#0d1420;--surface:#151f2e;--line:#293649;--fg:#f1f5f9;--muted:#a3b1c4;--accent:#58dfb8;--accent-ink:#08241d;}}
+:root[data-theme="dark"]:not([data-estilo]){--bg:#0d1420;--surface:#151f2e;--line:#293649;--fg:#f1f5f9;--muted:#a3b1c4;--accent:#58dfb8;--accent-ink:#08241d;}
+.wrap{max-width:760px;padding-bottom:calc(110px + env(safe-area-inset-bottom,0px));}
+.marca h1{font-size:2.3rem;letter-spacing:-.04em;text-transform:none;}
+.marca h1 small{display:block;font:600 9px/1.5 system-ui,sans-serif;letter-spacing:.13em;color:var(--muted);}
+.v2-dot{color:var(--accent)}
+#v2-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,760px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));z-index:35;background:var(--surface);border:1px solid var(--line);border-radius:20px 20px 0 0;padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 30px #0001;}
+#v2-nav button{display:grid;justify-items:center;gap:4px;background:none;border:0;border-radius:12px;color:var(--muted);font-size:10px;padding:8px 0;min-width:0;}
+#v2-nav button[aria-current="page"]{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);}
+#v2-nav button:focus-visible{outline:2px solid var(--accent);}
+body.menu-abierto #v2-nav{visibility:hidden}
+#v-comunidad .msg,#v-comunidad .msg.mio{width:100%;max-width:100%;justify-self:stretch;border:1px solid var(--line);background:var(--surface);border-radius:18px;padding:16px;gap:10px;}
+#v-comunidad .composer{position:relative;bottom:auto;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;grid-row:3;}
+#v-comunidad .feed{grid-row:4;}
+.v2-feed-head{padding:20px;border-radius:20px;background:#152b40;color:#f3f7fc;}
+.v2-feed-head span{font-size:10px;font-weight:700;letter-spacing:.18em;color:#68e1ba;}
+.v2-feed-head h2{font-size:2rem;color:inherit;letter-spacing:0;text-transform:none;margin:4px 0;}
+.v2-feed-head p{margin:0;font-size:13px;color:#c9d5e2;}
+.menu-item[data-v="juegos"],.menu-item[data-v="lol"],.menu-item[data-v="melate"],#mascota-punto,#lol-punto{display:none!important}
+.summary,.tarjeta,.juego,.bet,.res{border-radius:16px;}
+@media(prefers-reduced-motion:reduce){#v2-nav *,#v-comunidad *{animation:none!important;transition:none!important;}}
 </style>
 </head>
 <body>
@@ -1413,7 +1437,7 @@ body.cuadradas input, body.cuadradas select, body.cuadradas .menu-item, body.cua
   <header>
     <div class="izq">
       <button type="button" class="burger" id="abrir-menu" aria-label="Abrir menú" aria-controls="menu" aria-expanded="false" hidden><span></span></button>
-      <div class="marca" id="marca"><img src="/icon-192.png" alt=""><h1>Bitácora de Apuestas</h1></div>
+      <div class="marca" id="marca"><img src="/icon-192.png" alt=""><h1>Bitácora<span class="v2-dot">.</span><small>DEPORTE · DATOS · COMUNIDAD</small></h1></div>
       <div class="seccion-actual" id="sec-actual" hidden><span class="ico" id="sec-ico">🤖</span><span id="sec-nombre">Banca del bot</span></div>
     </div>
     <div class="quien" id="quien" hidden><span id="q-nombre"></span>
@@ -1594,10 +1618,10 @@ body.cuadradas input, body.cuadradas select, body.cuadradas .menu-item, body.cua
 
   <!-- ===================== COMUNIDAD ===================== -->
   <div id="v-comunidad" class="vista section" hidden>
-    <p class="hint">Arriba de la app salen las <b>historias</b>: lo que el grupo está apostando hoy (duran 24 h). Si ya las viste se esconden; desliza hacia abajo para volver a verlas. Aquí abajo, el chat del grupo.</p>
-    <div class="feed" id="feed"></div>
+    <p class="hint">Arriba de la app salen las <b>historias</b>: lo que comparte el grupo hoy (duran 24 h). Si ya las viste se esconden; desliza hacia abajo para volver a verlas. Aquí encontrarás las publicaciones de la comunidad.</p>
+    <div class="v2-feed-head"><span>EL VESTIDOR</span><h2>Comunidad</h2><p>Comparte análisis, noticias y tu perspectiva del deporte.</p></div><div class="feed" id="feed"></div>
     <form class="composer" id="pub">
-      <textarea id="p-texto" maxlength="1000" placeholder="¿Qué vas a jugar y por qué?"></textarea>
+      <textarea id="p-texto" maxlength="1000" placeholder="¿Qué está pasando en el deporte?"></textarea>
       <div class="fila">
         <input id="p-link" type="url" inputmode="url" placeholder="Link de la apuesta (https://…)" autocomplete="off">
         <label class="foto">📷 Foto<input id="p-foto" type="file" accept="image/*"></label>
@@ -2398,6 +2422,7 @@ body.cuadradas input, body.cuadradas select, body.cuadradas .menu-item, body.cua
   <div class="menu-pie"><button type="button" id="menu-salir" style="width:100%">🚪 Cerrar sesión</button></div>
 </nav>
 
+<nav id="v2-nav" aria-label="Navegación principal" hidden><button type="button" data-v2="inicio"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/></svg><span>Inicio</span></button><button type="button" data-v2="hoy"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 9l6 3-6 3z"/></svg><span>Deportes</span></button><button type="button" data-v2="comunidad"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 14-4z"/></svg><span>Comunidad</span></button><button type="button" data-v2="resultados"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15v-4m5 4V7m5 8v-6"/></svg><span>Bitácora</span></button><button type="button" data-v2="perfil"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Perfil</span></button></nav>
 <script>
 const $ = id => document.getElementById(id);
 const fmt = n => (n < 0 ? "-$" : "$") + Math.abs(n).toFixed(2);
@@ -2455,6 +2480,7 @@ async function api(op, datos) {
 }
 function estado(msg) { const s = $("status"); s.textContent = msg || ""; s.hidden = !msg; }
 function mostrarLogin(msg) {
+  $("v2-nav").hidden = true; document.querySelectorAll(".vista").forEach(d => d.hidden = true);
   $("hz-global").hidden = true; hzAbierto = false;
   [...["v-bot", "v-normal", "v-reg", "v-resultados", "v-comunidad", "v-hoy", "v-lineas", "v-quiniela", "v-retos", "v-practica", "v-equipo", "v-opiniones", "v-avisos", "v-admin", "v-mate", "v-melate", "v-progol", "v-archivo", "v-duelo"], "quien", "abrir-menu", "sec-actual"].forEach(id => $(id).hidden = true);
   $("marca").hidden = false; cerrarMenu();
@@ -2491,7 +2517,7 @@ async function cargar() {
     $("menu-nombre").textContent = r.nombre || "—";
     if (!perfil) cargarPerfil();
     revisarYo(); revisarFondoClub();
-    revisarTerminos().then(tourSiNuevo).then(() => setTimeout(() => { reaccionMascota(); revisarLogros(); }, 900));
+    revisarTerminos();
     irA(vista);
   } catch (e) { e.auth ? mostrarLogin(e.message) : estado(e.message || "No se pudo cargar. Toca Actualizar."); }
 }
@@ -2506,8 +2532,9 @@ const SECCIONES = {
   lineas: ["📈", "Líneas"], guru: ["🔮", "Gurú"], lol: ["🐉", "LoL Worlds"], comunidad: ["💬", "Comunidad"], quiniela: ["🏆", "Quiniela"], retos: ["⚔️", "Retos"],
   practica: ["🎮", "Práctica"], juegos: ["🕹️", "Minijuegos"], equipo: ["⭐", "Mi equipo"], opiniones: ["📝", "Opiniones"], avisos: ["🔔", "Mis avisos"], admin: ["🛠️", "Administrador"] };
 function irA(v) {
-  vista = SECCIONES[v] ? v : "inicio";
+  vista = SECCIONES[v] && !["juegos","lol","melate"].includes(v) ? v : "inicio";
   if (!listo) return;
+  $("v2-nav").hidden = false; document.querySelectorAll("[data-v2]").forEach(b => { const active = b.dataset.v2 === vista || (b.dataset.v2 === "resultados" && ["normal","bot","mate","conviene"].includes(vista)); if(active) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
   const cambio = !$("v-" + vista) || $("v-" + vista).hidden;
   document.querySelectorAll(".menu-item").forEach(t => t.dataset.v === vista ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current"));
   Object.keys(SECCIONES).forEach(k => { const d = $("v-" + k); if (d) d.hidden = k !== vista; });
@@ -2589,6 +2616,7 @@ let bordeX = null;
 document.addEventListener("touchstart", e => { bordeX = listo && e.touches[0].clientX < 22 ? e.touches[0].clientX : null; }, { passive: true });
 document.addEventListener("touchend", e => { if (bordeX != null && e.changedTouches[0].clientX - bordeX > 70) abrirMenu(); bordeX = null; });
 window.addEventListener("hashchange", () => irA(location.hash.slice(1)));
+document.querySelectorAll("[data-v2]").forEach(b => b.addEventListener("click", () => { if(b.dataset.v2 === "perfil") $("menu-perfil").click(); else irA(b.dataset.v2); }));
 document.querySelectorAll("[data-f]").forEach(b => b.addEventListener("click", () => {
   filtro = b.dataset.f;
   document.querySelectorAll("[data-f]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
@@ -4325,7 +4353,7 @@ function pintarFeed(todo) {
   firmaFeed = firma;
   const cont = $("feed"), abajo = window.innerHeight + window.scrollY >= document.body.scrollHeight - 80;
   cont.innerHTML = "";
-  if (!lista.length) { cont.append(el("p", "empty", "Todavía nadie publica. Sé el primero: sube la foto de tu apuesta con el link para que otros la copien.")); return; }
+  if (!lista.length) { cont.append(el("p", "empty", "Todavía no hay publicaciones. Comparte tu primer análisis deportivo.")); return; }
   lista.forEach(p => {
     const m = el("div", "msg" + (p.mio ? " mio" : ""));
     const cab = el("div", "cabeza");
@@ -4370,7 +4398,7 @@ function pintarFeed(todo) {
     }
     m.append(pie); cont.append(m);
   });
-  if (abajo) window.scrollTo(0, document.body.scrollHeight);
+  // V2: keep reading position stable when the feed refreshes.
 }
 $("visor").addEventListener("click", () => { $("visor").hidden = true; $("visor-img").removeAttribute("src"); });
 
@@ -7532,8 +7560,7 @@ $("ds-fuerza").addEventListener("input", () => { tema.fuerza = Number($("ds-fuer
 $("ds-reset").addEventListener("click", () => { tema = { ...TEMA_BASE, inicio: tema.inicio, inicioOcultas: tema.inicioOcultas }; aplicarDiseno(); guardarTema(); pintarDiseno(); });
 
 // ---------------------------------------------------------------- 🏠 Inicio (tarjetas que puedes mover y ocultar)
-const TARJETAS = { banca: "💰 Mis bancas", mascota: "🐾 Mi mascota", pendientes: "⏳ Pendientes", senales: "🎯 Señales del bot", equipo: "⭐ Mi equipo",
-  hoy: "📺 Mis partidos de hoy", racha: "📏 Mi racha", lol: "🐉 LoL Worlds" };
+const TARJETAS = { hoy: "Partidos de hoy", equipo: "Mi equipo", banca: "Mi registro", pendientes: "Pendientes", racha: "Mi rendimiento", senales: "Datos del mercado" };
 let editandoInicio = false, cacheIni = {};
 function ordenInicio() { const o = (tema.inicio || []).filter(k => TARJETAS[k]); Object.keys(TARJETAS).forEach(k => { if (!o.includes(k)) o.push(k); }); return o; }
 $("ini-editar").addEventListener("click", () => { editandoInicio = !editandoInicio; $("ini-editar").textContent = editandoInicio ? "✓ Listo" : "✏️ Editar inicio"; pintarInicio(); });
