@@ -79,7 +79,7 @@ function fixtureRpc(fn, action, d) {
   if (fn === "notif") {
     if (action === "bandeja_n") return 1;
     if (action === "bandeja") return { no_leidas: 1, lista: [] };
-    if (action === "gente" || action === "mis" || action === "resumenes") return [];
+    if (action === "gente" || action === "mis" || action === "resumen_quienes") return [];
   }
   return {};
 }
@@ -125,7 +125,6 @@ before(async () => {
         return;
       }
       if (location.pathname === "/api/hoy") {
-        if (location.searchParams.has("fail")) return output.status(502).json({ error: "Fuente no disponible" });
         return output.json({ partidos: [game] });
       }
       if (location.pathname === "/api/noticias") return output.json({ noticias: [{ titulo: "Noticias de prueba", link: "https://example.test/noticia" }] });
@@ -241,6 +240,12 @@ test("flujo móvil: acceso, portada, publicación, historia, perfil, registro y 
   await visible('#status:text("Guardada como perdida")');
   await click('[data-v2="resultados"]');
   await visible('#v-resultados :text("Registro de prueba")');
+  assert.equal(await page.locator("#r-w").textContent(), "0");
+  assert.equal(await page.locator("#r-l").textContent(), "1");
+  assert.match(await page.locator("#r-net").textContent(), /10[.,]00/);
+  await click('#v-resultados a[href="#mate"]');
+  await visible("#mt-kpis");
+  assert.ok((await page.locator("#mt-kpis").textContent()).trim());
 
   await click('[data-v2="hoy"]');
   await click('#v-hoy a[href="#laboratorio"]');
@@ -304,6 +309,17 @@ test("invitación web, permisos y credenciales de notificaciones", async () => {
   assert.equal(image.status, 200);
   assert.equal(image.headers.get("cache-control"), "private, no-store");
   assert.equal((await fetch(url + "/api/automatizacion", { method: "POST" })).status, 401);
+  process.env.NEXO_JOB_KEY = "integration-test-key";
+  try {
+    const summary = await fetch(url + "/api/automatizacion", {
+      method: "POST", headers: { "content-type": "application/json", "x-nexo-job-key": "integration-test-key" },
+      body: JSON.stringify({ op: "resumen_push" }),
+    });
+    assert.equal(summary.status, 200);
+    assert.deepEqual(await summary.json(), { usuarios: 0, mensajes: 0 });
+  } finally {
+    delete process.env.NEXO_JOB_KEY;
+  }
   assert.equal((await fetch(url + "/api/web", { method: "POST", body: "{" })).status, 400);
   await context.close();
 });
@@ -329,4 +345,19 @@ test("Preview bloquea las integraciones privadas y los acentos mantienen contras
       assert.ok(contrast(accent, dark ? "#151f1a" : "#eef2ef") >= 4.5);
     }
   }
+});
+
+test("marcadores con error recuperable y detalle de acceso", async () => {
+  const context = await browser.newContext();
+  await context.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
+  const page = await context.newPage();
+  const route = "**/api/hoy?*";
+  await page.route(route, intercepted => intercepted.fulfill({ status: 502, json: { error: "No disponible" } }), { times: 1 });
+  await page.goto(url);
+  await page.click("#partidos-publicos summary");
+  await page.locator('#marcadores-publicos p:text("No se pudieron cargar")').waitFor({ state: "visible" });
+  await page.click("#partidos-publicos summary");
+  await page.click("#partidos-publicos summary");
+  await page.locator('#marcadores-publicos p:text("Visita – Local")').waitFor({ state: "visible" });
+  await context.close();
 });
