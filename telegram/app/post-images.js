@@ -19,7 +19,7 @@ export function postImage(id, token) {
   const entry = { controller: new AbortController() };
   entry.promise = (async () => {
     const response = await fetch("/api/img?id=" + encodeURIComponent(key), {
-      headers: { Authorization: "Bearer " + token },
+      headers: token === "nexo-cookie" ? {} : { Authorization: "Bearer " + token },
       cache: "no-store",
       signal: entry.controller.signal,
     });

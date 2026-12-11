@@ -1,3 +1,4 @@
+import { webSession } from "../lib/beta-auth.js";
 import { backendEnabled } from "../lib/runtime.js";
 
 const env = (key) => (process.env[key] || "").trim();
@@ -24,7 +25,8 @@ export default async function handler(req, res) {
   const id = Number(rawId);
   if (!Number.isSafeInteger(id)) return res.status(400).end();
 
-  const token = /^Bearer ([a-f0-9]{64})$/i.exec(req.headers.authorization || "")?.[1];
+  const legacyToken = /^Bearer ([a-f0-9]{64})$/i.exec(req.headers.authorization || "")?.[1];
+  const token = webSession(req, legacyToken);
   if (!token) return res.status(401).end();
 
   try {

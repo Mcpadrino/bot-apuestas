@@ -1,10 +1,25 @@
 import { timingSafeEqual } from "node:crypto";
 
-// Private integrations are disabled on Vercel Preview until explicitly configured
-// against an isolated backend. Local integration tests set their own environment.
+const BITACORA_V1_REF = "hvjqftjyzpvnkdsbjmwt";
+export const config = (name) => (process.env[name] || "").trim();
+
+export function betaMode() {
+  return (config("VERCEL") === "1" && config("VERCEL_ENV") !== "production")
+    || config("NEXO_ISOLATED_PREVIEW") === "1";
+}
+
+export function isolatedBackendConfigured() {
+  const ref = config("NEXO_SUPABASE_REF");
+  return config("NEXO_ISOLATED_PREVIEW") === "1"
+    && /^[a-z0-9]{20}$/.test(ref)
+    && ref !== BITACORA_V1_REF
+    && config("SUPABASE_URL") === "https://" + ref + ".supabase.co"
+    && Boolean(config("SUPABASE_KEY") && config("NEXO_AUTH_KEY"))
+    && config("BOT_CLAVE").length >= 32;
+}
+
 export function backendEnabled() {
-  return process.env.VERCEL !== "1" || process.env.VERCEL_ENV === "production"
-    || process.env.NEXO_ISOLATED_PREVIEW === "1";
+  return !betaMode() || isolatedBackendConfigured();
 }
 
 export function secretMatches(received, configured) {

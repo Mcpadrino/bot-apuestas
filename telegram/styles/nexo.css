@@ -609,3 +609,15 @@ body.equipo-mucho .nx-top::after { content: ""; position: absolute; left: 0; rig
 .fc-marc .num { font-size: clamp(2.4rem, 12vw, 3.4rem); letter-spacing: -.01em; }
 .fc-marc small.vivo { color: var(--nx-orange); font-weight: 700; }
 .jm-cab b { font: 700 var(--t-lg)/1 var(--font-display); text-transform: uppercase; letter-spacing: .04em; }
+
+/* Gestión de la cuenta con los mismos roles de la pantalla de acceso. */
+.nx-account-dialog {
+  width: min(28rem, calc(100% - 2rem));
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  color: var(--fg);
+  background: var(--surface);
+}
+.nx-account-dialog::backdrop { background: rgb(0 0 0 / .62); }
+.nx-account-dialog .login { border: 0; }

@@ -1,11 +1,13 @@
-import { backendEnabled } from "../lib/runtime.js";
+import { supportedPushEndpoint, pushKeysValid } from "../lib/push-destinations.js";
+import { backendEnabled, betaMode } from "../lib/runtime.js";
+import { isManagedAuthOperation, managedAuth, sameOriginJSON, webSession, writeSession } from "../lib/beta-auth.js";
 // API de la página web. Cada quien entra con su usuario y contraseña (los crea desde el bot
 // de Telegram) y solo puede ver y cambiar sus propias apuestas.
 
 import { buscarLogo, sugerencias, equipoPorClave, proximos, PRINCIPALES, equiposDe, LIGAS_JUEGO } from "../lib/espn.js";
 import { datosLol } from "../lib/lol.js";
 import { opinion, avisarOpinion, avisarAutor, admin, setFormato, torneo } from "../lib/mas.js";
-import { notif, notificar, TIPOS, VAPID_PUBLICA, textoResumen } from "../lib/push.js";
+import { notif, notificar, TIPOS, pushPublicKey, textoResumen } from "../lib/push.js";
 import { mas, tg, textoReto, botonesReto, avisarRespuesta, agruparSenales, conv, avisarValor, sacarMomio, buscarSenal, veredicto, guru, jugar } from "../lib/mas.js";
 
 // Ligas para la quiniela, en orden: se usa la primera que tenga partidos en los próximos días
@@ -28,7 +30,7 @@ async function rpc(fn, accion, datos = {}) {
   return j;
 }
 
-const adminId = () => env("NEXO_ADMIN_ID") || env("TELEGRAM_CHAT_ID");
+const adminId = () => env("NEXO_ADMIN_ID") || (betaMode() ? "" : env("TELEGRAM_CHAT_ID"));
 
 const WEB_URL = env("WEB_URL") || "https://bot-apuestas-telegram.vercel.app";
 
@@ -59,7 +61,6 @@ const txt = (v, max = 120) => String(v ?? "").trim().slice(0, max);
 export default async function handler(req, res) {
   res.setHeader("cache-control", "no-store");
   setFormato("americano");
-  if (!backendEnabled()) return res.status(503).json({ error: "El acceso a cuentas requiere un entorno de prueba aislado." });
   if (req.method !== "POST") return res.status(405).json({ error: "Usa POST" });
   let b;
   try { b = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body; }
@@ -68,7 +69,16 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Indica una operación válida." });
   }
 
+  const managed = betaMode();
+  if (b.op === "nexo_config") {
+    return res.status(200).json({ correo: managed, disponible: backendEnabled() });
+  }
+  if (!backendEnabled()) return res.status(503).json({ error: "El acceso a cuentas requiere un entorno de prueba aislado." });
+  if (managed && !sameOriginJSON(req)) return res.status(403).json({ error: "Solicitud rechazada." });
+
   try {
+    const findSession = (token) => token ? rpc("web", "sesion", { token }) : null;
+    if (managed && isManagedAuthOperation(b.op)) return await managedAuth(req, res, b, findSession);
     if (b.op === "login") {
       const r = await rpc("web", "login", { nombre_web: txt(b.usuario, 40), pass: String(b.pass ?? "").slice(0, 200) });
       if (!r || !r.token) return res.status(401).json({ error: (r && r.error) || "Usuario o contraseña incorrectos." });
@@ -89,11 +99,20 @@ export default async function handler(req, res) {
       return res.status(200).json({ token: l.token });
     }
     if (b.op === "salir") {
-      await rpc("web", "salir", { token: txt(b.token, 100) });
+      const token = webSession(req, txt(b.token, 100));
+      if (token) {
+        const endpoint = b.datos?.endpoint;
+        if (managed && supportedPushEndpoint(endpoint)) {
+          const usuario = await findSession(token);
+          if (usuario) await notif("baja", { usuario, endpoint }).catch(() => {});
+        }
+        await rpc("web", "salir", { token });
+      }
+      if (managed) writeSession(res);
       return res.status(200).json({ ok: true });
     }
 
-    const usuario = await rpc("web", "sesion", { token: txt(b.token, 100) });
+    const usuario = await findSession(webSession(req, txt(b.token, 100)));
     if (!usuario) return res.status(401).json({ error: "Tu sesión venció. Vuelve a iniciar sesión." });
 
     switch (b.op) {
@@ -415,10 +434,16 @@ export default async function handler(req, res) {
       case "bandeja_leer":
         await notif("bandeja_leer", { usuario: String(usuario), id: num((b.datos || {}).id) });
         return res.status(200).json({ ok: true });
-      case "push_llave":
-        return res.status(200).json({ llave: env("VAPID_PUBLIC") || VAPID_PUBLICA });
+      case "push_llave": {
+        const llave = pushPublicKey();
+        if (!llave) return res.status(503).json({ error: "Web Push aún no está configurado para esta beta." });
+        return res.status(200).json({ llave });
+      }
       case "push_alta": {
         const sb = (b.datos || {}).sub || {}, k = sb.keys || {};
+        if (managed && (!supportedPushEndpoint(sb.endpoint) || !pushKeysValid(k))) {
+          return res.status(400).json({ error: "La suscripción Push no pertenece a un proveedor compatible." });
+        }
         if (!/^https:\/\//.test(String(sb.endpoint || "")) || !k.p256dh || !k.auth) return res.status(400).json({ error: "Suscripción inválida." });
         await notif("alta", { usuario: String(usuario), endpoint: txt(sb.endpoint, 800), p256dh: txt(k.p256dh, 200), auth: txt(k.auth, 100), nombre: txt((b.datos || {}).nombre, 60) });
         return res.status(200).json({ ok: true });
@@ -475,6 +500,7 @@ export default async function handler(req, res) {
           if (String(d.chat_id) === String(usuario)) return res.status(400).json({ error: "No puedes quitarte a ti mismo." });
           return res.status(200).json(await admin("usuario_activo", { chat_id: txt(d.chat_id, 30), activo: !!d.activo }));
         }
+        if (managed) return res.status(400).json({ error: "Telegram está deshabilitado en esta beta." });
         // aceptar una solicitud de Telegram desde el panel
         const id = txt(d.chat_id, 30);
         if (!/^-?\d+$/.test(id)) return res.status(400).json({ error: "ID inválido" });

@@ -1,4 +1,4 @@
-import { backendEnabled, secretMatches } from "../lib/runtime.js";
+import { backendEnabled, betaMode, secretMatches } from "../lib/runtime.js";
 // Bot de Telegram para registrar apuestas al instante (webhook en Vercel + Supabase).
 //
 // Variables de entorno: TELEGRAM_TOKEN, TELEGRAM_CHAT_ID, WEBHOOK_SECRET,
@@ -699,7 +699,7 @@ async function avisosProgol(accion, datos, antes) {
 
 // ---------------------------------------------------------------- entrada HTTP
 export default async function handler(req, res) {
-  if (!backendEnabled()) return res.status(503).json({ error: "Integración no habilitada." });
+  if (betaMode() || !backendEnabled()) return res.status(503).json({ error: "Integración no habilitada." });
   // Registro del webhook (una sola vez): GET /api/telegram?setup=<WEBHOOK_SECRET>
   const tokenOk = () => secretMatches(req.headers["x-bot-token"]?.trim(), env("TELEGRAM_TOKEN"));
   // Para el revisor de resultados de GitHub: apuestas pendientes de todos y guardar propuestas

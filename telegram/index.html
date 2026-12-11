@@ -74,7 +74,7 @@
     <div class="acc-panel">
     <h2>Iniciar sesión</h2>
     <form id="login" autocomplete="on">
-      <label>Usuario<input id="l-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label><span>Usuario</span><input id="l-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
       <label>Contraseña<input id="l-pass" name="password" type="password" autocomplete="current-password" required></label>
       <button class="primary" type="submit" id="l-btn">Entrar</button>
     </form>
@@ -84,13 +84,15 @@
         <p class="hint" style="margin:0">Crea tu cuenta de Nexo desde esta página. El código te lo da el administrador.</p>
         <label>Código<input id="r-cod" required autocapitalize="characters" spellcheck="false" maxlength="12" style="text-transform:uppercase;letter-spacing:.15em"></label>
         <label>Tu nombre<input id="r-nom" required maxlength="40" autocomplete="name"></label>
-        <label>Usuario<input id="r-user" required autocapitalize="none" spellcheck="false" maxlength="20" autocomplete="username" placeholder="3 a 20 letras o números"></label>
+        <label><span>Usuario</span><input id="r-user" required autocapitalize="none" spellcheck="false" maxlength="20" autocomplete="username" placeholder="3 a 20 letras o números"></label>
         <label>Contraseña<input id="r-pass" type="password" required minlength="6" autocomplete="new-password" placeholder="mínimo 6"></label>
         <label style="display:flex;gap:8px;align-items:flex-start;font-size:.9rem"><input type="checkbox" id="r-ok" required style="width:auto;margin-top:4px">Soy mayor de 18 años y acepto los <a href="/terminos.html" target="_blank" rel="noopener">términos y condiciones</a>.</label>
         <button class="primary" type="submit" id="r-btn">Crear cuenta y entrar</button>
       </form>
     </details>
-    <details>
+    <button id="nexo-recuperar" type="button" hidden>Olvidé mi contraseña</button>
+    <p id="nexo-beta-sin-config" class="hint" hidden>La beta aún espera su base de pruebas. Puedes consultar los marcadores sin cuenta.</p>
+    <details id="acceso-telegram">
       <summary>Acceso y recuperación para cuentas vinculadas a Telegram</summary>
       <p class="hint" style="margin-top:8px">Escríbele a tu bot de Telegram:<br><b class="num">cuenta tuusuario tucontraseña</b><br>
       Este método sirve para cuentas vinculadas. Si tu cuenta se creó por invitación y perdiste la contraseña, contacta al administrador.</p>
@@ -103,7 +105,19 @@
     </div>
   </section>
 
-  <p class="status" id="status" hidden></p>
+  <button type="button" class="instalar" id="nexo-update" hidden>Hay una nueva versión de Nexo. Actualizar</button>
+  <p class="status" id="status" role="status" hidden></p>
+  <dialog id="nexo-auth-dialog" class="nx-account-dialog" aria-labelledby="nexo-auth-titulo">
+    <form id="nexo-auth-form" class="login">
+      <h2 id="nexo-auth-titulo">Cuenta de Nexo</h2>
+      <label hidden>Correo electrónico<input id="nexo-auth-email" type="email" autocomplete="email" maxlength="254"></label>
+      <label hidden>Contraseña actual<input id="nexo-auth-actual" type="password" autocomplete="current-password"></label>
+      <label hidden>Nueva contraseña<input id="nexo-auth-nueva" type="password" minlength="12" autocomplete="new-password"></label>
+      <p id="nexo-auth-estado" class="hint" role="status"></p>
+      <button id="nexo-auth-aplicar" class="primary" type="submit">Continuar</button>
+      <button id="nexo-auth-cerrar" type="button">Cerrar</button>
+    </form>
+  </dialog>
 
   <!-- ===================== BANCA BOT ===================== -->
   <div id="v-bot" class="vista" hidden>
@@ -552,6 +566,7 @@
       <a href="#diseno"><svg class="ico" aria-hidden="true"><use href="#i-paleta"/></svg><span><b>Personalización</b><small>Estilo, modo claro u oscuro, colores y menú</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
       <a href="#avisos"><svg class="ico" aria-hidden="true"><use href="#i-campana"/></svg><span><b>Notificaciones</b><small>Qué te avisamos y por dónde</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
     </nav>
+    <button type="button" id="nexo-cambiar" hidden>Cambiar contraseña</button>
     <button type="button" id="perfil-salir" class="nx-salir"><svg class="ico" aria-hidden="true"><use href="#i-salir"/></svg>Cerrar sesión</button>
   </div>
 

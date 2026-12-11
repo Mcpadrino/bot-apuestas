@@ -1,3 +1,5 @@
+import { betaMode } from "./runtime.js";
+import { supportedPushEndpoint } from "./push-destinations.js";
 // 🔔 Notificaciones al celular (Web Push) y avisos por Telegram según lo que cada quien eligió en "Mis avisos".
 // Cada usuario decide, tipo por tipo, si lo quiere en el celular, en Telegram, en los dos o en ninguno.
 import webpush from "web-push";
@@ -31,12 +33,20 @@ export async function notif(accion, datos = {}) {
   return j;
 }
 
+export function pushPublicKey() {
+  if (betaMode() && !(env("VAPID_PUBLIC") && env("VAPID_PRIVATE") && env("VAPID_SUBJECT"))) return null;
+  return env("VAPID_PUBLIC") || VAPID_PUBLICA;
+}
+
 let listo = false;
 async function preparar() {
-  if (listo) return;
+  if (listo) return true;
+  const publica = pushPublicKey();
+  if (!publica) return false;
   const privada = env("VAPID_PRIVATE") || (await notif("vapid"));
-  webpush.setVapidDetails(WEB, env("VAPID_PUBLIC") || VAPID_PUBLICA, privada);
+  webpush.setVapidDetails(env("VAPID_SUBJECT") || WEB, publica, privada);
   listo = true;
+  return true;
 }
 
 export function quiere(avisos, tipo, canal) {
@@ -71,7 +81,7 @@ const ACCIONES = {
   resumen: [["Mi banca", "/#bot"], ["Quinielas", "/#progol"]],
 };
 const VIBRA = { resultados: [90, 50, 90], senales: [40, 30, 40, 30, 140], retos: [120, 60, 120], resumen: [60] };
-export const tarjeta = (d) => d ? `${WEB}/api/tarjeta?d=${Buffer.from(JSON.stringify(d)).toString("base64url")}` : undefined;
+export const tarjeta = (d) => d && !betaMode() ? `${WEB}/api/tarjeta?d=${Buffer.from(JSON.stringify(d)).toString("base64url")}` : undefined;
 
 // Manda un aviso a quien lo quiere: se guarda en su 🔔 bandeja de la app y, según lo que eligió, llega al celular y/o a Telegram.
 //   tipo: uno de TIPOS · titulo/cuerpo/url/img · usuarios: lista (o null = todos) · excepto: usuario que no lo recibe
@@ -110,11 +120,11 @@ export async function notificar({ tipo, titulo, cuerpo, url = "/", tag, usuarios
       return `${ruta}${ruta.includes("?") ? "&" : "?"}aviso=${id}${hash ? "#" + hash : ""}`;
     };
     // 3) al celular
-    await preparar();
-    const subs = await notif("destinos", { usuarios: [...msgs.keys()] });
+    const puedeEnviar = await preparar().catch(() => false);
+    const subs = puedeEnviar ? await notif("destinos", { usuarios: [...msgs.keys()] }) : [];
     await Promise.all(subs.map(async (s) => {
       const m = msgs.get(String(s.usuario));
-      if (!m || !(forzar || quiere(s.avisos, tipo, "cel")) || (!ignorarSilencio && enSilencio(s.avisos))) return;
+      if (!m || (betaMode() && !supportedPushEndpoint(s.endpoint)) || !(forzar || quiere(s.avisos, tipo, "cel")) || (!ignorarSilencio && enSilencio(s.avisos))) return;
       try {
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
           JSON.stringify({ t: m.titulo, b: m.cuerpo, u: conId(s.usuario, m.url), tag: m.tag, tipo, img: tarjeta(m.img), ic: `/iconos/${TIPOS[tipo] ? tipo : "app"}.png`,
@@ -125,11 +135,11 @@ export async function notificar({ tipo, titulo, cuerpo, url = "/", tag, usuarios
       } catch (e) {
         const gone = e && (e.statusCode === 404 || e.statusCode === 410);
         await notif("fallo", { endpoint: s.endpoint, gone }).catch(() => {});
-        if (!gone) console.error("push", e && e.statusCode, e && e.body);
+        if (!gone) console.error("push: entrega falló", e?.statusCode);
       }
     }));
     // 4) por Telegram
-    if (telegram && env("TELEGRAM_TOKEN")) {
+    if (!betaMode() && telegram && env("TELEGRAM_TOKEN")) {
       await Promise.all([...msgs].filter(([u, m]) => /^-?\d+$/.test(u) && quiere(m.avisos, tipo, "tg") && (ignorarSilencio || !enSilencio(m.avisos))).map(async ([u, m]) => {
         const enlace = m.url && m.url.startsWith("/") ? WEB + m.url : m.url;
         await fetch(`https://api.telegram.org/bot${env("TELEGRAM_TOKEN")}/sendMessage`, {

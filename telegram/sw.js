@@ -1,17 +1,30 @@
 // Service worker mínimo: permite instalar la app. Guarda solo la página e íconos para que abra
 // rápido; los datos (/api) siempre van a internet para que nunca veas apuestas viejas.
-const CACHE = "nexo-shell-01";
+const CACHE = "nexo-shell-02";
 const BASICOS = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png",
   "/app/main.js", "/app/api.js", "/app/session.js", "/app/navigation.js", "/app/post-images.js",
-  "/app/home.js", "/app/theme.js", "/styles/tokens.css", "/styles/global.css", "/styles/nexo.css",
-  "/favicon.svg", "/fonts/archivo-latin-var.woff2", "/fonts/barlow-condensed-latin-700-normal.woff2"];
+  "/app/home.js", "/app/theme.js", "/app/beta-access.js", "/app/pwa-update.js", "/styles/tokens.css", "/styles/global.css", "/styles/nexo.css",
+  "/favicon.svg", "/apple-touch-icon.png", "/icon-maskable-192.png", "/icon-maskable-512.png",
+  "/fonts/archivo-latin-var.woff2", "/fonts/barlow-condensed-latin-600-normal.woff2",
+  "/fonts/barlow-condensed-latin-700-normal.woff2", "/fonts/barlow-condensed-latin-700-italic.woff2"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(BASICOS)).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    try {
+      const shell = await caches.open(CACHE);
+      await shell.addAll(BASICOS.map(path => new Request(path, { cache: "reload" })));
+    } catch (error) {
+      await caches.delete(CACHE);
+      throw error;
+    }
+  })());
 });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && (k.startsWith("nexo-shell-") || k.startsWith("bitacora-v2-"))).map((k) => caches.delete(k))))
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && /^nexo-shell-\d+$/.test(k)).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
+});
+self.addEventListener("message", event => {
+  if (event.data?.type === "nexo:activate-update") event.waitUntil(self.skipWaiting());
 });
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
@@ -31,20 +44,12 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
-  const navigacion = e.request.mode === "navigate" && url.pathname === "/";
+  const navegacion = e.request.mode === "navigate" && url.pathname === "/";
   if (!navegacion && !BASICOS.includes(url.pathname)) return;
-  const key = navigacion ? "/" : url.pathname;
+  const key = navegacion ? "/" : url.pathname;
   e.respondWith((async () => {
-    try {
-      const response = await fetch(e.request);
-      if (response.ok && response.type === "basic") {
-        const cache = await caches.open(CACHE);
-        await cache.put(key, response.clone());
-      }
-      return response;
-    } catch {
-      return (await caches.open(CACHE)).match(key).then(cached => cached || Response.error());
-    }
+    const stored = await (await caches.open(CACHE)).match(key);
+    return stored || fetch(e.request);
   })());
 });
 

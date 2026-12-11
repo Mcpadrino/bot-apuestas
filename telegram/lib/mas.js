@@ -1,3 +1,4 @@
+import { betaMode } from "./runtime.js";
 // Quiniela, retos 1 vs 1, modo práctica, equipo favorito y movimiento de líneas (función "mas" de la base).
 const env = (k) => (process.env[k] || "").replace(/\s/g, "");
 export const WEB_URL = env("WEB_URL") || "https://bot-apuestas-telegram.vercel.app";
@@ -14,6 +15,7 @@ export async function mas(accion, datos = {}) {
 }
 
 export async function tg(method, body) {
+  if (betaMode()) return { ok: false, description: "Integración deshabilitada en beta" };
   try {
     const r = await fetch(`https://api.telegram.org/bot${env("TELEGRAM_TOKEN")}/${method}`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),

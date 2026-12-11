@@ -1,3 +1,5 @@
+import { bindBetaAccess } from "./beta-access.js";
+import { registerPwa } from "./pwa-update.js";
 import { sportsData, webRequest } from "./api.js";
 import { sessionToken, setSession } from "./session.js";
 import { mainRoute, resolveRoute } from "./navigation.js";
@@ -641,12 +643,25 @@ $("salir").addEventListener("click", async () => {
   const previous = token;
   salirLocal();
   mostrarLogin("Cerraste sesión en este navegador.");
-  try { await webRequest("salir", { token: previous }); }
+  $("l-btn").disabled = $("r-btn").disabled = true;
+  let endpoint;
+  if (previous === "nexo-cookie") {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const subscription = await reg?.pushManager?.getSubscription();
+      if (subscription) {
+        endpoint = subscription.endpoint;
+        await subscription.unsubscribe();
+      }
+    } catch {}
+  }
+  try { await webRequest("salir", { token: previous, datos: { endpoint } }); }
   catch { if (!token) estado("Cerraste sesión en este navegador. El servidor no confirmó la revocación."); }
+  finally { $("l-btn").disabled = $("r-btn").disabled = false; }
 });
 
 // ---------------------------------------------------------------- instalar como app
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+registerPwa($("nexo-update"));
 let promptInstalar = null;
 const yaInstalada = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const ocultoInst = () => { try { return localStorage.getItem("inst-no") === "1"; } catch (e) { return false; } };
@@ -5870,13 +5885,17 @@ $("salto-mis").onclick = () => $("mis-apuestas").scrollIntoView({ behavior: "smo
         codigo: $("r-cod").value.trim(), nombre: $("r-nom").value.trim(),
         usuario: $("r-user").value.trim(), pass: $("r-pass").value, v: TERM_V,
       } });
-      if (!result.token) throw new Error("El servidor no inició la sesión.");
       $("r-pass").value = "";
+      if (result.aviso) {
+        estado(result.aviso);
+        return;
+      }
+      if (!result.token) throw new Error("El servidor no inició la sesión.");
       terminosOk = true;
       if (guardarSesion(result.token)) location.reload();
       else await cargar();
     } catch (error) { estado(error.message || "No se pudo crear la cuenta."); }
-    $("r-btn").disabled = false;
+    finally { $("r-btn").disabled = false; }
   });
 })();
 
@@ -6678,3 +6697,7 @@ async function revisarFondoClub() {
 }
 
 cargar();
+bindBetaAccess(message => {
+  salirLocal();
+  mostrarLogin(message);
+}).catch(() => {});
