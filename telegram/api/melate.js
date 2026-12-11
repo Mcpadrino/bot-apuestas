@@ -1,4 +1,4 @@
-import { backendEnabled } from "../lib/runtime.js";
+import { backendEnabled, betaMode, config, secretMatches } from "../lib/runtime.js";
 // 🎱 Históricos oficiales de Melate, Revancha, Revanchita y Melate Retro (Lotería Nacional).
 // Se bajan del archivo público y se guardan en caché unas horas, así siempre trae el último sorteo sin que nadie lo actualice.
 //   GET /api/melate?juego=melate|revancha|revanchita|retro
@@ -119,6 +119,10 @@ export default async function handler(req, res) {
     catch (e) { console.error(e); return res.status(500).json({ error: "No se pudo leer el registro." }); }
   }
   if (q.op === "registro") {
+    if (betaMode() && (req.method !== "POST" || !secretMatches(req.headers["x-nexo-job-key"], config("NEXO_JOB_KEY")))) {
+      res.setHeader("cache-control", "no-store");
+      return res.status(401).json({ error: "No autorizado." });
+    }
     try {
       const lista = juego === "todos" ? Object.keys(JUEGOS) : JUEGOS[juego] ? [juego] : [];
       if (!lista.length) return res.status(400).json({ error: "Juego no disponible" });

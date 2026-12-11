@@ -37,6 +37,7 @@ CSV_REVANCHA = LN + "/Home/Historicos?ARHP=UAByAG8AZwBvAGwALQBSAGUAdgBhAG4AYwBoA
 DOC = LN + "/Documentos/juegos/Concursosysorteos/"
 UA = {"user-agent": "Mozilla/5.0 (bitacora-apuestas)"}
 PRUEBA = "--prueba" in sys.argv
+NEXO_BETA = "--nexo-beta" in sys.argv
 
 # Ligas de ESPN donde suelen estar los partidos del Progol
 LIGAS = ["fifa.friendly", "fifa.worldq.uefa", "fifa.worldq.concacaf", "fifa.worldq.conmebol", "fifa.worldq.afc", "fifa.worldq.caf",
@@ -625,6 +626,20 @@ def probabilidades(lista, evs, base):
 
 
 def api(accion, datos):
+    if NEXO_BETA:
+        from urllib.parse import urlsplit
+
+        url = os.getenv("NEXO_BETA_URL", "").rstrip("/")
+        key = os.getenv("NEXO_JOB_KEY", "")
+        parsed = urlsplit(url)
+        if (parsed.scheme != "https" or not parsed.hostname or not parsed.hostname.endswith(".vercel.app")
+                or parsed.hostname == "bot-apuestas-telegram.vercel.app" or parsed.username or parsed.password
+                or parsed.path or parsed.query or parsed.fragment or not key):
+            raise ValueError("Configura la URL de Preview de Nexo y su clave de tareas.")
+        response = requests.post(f"{url}/api/automatizacion", headers={"x-nexo-job-key": key},
+                                 json={"op": "progol_" + accion, "datos": datos}, timeout=40, allow_redirects=False)
+        response.raise_for_status()
+        return response.json()
     r = requests.post(f"{BOT_URL}/api/telegram", params={"progol": "1"}, headers={"x-bot-token": TOKEN},
                       json={"accion": accion, "datos": datos}, timeout=40)
     r.raise_for_status()
