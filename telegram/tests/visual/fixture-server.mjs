@@ -3,6 +3,7 @@
 // con los fixtures de este archivo. Los nombres de equipos y personas son ficticios.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
+import fs from "node:fs";
 import { resolve, extname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import web from "../../api/web.js";
@@ -88,6 +89,7 @@ export function crearEscenario(nombre = "normal") {
 }
 
 const FOTO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b3b6f"/><stop offset=".55" stop-color="#0f2a4a"/><stop offset=".56" stop-color="#1f7a4f"/><stop offset="1" stop-color="#0f5132"/></linearGradient></defs><rect width="1200" height="800" fill="url(#g)"/><g fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="4"><rect x="120" y="470" width="960" height="300"/><line x1="600" y1="470" x2="600" y2="770"/><circle cx="600" cy="620" r="70"/></g><g fill="#fff" fill-opacity=".85"><circle cx="200" cy="120" r="18"/><circle cx="1000" cy="120" r="18"/></g><text x="600" y="300" text-anchor="middle" font-family="Arial" font-size="44" fill="#fff" fill-opacity=".7">FOTO DE PRUEBA</text></svg>`;
+const FOTO_JPG = fs.readFileSync(new URL("./foto-prueba.jpg", import.meta.url)).toString("base64");
 const FOTO_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG1sAAAAASUVORK5CYII=";
 
 export function rutaExterna(route) {
@@ -115,7 +117,7 @@ export async function iniciar(escenario = crearEscenario()) {
     if (fn === "comunidad") {
       if (action === "feed") return e.posts;
       if (action === "publicar") { const id = 900 + e.posts.length; e.posts.push({ id, autor: "Luis", uid: "luis", mio: true, historia: d.historia, texto: d.texto, creada: iso(Date.now()), expira: iso(Date.now() + 48 * H) }); return { id, autor: "Luis" }; }
-      if (action === "imagen") return "data:image/svg+xml;base64," + Buffer.from(FOTO).toString("base64");
+      if (action === "imagen") return "data:image/jpeg;base64," + FOTO_JPG;
       if (action === "reaccionar") return { ok: true };
     }
     if (fn === "perfiles") {
