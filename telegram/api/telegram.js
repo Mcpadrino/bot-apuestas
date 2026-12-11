@@ -1,3 +1,4 @@
+import { backendEnabled, secretMatches } from "../lib/runtime.js";
 // Bot de Telegram para registrar apuestas al instante (webhook en Vercel + Supabase).
 //
 // Variables de entorno: TELEGRAM_TOKEN, TELEGRAM_CHAT_ID, WEBHOOK_SECRET,
@@ -698,8 +699,9 @@ async function avisosProgol(accion, datos, antes) {
 
 // ---------------------------------------------------------------- entrada HTTP
 export default async function handler(req, res) {
+  if (!backendEnabled()) return res.status(503).json({ error: "Integración no habilitada." });
   // Registro del webhook (una sola vez): GET /api/telegram?setup=<WEBHOOK_SECRET>
-  const tokenOk = () => (req.headers["x-bot-token"] || "").replace(/\s/g, "") === env("TELEGRAM_TOKEN");
+  const tokenOk = () => secretMatches(req.headers["x-bot-token"]?.trim(), env("TELEGRAM_TOKEN"));
   // Para el revisor de resultados de GitHub: apuestas pendientes de todos y guardar propuestas
   if (req.query.pendientes !== undefined) {
     if (!tokenOk()) return res.status(401).json({ error: "no" });
@@ -757,7 +759,7 @@ export default async function handler(req, res) {
   }
   // 🗓️ Resumen diario a la hora que cada quien eligió (lo llama Supabase cada hora)
   if (req.query.resumen_push !== undefined) {
-    if ((req.headers["x-bot-clave"] || "") !== env("BOT_CLAVE")) return res.status(401).json({ error: "no" });
+    if (!secretMatches(req.headers["x-bot-clave"], env("BOT_CLAVE"))) return res.status(401).json({ error: "no" });
     return res.status(200).json(await mandarResumenes());
   }
   // Para pronosticos.py de GitHub: guardar pronósticos del Gurú y sus resultados
@@ -792,7 +794,7 @@ export default async function handler(req, res) {
   if (req.method === "GET") {
     // Para las alertas de GitHub: lista de usuarios con su banca (requiere el token del bot)
     if (req.query.usuarios !== undefined) {
-      if ((req.headers["x-bot-token"] || "").replace(/\s/g, "") !== env("TELEGRAM_TOKEN"))
+      if (!tokenOk())
         return res.status(401).json({ error: "no" });
       return res.status(200).json(await db("usuarios"));
     }
@@ -813,7 +815,7 @@ export default async function handler(req, res) {
     return res.status(200).send("ok");
   }
 
-  if (req.headers["x-telegram-bot-api-secret-token"] !== env("WEBHOOK_SECRET"))
+  if (!secretMatches(req.headers["x-telegram-bot-api-secret-token"], env("WEBHOOK_SECRET")))
     return res.status(401).send("no");
 
   const u = req.body || {};

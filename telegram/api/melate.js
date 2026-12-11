@@ -1,3 +1,4 @@
+import { backendEnabled } from "../lib/runtime.js";
 // 🎱 Históricos oficiales de Melate, Revancha, Revanchita y Melate Retro (Lotería Nacional).
 // Se bajan del archivo público y se guardan en caché unas horas, así siempre trae el último sorteo sin que nadie lo actualice.
 //   GET /api/melate?juego=melate|revancha|revanchita|retro
@@ -102,6 +103,10 @@ async function registrar(juego, nuevos = []) {
 
 export default async function handler(req, res) {
   const q = req.query || {};
+  if (["progol", "ver", "registro"].includes(q.op) && !backendEnabled()) {
+    res.setHeader("cache-control", "no-store");
+    return res.status(503).json({ error: "El archivo del Laboratorio requiere un entorno de prueba aislado." });
+  }
   const juego = String(q.juego || "melate").toLowerCase();
   if (q.op === "progol") {
     try { res.setHeader("cache-control", "s-maxage=300, stale-while-revalidate=1800"); return res.status(200).json(await rpc("progol_ver", {})); }
