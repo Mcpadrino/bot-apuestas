@@ -1,0 +1,22 @@
+/* Layout: pestañas arriba (Banca bot · Apuesta normal · Resultados); cada una es su propia libreta */
+:root {
+  --brand-ink: #152b40;
+  --brand-on-ink: #f3f7fc;
+  --brand-highlight: #68e1ba;
+  --brand-muted-on-ink: #c9d5e2;
+  --radius-panel: 16px;
+  --bg: #eef2ef; --surface: #ffffff; --line: #d5ddd8; --fg: #13201a; --muted: #5d6e65;
+  --accent: #0d7a57; --accent-ink: #ffffff; --win: #0d7a57; --win-bg: #e1f3ea; --loss: #c0392b; --loss-bg: #fbe7e4;
+  --pend: #a86b12; --normal: #6a4fb3;
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0d1411; --surface: #151f1a; --line: #26342d; --fg: #e4ece7; --muted: #92a59a;
+  --accent: #39c08c; --accent-ink: #062016; --win: #39c08c; --win-bg: #133325; --loss: #ef6f5e; --loss-bg: #3a1c18;
+  --pend: #e3a948; --normal: #a990f0; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0d1411; --surface: #151f1a; --line: #26342d; --fg: #e4ece7; --muted: #92a59a;
+  --accent: #39c08c; --accent-ink: #062016; --win: #39c08c; --win-bg: #133325; --loss: #ef6f5e; --loss-bg: #3a1c18;
+  --pend: #e3a948; --normal: #a990f0; color-scheme: dark }

@@ -1,3 +1,4 @@
+import { backendEnabled } from "../lib/runtime.js";
 // API de la página web. Cada quien entra con su usuario y contraseña (los crea desde el bot
 // de Telegram) y solo puede ver y cambiar sus propias apuestas.
 
@@ -26,6 +27,8 @@ async function rpc(fn, accion, datos = {}) {
   if (!r.ok) throw new Error(j.message || "error de base de datos");
   return j;
 }
+
+const adminId = () => env("NEXO_ADMIN_ID") || env("TELEGRAM_CHAT_ID");
 
 const WEB_URL = env("WEB_URL") || "https://bot-apuestas-telegram.vercel.app";
 
@@ -56,8 +59,14 @@ const txt = (v, max = 120) => String(v ?? "").trim().slice(0, max);
 export default async function handler(req, res) {
   res.setHeader("cache-control", "no-store");
   setFormato("americano");
+  if (!backendEnabled()) return res.status(503).json({ error: "El acceso a cuentas requiere un entorno de prueba aislado." });
   if (req.method !== "POST") return res.status(405).json({ error: "Usa POST" });
-  const b = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+  let b;
+  try { b = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body; }
+  catch { return res.status(400).json({ error: "JSON inválido." }); }
+  if (!b || typeof b !== "object" || Array.isArray(b) || typeof b.op !== "string") {
+    return res.status(400).json({ error: "Indica una operación válida." });
+  }
 
   try {
     if (b.op === "login") {
@@ -72,9 +81,10 @@ export default async function handler(req, res) {
         pass: String(d.pass ?? "").slice(0, 200), v: txt(d.v, 20) });
       if (r.error) return res.status(400).json({ error: r.error });
       const l = await rpc("web", "login", { nombre_web: txt(d.usuario, 40), pass: String(d.pass ?? "").slice(0, 200) });
+      if (!l?.token) return res.status(409).json({ error: "Se creó la cuenta. Inicia sesión con tus datos." });
       try {
-        await tg("sendMessage", { chat_id: env("TELEGRAM_CHAT_ID"), parse_mode: "Markdown",
-          text: `🆕 *${txt(d.nombre, 40).replace(/[_*\x60[\]]/g, "")}* se registró en la página con el código \`${txt(d.codigo, 12).toUpperCase()}\` (cuenta sin Telegram).` });
+        if (env("TELEGRAM_TOKEN") && env("TELEGRAM_CHAT_ID")) await tg("sendMessage", { chat_id: env("TELEGRAM_CHAT_ID"), parse_mode: "Markdown",
+          text: `🆕 *${txt(d.nombre, 40).replace(/[_*\x60[\]]/g, "")}* se registró en Nexo por invitación.` });
       } catch (e) { console.error(e); }
       return res.status(200).json({ token: l.token });
     }
@@ -139,8 +149,13 @@ export default async function handler(req, res) {
         await rpc("resultados", "logo_forzar", { id: num(d.id), usuario, logo: e.logo, liga: e.liga, liga_logo: e.liga_logo });
         return res.status(200).json(e);
       }
-      case "feed":
-        return res.status(200).json(await rpc("comunidad", "feed", { usuario }));
+      case "feed": {
+        const feed = await rpc("comunidad", "feed", { usuario });
+        for (const post of feed) {
+          if (post.apuesta && post.apuesta.monto == null) delete post.apuesta.cobro;
+        }
+        return res.status(200).json(feed);
+      }
       case "publicar": {
         const d = b.datos || {};
         const r = await rpc("comunidad", "publicar", { usuario, texto: txt(d.texto, 1000), link: txt(d.link, 500),
@@ -161,6 +176,14 @@ export default async function handler(req, res) {
         return res.status(200).json(r);
       }
       // ---------- perfil / equipo favorito
+      case "tema": {
+        const tema = b.datos?.tema;
+        if (!tema || typeof tema !== "object" || Array.isArray(tema) || JSON.stringify(tema).length > 8000) {
+          return res.status(400).json({ error: "Preferencias de diseño inválidas." });
+        }
+        const result = await mas("tema", { usuario, tema });
+        return res.status(result?.error ? 400 : 200).json(result);
+      }
       case "perfil":
         return res.status(200).json(await mas("perfil", { usuario }));
       // ---------- 👤 perfiles públicos (para farolear) y caritas de historias
@@ -374,7 +397,7 @@ export default async function handler(req, res) {
       }
       case "yo": {
         const av = await admin("avisos_get", { usuario }).catch(() => ({}));
-        return res.status(200).json({ dueno: String(usuario) === env("TELEGRAM_CHAT_ID"), solo_web: String(usuario).startsWith("w"), momio: av.momio || null });
+        return res.status(200).json({ dueno: String(usuario) === adminId(), solo_web: String(usuario).startsWith("w"), momio: av.momio || null });
       }
       case "momio_set":
         return res.status(200).json(await admin("momio_set", { usuario, momio: (b.datos || {}).momio === "decimal" ? "decimal" : "americano" }));
@@ -415,7 +438,7 @@ export default async function handler(req, res) {
         }
         // prueba directa a sus celulares, sin importar preferencias
         const x = await notificar({ tipo: "resultados", usuarios: [String(usuario)], ignorarSilencio: true, forzar: true, bandeja: false, tag: "prueba",
-          para: () => ({ titulo: "🔔 ¡Listo! Así te van a llegar", cuerpo: "Las notificaciones de la Bitácora ya funcionan en este celular. Despliégala para ver la tarjeta.", url: "/#avisos",
+          para: () => ({ titulo: "🔔 ¡Listo! Así te van a llegar", cuerpo: "Las notificaciones de Nexo ya funcionan en este celular. Despliégala para ver la tarjeta.", url: "/#avisos",
             img: { k: "resultado", r: "gana", m: "2 – 1", l: { n: "Tu equipo" }, v: { n: "El rival" }, s: "Así se ve el resultado de una apuesta" } }) }).catch(() => ({ enviados: 0 }));
         return res.status(200).json(x);
       }
@@ -443,7 +466,7 @@ export default async function handler(req, res) {
         return res.status(200).json(await admin("avisos_set", { usuario, avisos: limpio }));
       }
       case "admin_panel": case "admin_invitar": case "admin_invitacion_cerrar": case "admin_usuario": case "admin_aceptar": {
-        if (String(usuario) !== env("TELEGRAM_CHAT_ID")) return res.status(403).json({ error: "Solo el administrador." });
+        if (String(usuario) !== adminId()) return res.status(403).json({ error: "Solo el administrador." });
         const d = b.datos || {};
         if (b.op === "admin_panel") return res.status(200).json(await admin("panel"));
         if (b.op === "admin_invitar") return res.status(200).json(await admin("invitar", { usos: num(d.usos), dias: num(d.dias), nota: txt(d.nota, 60) }));
@@ -467,7 +490,7 @@ export default async function handler(req, res) {
         return res.status(200).json(await rpc("terminos", "aceptar", { usuario, v: txt((b.datos || {}).v, 20), medio: "web" }));
       case "opiniones": {
         const lista = await opinion("lista", { usuario });
-        const dueno = String(usuario) === env("TELEGRAM_CHAT_ID");
+        const dueno = String(usuario) === adminId();
         return res.status(200).json({ lista, dueno, resumen: await opinion("resumen") });
       }
       case "opinar": {
@@ -478,14 +501,14 @@ export default async function handler(req, res) {
         try {
           const o = await opinion("crear", { usuario, tipo: d.tipo, texto: txt(d.texto, 1000), seccion: txt(d.seccion, 40),
             estrellas: e >= 1 && e <= 5 ? Math.round(e) : null });
-          if (String(usuario) !== env("TELEGRAM_CHAT_ID")) await avisarOpinion(o);
+          if (String(usuario) !== adminId()) await avisarOpinion(o);
           return res.status(200).json(o);
         } catch (err) { return res.status(400).json({ error: err.message }); }
       }
       case "opinion_votar":
         return res.status(200).json(await opinion("votar", { usuario, id: num((b.datos || {}).id) }));
       case "opinion_estado": {
-        if (String(usuario) !== env("TELEGRAM_CHAT_ID")) return res.status(403).json({ error: "Solo el dueño." });
+        if (String(usuario) !== adminId()) return res.status(403).json({ error: "Solo el dueño." });
         const d = b.datos || {};
         const estado = ["nueva", "vista", "en_proceso", "hecha", "no"].includes(d.estado) ? d.estado : null;
         const respuesta = txt(d.respuesta, 600);
@@ -501,7 +524,7 @@ export default async function handler(req, res) {
     }
     return res.status(400).json({ error: "Operación desconocida" });
   } catch (e) {
-    console.error(e);
+    console.error("web: operación falló");
     return res.status(500).json({ error: "No se pudo completar. Intenta de nuevo." });
   }
 }

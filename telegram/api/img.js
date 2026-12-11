@@ -1,30 +1,42 @@
-// Foto de una publicación de la comunidad. Se pide una sola vez: el navegador la guarda 7 días.
-const env = (k) => (process.env[k] || "").replace(/\s/g, "");
+import { backendEnabled } from "../lib/runtime.js";
+
+const env = (key) => (process.env[key] || "").trim();
 
 async function rpc(fn, accion, datos) {
-  const r = await fetch(`${env("SUPABASE_URL")}/rest/v1/rpc/${fn}`, {
+  const key = env("SUPABASE_KEY");
+  const r = await fetch(env("SUPABASE_URL") + "/rest/v1/rpc/" + fn, {
     method: "POST",
-    headers: { "content-type": "application/json", apikey: env("SUPABASE_KEY"), authorization: `Bearer ${env("SUPABASE_KEY")}` },
+    headers: { "content-type": "application/json", apikey: key, authorization: "Bearer " + key },
     body: JSON.stringify({ p_clave: env("BOT_CLAVE"), p_accion: accion, p_datos: datos }),
   });
-  if (!r.ok) throw new Error("bd");
+  if (!r.ok) throw new Error("No se pudo consultar la imagen.");
   return r.json();
 }
 
 export default async function handler(req, res) {
-  const id = Number(req.query.id), token = String(req.query.t || "").slice(0, 100);
-  if (!id || !token) return res.status(400).end();
+  res.setHeader("cache-control", "private, no-store");
+  res.setHeader("x-content-type-options", "nosniff");
+  if (!backendEnabled()) return res.status(503).end();
+  if (req.method !== "GET") return res.status(405).end();
+
+  const rawId = req.query?.id;
+  if (typeof rawId !== "string" || !/^[1-9]\d*$/.test(rawId)) return res.status(400).end();
+  const id = Number(rawId);
+  if (!Number.isSafeInteger(id)) return res.status(400).end();
+
+  const token = /^Bearer ([a-f0-9]{64})$/i.exec(req.headers.authorization || "")?.[1];
+  if (!token) return res.status(401).end();
+
   try {
     const usuario = await rpc("web", "sesion", { token });
     if (!usuario) return res.status(401).end();
     const dataUrl = await rpc("comunidad", "imagen", { usuario, id });
-    const m = typeof dataUrl === "string" && dataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
-    if (!m) return res.status(404).end();
-    res.setHeader("content-type", m[1]);
-    res.setHeader("cache-control", "private, max-age=604800, immutable");
-    return res.status(200).send(Buffer.from(m[2], "base64"));
-  } catch (e) {
-    console.error(e);
+    const match = typeof dataUrl === "string" && /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+    if (!match || match[2].length > 600000) return res.status(404).end();
+    res.setHeader("content-type", match[1]);
+    return res.status(200).send(Buffer.from(match[2], "base64"));
+  } catch {
+    console.error("img: consulta no disponible");
     return res.status(500).end();
   }
 }

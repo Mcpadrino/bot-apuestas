@@ -1,9 +1,9 @@
 {
-  "name": "Bitácora",
-  "short_name": "Bitácora",
-  "description": "Tus apuestas, tu banca y la comunidad.",
+  "name": "Nexo",
+  "short_name": "Nexo",
+  "description": "Deporte. Datos. Comunidad.",
   "lang": "es-MX",
-  "start_url": "/#bot",
+  "start_url": "/#inicio",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
@@ -40,5 +40,6 @@
         }
       ]
     }
-  }
+  },
+  "id": "/"
 }
