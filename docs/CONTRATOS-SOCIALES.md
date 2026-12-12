@@ -30,6 +30,17 @@ Los estados incluyen `400` para validación, `401` para sesión ausente, `403` p
 
 Las dos escrituras de avisos exigen permisos diferentes. Las confirmaciones quedan en Nexo y se combinan con las lecturas históricas de Bitácora. Los recursos privados usan `Cache-Control: private, no-store` en las rutas correspondientes. Las funciones requieren las migraciones y la configuración indicadas en [Transición operativa](TRANSICION-OPERATIVA.md).
 
+## Publicaciones permanentes preparadas
+
+| Operación | Datos | Resultado |
+| --- | --- | --- |
+| `publicaciones_nexo` | `{cursor?}`. Reenviar el objeto `{id,creada}` devuelto en `siguiente`, conservando la precisión de la fecha | `{lista,siguiente,permisos}`. Hasta 20 publicaciones propias o visibles a la comunidad cerrada |
+| `publicar_permanente` | `{id,texto,enlace,visibilidad}`. Generar el UUID antes de enviar y reutilizarlo al reintentar la misma publicación | `{id}` |
+| `editar_publicacion` | `{id,version,texto,enlace,visibilidad}` | `{id}` tras cambiar exactamente la versión presentada por el cliente |
+| `archivar_publicacion` | `{id,version}` | `{id}`. Retira la publicación del feed y conserva la fila |
+
+`texto` es texto plano de hasta 1 000 caracteres. `enlace` admite una URL HTTPS de hasta 500 caracteres o `null`. La opción predeterminada es `privada`. `comunidad` se limita a sesiones de cuentas vinculadas en este Preview. Una versión anterior devuelve `409`. Si se alcanzan cinco creaciones nuevas en un minuto, la siguiente devuelve `429`. Las publicaciones permanentes carecen de campos económicos y de acceso al historial privado de la Bitácora.
+
 ## Límites para los siguientes contratos
 
 - Usar la cuenta verificada como actor. El identificador público de una persona sirve para apuntar a un recurso, y la sesión determina si puede actuar sobre él.

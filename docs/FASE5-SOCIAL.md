@@ -28,10 +28,16 @@ Avatar y portada ya tienen flujos independientes de carga, recorte y retirada pa
 
 El marcado de uno o todos los avisos guarda confirmaciones en Nexo. Conserva las filas y el estado histórico de Bitácora, incluso al repetir una solicitud. El botón utiliza permisos de la bandeja y vuelve a consultar el contador después de confirmar. Si el servidor rechaza la operación, la bandeja conserva su estado y muestra el error. Su migración y bandera siguen pendientes de autorización para el proyecto compartido.
 
+## Publicaciones permanentes
+
+El primer tramo admite texto, enlaces HTTPS, edición y archivo por el autor. La visibilidad inicial es privada. El autor puede seleccionar Comunidad para compartir con las cuentas vinculadas del Preview. El feed pagina por fecha e ID, aplica el permiso de visibilidad en PostgreSQL y usa identificadores y versiones para controlar reintentos y ediciones concurrentes. Las publicaciones e historias anteriores conservan su circuito.
+
+Las pruebas locales cubren el flujo móvil de crear, editar y archivar, los límites de frecuencia, la protección de escrituras entre cuentas y la paginación con fechas iguales. La migración y la bandera de publicaciones permanecen pendientes de activación.
+
 ## Siguientes tramos
 
 1. Validar y activar avatar, portada y lectura de avisos mediante sus permisos independientes. Revisar escrituras de Bitácora, edición concurrente y propiedad en un tramo separado.
-2. Incorporar publicaciones permanentes con visibilidad en base de datos, después comentarios, respuestas y relaciones. Mantener el registro cerrado durante la transición.
+2. Completar fotos, etiquetas deportivas, comentarios, respuestas y relaciones sobre las publicaciones permanentes. Mantener el registro cerrado durante la transición.
 3. Añadir cursor cronológico, feed de seguidos, guardados y búsqueda. Completar bloqueo, reportes, moderación y preferencias de notificaciones. Los perfiles parten con las cantidades económicas privadas.
 4. Transferir las automatizaciones por responsabilidad y probar el cambio de un único escritor. Mantener las integraciones Telegram existentes mientras se verifican sus sustitutos.
 
