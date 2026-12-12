@@ -63,11 +63,26 @@ export function mountSocial(root, { api, goProfile, report, invalidateFeed, setO
   const summary = find("resumen"), section = find("secciones"), mode = find("modo"), list = find("lista");
   const status = find("estado"), config = find("privacidad"), form = find("config"), search = find("busqueda");
   const more = find("mas"), mod = find("mod"), modMode = find("mod-modo"), modList = find("mod-lista");
+  const alias = find("alias"), aliasPreview = find("alias-vista"), aliasStatus = find("alias-estado");
+  const aliasValue = () => alias.value.trim().toLowerCase();
   let revision = 0, sequence = 0, moderation = 0, current, cursor, query, busy, requested;
 
   function message(text = "") {
     status.textContent = text;
     status.hidden = !text;
+  }
+
+  function aliasFeedback(text = "", invalid = false) {
+    aliasStatus.textContent = text;
+    aliasStatus.hidden = !text;
+    if (invalid) alias.setAttribute("aria-invalid", "true");
+    else alias.removeAttribute("aria-invalid");
+  }
+
+  function refreshAliasPreview() {
+    const value = aliasValue();
+    aliasPreview.textContent = value ? "@" + value.slice(0, 24) : "@…";
+    aliasFeedback();
   }
 
   function group(parent, ...actions) {
@@ -209,7 +224,8 @@ export function mountSocial(root, { api, goProfile, report, invalidateFeed, setO
       return;
     }
     if (mio) {
-      find("alias").value = perfil.alias;
+      alias.value = perfil.alias;
+      refreshAliasPreview();
       find("privado").checked = perfil.privado;
       find("descubrible").checked = perfil.descubrible;
     }
@@ -285,18 +301,36 @@ export function mountSocial(root, { api, goProfile, report, invalidateFeed, setO
   mode.onchange = () => { void load(); };
   more.onclick = () => load(true);
   mod.ontoggle = modMode.onchange = () => loadModeration();
-  form.onsubmit = event => {
+  alias.oninput = refreshAliasPreview;
+  form.onsubmit = async event => {
     event.preventDefault();
     const control = form.querySelector("[type=submit]");
     if (control.disabled) return;
-    void saveAction(control, "social_perfil_guardar", {
-      consulta:find("alias").value.toLowerCase().trim(),
-      privado:find("privado").checked, descubrible:find("descubrible").checked,
-    }, async () => {
+    const consulta = aliasValue();
+    if (!/^[a-z0-9_]{3,24}$/.test(consulta)) {
+      aliasFeedback("Usa de 3 a 24 letras sin acentos, números o guiones bajos.", true);
+      alias.focus();
+      return;
+    }
+    const active = revision;
+    control.disabled = true;
+    aliasFeedback("Comprobando y guardando…");
+    try {
+      await api("social_perfil_guardar", {
+        consulta, privado:find("privado").checked, descubrible:find("descubrible").checked,
+      });
+      if (active !== revision) return;
       invalidateFeed();
       config.open = false;
       await open();
-    });
+      if (revision === active + 1 && current?.perfil) message("Privacidad y nombre de usuario guardados.");
+    } catch (error) {
+      if (active !== revision) return;
+      aliasFeedback(error.message, error.status === 409);
+      if (error.status === 409) alias.focus();
+    } finally {
+      control.disabled = false;
+    }
   };
 
   return {
@@ -309,6 +343,7 @@ export function mountSocial(root, { api, goProfile, report, invalidateFeed, setO
       current = cursor = query = null;
       root.hidden = true;
       form.reset();
+      refreshAliasPreview();
       summary.replaceChildren(); list.replaceChildren(); modList.replaceChildren();
       message();
       setOwnLayout(true);

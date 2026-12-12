@@ -6,7 +6,11 @@ const GROUPS = {
   perfil: ["perfil", "configuracion", "diseno", "avisos", "admin"],
 };
 
-const ALIASES = new Map([["deportes", "hoy"], ["bitacora", "resultados"]]);
+const ALIASES = new Map([
+  ["deportes", "hoy"], ["marcadores", "hoy"],
+  ["bitacora", "resultados"], ["historial", "resultados"], ["mis-apuestas", "normal"],
+  ["personalizacion", "diseno"], ["notificaciones", "avisos"],
+]);
 
 export function resolveRoute(route, sections, isAdmin) {
   const resolved = ALIASES.get(route) || route;

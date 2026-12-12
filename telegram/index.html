@@ -50,7 +50,7 @@
   <div class="nx-titular" id="nx-titular" aria-hidden="true" hidden><small id="nx-titular-padre"></small><span id="nx-titular-txt">Inicio</span></div>
   <div class="bandeja" id="bandeja" role="dialog" aria-modal="true" aria-labelledby="bj-tit" hidden>
     <div class="bj-caja">
-      <div class="bj-cab"><b id="bj-tit">Avisos</b>
+      <div class="bj-cab"><b id="bj-tit">Notificaciones</b>
         <button type="button" id="bj-leer" hidden>Marcar todo leído</button>
         <button type="button" class="nx-icon-btn" id="bj-ajustes" aria-label="Elegir qué avisos recibo"><svg class="ico" aria-hidden="true"><use href="#i-ajustes"/></svg></button>
         <button type="button" class="nx-icon-btn" id="bj-cerrar" aria-label="Cerrar"><svg class="ico" aria-hidden="true"><use href="#i-cerrar"/></svg></button></div>
@@ -117,7 +117,6 @@
 
   <button type="button" class="instalar" id="nexo-update" hidden>Hay una nueva versión de Nexo. Actualizar</button>
   <p class="status" id="status" role="status" hidden></p>
-  <p class="status" id="aviso-consulta-v1" hidden>Consulta histórica · Puedes revisar tus registros mientras Bitácora conserva las actualizaciones.</p>
   <dialog id="nexo-auth-dialog" class="nx-account-dialog" aria-labelledby="nexo-auth-titulo">
     <form id="nexo-auth-form" class="login">
       <h2 id="nexo-auth-titulo">Cuenta de Nexo</h2>
@@ -132,11 +131,11 @@
 
   <!-- ===================== BANCA BOT ===================== -->
   <div id="v-bot" class="vista" hidden>
-    <section class="summary hero" aria-label="Banca del bot">
+    <section class="summary hero" aria-label="Seguimiento de señales">
       <div class="escudo-fondo"></div>
-      <div class="hero-saludo" id="b-saludo">Banca del bot</div>
+      <div class="hero-saludo" id="b-saludo">Seguimiento de señales</div>
       <div class="bank">
-        <div><div class="label">Banca actual</div><div class="big num" id="b-banca">$200.00</div></div>
+        <div><div class="label">Banca actual</div><div class="big num" id="b-banca">—</div></div>
         <div style="text-align:right"><div class="label">Ganancia real</div><div class="num" id="b-gan" style="font-size:1.3rem">$0.00</div></div>
       </div>
       <svg class="spark" id="spark" viewBox="0 0 300 56" preserveAspectRatio="none" aria-label="Evolución de la banca"></svg>
@@ -171,8 +170,8 @@
     </section>
     <section class="section sen-sec" id="sen-sec">
       <div class="head"><h2>Señales del bot</h2><span class="label" id="sen-cuando"></span></div>
-      <button type="button" class="primary" id="ir-conviene" style="justify-self:start">¿Conviene? Compara con Caliente y Draftea →</button>
-      <p class="hint" style="margin:0">Lo último que mandó el bot por Telegram. Apuesta solo si tu casa paga igual o mejor.</p>
+      <button type="button" class="primary" id="ir-conviene" style="justify-self:start">Abrir el comparador</button>
+      <p class="hint" style="margin:0">Señales recientes del modelo y su probabilidad estimada.</p>
       <div class="chips-ligas" id="sen-filtro" role="group" aria-label="Filtrar señales"></div>
       <div class="list" id="senales"><p class="empty">Cargando…</p></div>
       <button type="button" class="sen-mas" id="sen-mas" hidden></button>
@@ -181,7 +180,7 @@
 
   <!-- ===================== APUESTA NORMAL ===================== -->
   <div id="v-normal" class="vista vista-normal" hidden>
-    <section class="summary hero morado" aria-label="Apuestas normales">
+    <section class="summary hero morado" aria-label="Mis apuestas">
       <div class="hero-saludo">Tus apuestas por tu cuenta</div>
       <div class="bank">
         <div><div class="label">Ganancia / pérdida</div><div class="big num" id="n-res">$0.00</div></div>
@@ -207,14 +206,15 @@
         <button type="button" id="btn-dep-n">Depositar</button>
       </div>
       <details class="movs-n" id="n-movs-wrap" hidden><summary>Retiros y depósitos</summary><div class="list" id="movs-n"></div></details>
-      <p class="verdict">Parlays y apuestas por tu cuenta. No tocan la banca del bot; aquí solo se suma lo que ganas o pierdes. Puedes ponerte un tope semanal escribiéndole al bot <b>limite 300</b>.</p>
+      <p class="verdict">Este saldo y su rendimiento corresponden a tus registros personales.</p>
     </section>
   </div>
 
   <!-- Formulario y pendientes (compartidos por Banca bot y Apuesta normal) -->
   <div id="v-reg" class="section" hidden>
     <div class="divisor-mis" id="mis-apuestas"><span>Mis apuestas</span></div>
-    <section class="section">
+    <p class="hint nx-consulta-aviso">Puedes consultar tus registros y movimientos históricos. El alta, el cierre y los cambios de movimientos todavía no están disponibles.</p>
+    <section class="section bitacora-escritura">
       <h2 id="f-titulo">Nueva apuesta</h2>
       <form id="f">
         <div class="ocr"><label class="foto" for="f-foto">Llenar con foto del boleto</label><input id="f-foto" type="file" accept="image/*" hidden>
@@ -430,16 +430,16 @@
 
   <!-- ===================== ¿CONVIENE? ===================== -->
   <div id="v-conviene" class="vista section" hidden>
-    <div class="seg" role="tablist" aria-label="¿Conviene?">
+    <div class="seg" role="tablist" aria-label="Comparador">
       <button type="button" role="tab" data-c="senales" aria-selected="true">Señales</button>
       <button type="button" role="tab" data-c="analisis" aria-selected="false">Análisis</button>
     </div>
     <section class="checador" aria-label="Checador rápido">
-      <b>¿El casino te ofrece esto?</b>
+      <b>Compara un momio con el modelo</b>
       <form id="ck-form">
         <input id="ck-texto" placeholder="Ravens -250  ·  más 2.5 1.90" autocomplete="off" aria-label="Apuesta y momio que te ofrecen">
         <select id="ck-casa" aria-label="Casa"><option>Caliente</option><option>Draftea</option><option value="">No guardar</option></select>
-        <button class="primary" type="submit" id="ck-btn">Checar</button>
+        <button class="primary" type="submit" id="ck-btn">Comparar</button>
       </form>
       <div id="ck-res" aria-live="polite"></div>
     </section>
@@ -451,6 +451,7 @@
     </section>
 
     <div id="cv-senales" class="section">
+      <p class="hint nx-consulta-aviso">Puedes consultar las señales y comparar un momio. Guardar cotizaciones y votar todavía no están disponibles.</p>
       <p class="explica">Escribe lo que paga tu casa (por ejemplo <b class="num">-150</b> o <b class="num">+120</b>) y te digo al instante si
         <span class="sube">conviene</span> o <span class="baja">no vale</span>. Lo que captures lo ven tus amigos, pueden votar si la
         apuestan, y si encuentras valor les llega un aviso por Telegram. Todo se guarda para el análisis.</p>
@@ -469,7 +470,7 @@
   <div id="v-mate" class="vista section" hidden>
     <div class="mt-hero">
       <small>SIN HUMO</small>
-      <h2>La matemática de apostar</h2>
+      <h2>Análisis de rendimiento</h2>
       <p>Aquí no hay "picks seguros": hay cuentas. Lo que de verdad llevas, cuánto te cobra la casa, qué tan probable es tu parlay y si un tipster vende humo.</p>
     </div>
     <div class="mt-tabs" role="tablist" aria-label="Herramientas">
@@ -588,7 +589,7 @@
           <li><b>Aprende:</b> al juntar 200 partidos se recalibra cada semana con sus propios errores.</li>
           <li><b>Todo queda guardado:</b> cada marcador, qué dijo cada quien y a qué momio. Nadie puede borrar los fallos.</li>
           <li><b>Lo que nunca hará:</b> decirte "seguro", cobrarte por picks o esconder lo que pierde.</li></ul>
-        <div class="mt-fila"><button type="button" data-ir="duelo">Ver el duelo Gurú vs Pinnacle</button><button type="button" data-ir="archivo">Partidos pasados</button></div>
+        <div class="mt-fila"><button type="button" data-ir="duelo">Ver modelo vs. mercado</button><button type="button" data-ir="archivo">Partidos pasados</button></div>
       </div>
     </section>
   </div>
@@ -606,12 +607,13 @@
       <p>Compara pronósticos y resultados históricos. Los modelos estiman probabilidades y pueden fallar. En un sorteo justo, los patrones pasados no cambian la probabilidad del próximo resultado.</p>
     </header>
     <nav class="lab-grid" aria-label="Experimentos">
-      <a href="#melate" class="lab-exp"><svg class="ico" aria-hidden="true"><use href="#i-esfera"/></svg><span><b>Melate a prueba</b><small>Calientes, fríos, atrasados y patrones contra los sorteos oficiales.</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
-      <a href="#progol" class="lab-exp"><svg class="ico" aria-hidden="true"><use href="#i-balon"/></svg><span><b>Progol a prueba</b><small>Probabilidad partido por partido y el boleto de la semana.</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
-      <a href="#guru" class="lab-exp"><svg class="ico" aria-hidden="true"><use href="#i-grafica"/></svg><span><b>Modelos de pronóstico</b><small>Dixon-Coles, Elo y xG para los próximos partidos.</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
-      <a href="#duelo" class="lab-exp"><svg class="ico" aria-hidden="true"><use href="#i-barras"/></svg><span><b>Modelos frente al mercado</b><small>Quién atina más, con aciertos y fallos a la vista.</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+      <a href="#melate" class="lab-exp"><svg class="ico" aria-hidden="true"><use href="#i-esfera"/></svg><span><b>Melate</b><small>Calientes, fríos, atrasados y patrones contra los sorteos oficiales.</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+      <a href="#progol" class="lab-exp"><svg class="ico" aria-hidden="true"><use href="#i-balon"/></svg><span><b>Progol</b><small>Probabilidad partido por partido y el boleto de la semana.</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+      <a href="#guru" class="lab-exp"><svg class="ico" aria-hidden="true"><use href="#i-grafica"/></svg><span><b>Modelos predictivos</b><small>Dixon-Coles, Elo y xG para los próximos partidos.</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+      <a href="#duelo" class="lab-exp"><svg class="ico" aria-hidden="true"><use href="#i-barras"/></svg><span><b>Modelo vs. mercado</b><small>Quién atina más, con aciertos y fallos a la vista.</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+      <a href="#lineas" class="lab-exp"><svg class="ico" aria-hidden="true"><use href="#i-movimientos"/></svg><span><b>Movimiento de líneas</b><small>Cambios en las estimaciones del mercado.</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
       <a href="#archivo" class="lab-exp"><svg class="ico" aria-hidden="true"><use href="#i-calendario"/></svg><span><b>Archivo histórico</b><small>Marcadores y pronósticos de partidos ya jugados.</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
-      <a href="#mate" class="lab-exp"><svg class="ico" aria-hidden="true"><use href="#i-movimientos"/></svg><span><b>Simulaciones</b><small>Parlays, impuestos, rachas y lo que dice la matemática.</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+      <a href="#mate" class="lab-exp"><svg class="ico" aria-hidden="true"><use href="#i-movimientos"/></svg><span><b>Análisis de rendimiento</b><small>Simulaciones, rachas y estadísticas personales.</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
       <a href="#practica" class="lab-exp"><svg class="ico" aria-hidden="true"><use href="#i-boleto"/></svg><span><b>Modo práctica</b><small>Registros con dinero de mentira para probar sin riesgo.</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
     </nav>
   </div>
@@ -635,11 +637,14 @@
     <section id="nx-social" aria-label="Perfil social" hidden>
       <div id="nx-social-resumen"></div>
       <details id="nx-social-privacidad" hidden>
-        <summary>Privacidad del perfil social</summary>
-        <form id="nx-social-config" class="composer">
-          <label>Nombre de usuario <input id="nx-social-alias" required pattern="[a-z0-9_]{3,24}" minlength="3" maxlength="24" autocapitalize="none" autocomplete="off"></label>
-          <label><input type="checkbox" id="nx-social-privado" checked> Perfil privado</label>
-          <label><input type="checkbox" id="nx-social-descubrible"> Aparecer en búsquedas</label>
+        <summary>Privacidad</summary>
+        <form id="nx-social-config" class="composer" novalidate>
+          <label>Nombre de usuario <input id="nx-social-alias" required autocapitalize="none" autocomplete="username" spellcheck="false" aria-describedby="nx-social-alias-ayuda nx-social-alias-estado"></label>
+          <p id="nx-social-alias-ayuda" class="hint">De 3 a 24 letras sin acentos, números o guiones bajos. Usaremos minúsculas y comprobaremos si está disponible al guardar.</p>
+          <p class="hint">Tu identificador <output id="nx-social-alias-vista" for="nx-social-alias" aria-live="off">@…</output></p>
+          <p id="nx-social-alias-estado" class="hint" role="status" hidden></p>
+          <label class="interruptor"><input type="checkbox" role="switch" id="nx-social-privado" checked><span><b>Perfil privado</b><small>Solo las personas que apruebes pueden seguirte y ver tus publicaciones para seguidores.</small></span></label>
+          <label class="interruptor"><input type="checkbox" role="switch" id="nx-social-descubrible"><span><b>Aparecer en búsquedas</b><small>Otras personas pueden encontrar tu perfil por nombre de usuario.</small></span></label>
           <button class="primary" type="submit">Guardar privacidad</button>
         </form>
       </details>
@@ -806,7 +811,7 @@
       <button type="button" role="tab" data-dm="xg" aria-selected="false">Gurú xG</button>
     </div>
     <section class="summary hero guru-hero" aria-label="Gurú contra Pinnacle">
-      <div class="hero-saludo">Gurú vs Pinnacle · <span id="g-n">últimos 200</span></div>
+      <div class="hero-saludo">Modelo vs. mercado · Pinnacle · <span id="g-n">últimos 200</span></div>
       <div class="duelo">
         <div><span class="label">Gurú</span><b class="num" id="g-ag">0</b><small>aciertos</small></div>
         <div class="vs-g">VS</div>
@@ -1083,6 +1088,7 @@
 
   <!-- ===================== MI EQUIPO ===================== -->
   <div id="v-avisos" class="vista section" hidden>
+    <p class="hint nx-consulta-aviso">Activar dispositivos o cambiar preferencias de entrega todavía no está disponible. Puedes leer y marcar mensajes en la bandeja.</p>
     <div class="tarjeta av-cel"><b>Notificaciones en este celular</b>
       <span class="hint" style="margin:0" id="av-cel-estado">Revisando…</span>
       <div class="av-botones">
@@ -1091,6 +1097,7 @@
         <button type="button" id="av-cel-quitar" hidden>Desactivar aquí</button>
       </div>
       <span class="hint" style="margin:0" id="av-cel-otros"></span></div>
+    <div id="av-preferencias">
     <div class="tarjeta"><b>Qué quieres que te avise y por dónde</b>
       <span class="hint" style="margin:0" id="av-nota">Toca 📱 para recibirlo como notificación del celular y ✈️ para recibirlo por Telegram. Puedes prender los dos o ninguno. En la página siempre ves todo.</span>
       <div class="av-tipos" id="av-tipos"></div></div>
@@ -1115,6 +1122,7 @@
       <span class="hint" style="margin:0">Ni al celular ni a Telegram. Tu resumen sí llega a la hora que elegiste.</span></div>
     <button type="button" class="primary" id="av-guardar">Guardar mis avisos</button>
     <p class="hint" id="av-msg"></p>
+    </div>
   </div>
   <div id="v-admin" class="vista section" hidden>
     <div class="adm-kpis" id="adm-kpis"></div>
@@ -1176,7 +1184,7 @@
 
   <!-- ===================== RESULTADOS ===================== -->
   <div id="v-resultados" class="vista section" hidden>
-    <nav class="nexo-links" aria-label="Herramientas de Bitácora"><a href="#bot">Registro guiado</a><a href="#normal">Registro libre</a><a href="#mate">Estadísticas y límites</a></nav>
+    <nav class="nexo-links" aria-label="Herramientas de Bitácora"><a href="#normal">Mis apuestas</a><a href="#bot">Seguimiento de señales</a><a href="#conviene">Comparador</a><a href="#mate">Análisis de rendimiento</a></nav>
     <div class="filters" role="group" aria-label="Filtrar">
       <button type="button" data-f="todas" aria-pressed="true">Todas</button>
       <button type="button" data-f="bot" aria-pressed="false">Bot</button>
@@ -1197,7 +1205,7 @@
   <!-- ===================== HOY ===================== -->
   <div id="v-hoy" class="vista section" hidden>
     <nav class="nexo-links" aria-label="Herramientas de deportes"><a href="#tablas">Clasificaciones</a><a href="#archivo">Archivo</a><a href="#equipo">Mi equipo</a><a href="#laboratorio">Laboratorio</a></nav>
-    <div class="seg" role="tablist" aria-label="Hoy">
+    <div class="seg" role="tablist" aria-label="Marcadores">
       <button type="button" role="tab" data-s="partidos" aria-selected="true">Partidos</button>
       <button type="button" role="tab" data-s="noticias" aria-selected="false">Noticias y datos</button>
     </div>
@@ -1235,9 +1243,9 @@
     <div class="menu-grupo" id="grupo-favs" hidden>Favoritos</div>
     <div id="menu-favs"></div>
     <button class="menu-item en-nav" data-v="inicio"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-inicio"/></svg></span><span class="txt">Inicio<small>Tu resumen del día</small></span><span class="flecha">›</span></button>
-    <button class="menu-item en-nav" data-v="hoy"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-deportes"/></svg></span><span class="txt">Hoy<small>Marcadores, noticias y datos</small></span><span class="flecha">›</span></button>
+    <button class="menu-item en-nav" data-v="hoy"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-deportes"/></svg></span><span class="txt">Marcadores<small>Partidos, noticias y datos</small></span><span class="flecha">›</span></button>
     <button class="menu-item en-nav" data-v="comunidad"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-comunidad"/></svg></span><span class="txt">Comunidad<small>Fotos, links y opiniones</small></span><span class="flecha">›</span></button>
-    <button class="menu-item en-nav" data-v="resultados"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-bitacora"/></svg></span><span class="txt">Historial<small>Resultados, estadísticas y Excel</small></span><span class="flecha">›</span></button>
+    <button class="menu-item en-nav" data-v="resultados"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-bitacora"/></svg></span><span class="txt">Historial y estadísticas<small>Resultados, estadísticas y Excel</small></span><span class="flecha">›</span></button>
     <button class="menu-item en-nav" id="menu-perfil" type="button"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-perfil"/></svg></span><span class="txt">Mi perfil<small>Preferencias, privacidad y avisos</small></span><span class="flecha">›</span></button>
     <div class="menu-grupo">Exploración deportiva</div>
     <button class="menu-item" data-v="tablas"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-tabla"/></svg></span><span class="txt">Tablas<small>Posiciones y goleadores</small></span><span class="flecha">›</span></button>
@@ -1247,23 +1255,23 @@
     <button class="menu-item" data-v="lol"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-trofeo"/></svg></span><span class="txt">LoL Worlds<small>Mundial de League of Legends en vivo</small></span><span class="punto" id="lol-punto" hidden>EN VIVO</span><span class="flecha">›</span></button>
     <div class="menu-grupo">Investigación y Laboratorio</div>
     <button class="menu-item" data-v="laboratorio"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-laboratorio"/></svg></span><span class="txt">Laboratorio<small>Modelos, simulaciones y sorteos a prueba</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="guru"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-grafica"/></svg></span><span class="txt">Gurú · Pronósticos<small>Los próximos partidos según los modelos</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="duelo"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-barras"/></svg></span><span class="txt">Gurú vs Pinnacle<small>Quién atina más, partido por partido</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="melate"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-esfera"/></svg></span><span class="txt">Melate a prueba<small>Calientes, fríos, patrones… ¿le ganan al azar?</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="progol"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-balon"/></svg></span><span class="txt">Progol a prueba<small>La quiniela con la probabilidad estimada de cada partido</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="mate"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-grafica"/></svg></span><span class="txt">La matemática<small>Sin humo: tu cuenta real, parlays, tipsters</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="guru"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-grafica"/></svg></span><span class="txt">Modelos predictivos<small>Los próximos partidos según los modelos</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="duelo"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-barras"/></svg></span><span class="txt">Modelo vs. mercado<small>Quién atina más, partido por partido</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="melate"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-esfera"/></svg></span><span class="txt">Melate<small>Calientes, fríos, patrones… ¿le ganan al azar?</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="progol"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-balon"/></svg></span><span class="txt">Progol<small>La quiniela con la probabilidad estimada de cada partido</small></span><span class="flecha">›</span></button>
     <div class="menu-grupo">Herramientas personales</div>
-    <button class="menu-item" data-v="bot"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-bitacora"/></svg></span><span class="txt">Banca del bot<small>Señales, banca y pendientes</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="conviene"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span><span class="txt">¿Conviene?<small>Compara Caliente y Draftea con el bot</small></span><span class="punto" id="conv-punto" hidden></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="normal"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-boleto"/></svg></span><span class="txt">Apuestas normales<small>Parlays y por tu cuenta</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="mate"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-grafica"/></svg></span><span class="txt">Análisis de rendimiento<small>Resultados, rachas, límites y simulaciones</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="bot"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-bitacora"/></svg></span><span class="txt">Seguimiento de señales<small>Señales, banca y pendientes</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="conviene"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span><span class="txt">Comparador<small>Contrasta un momio con el modelo</small></span><span class="punto" id="conv-punto" hidden></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="normal"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-boleto"/></svg></span><span class="txt">Mis apuestas<small>Parlays y por tu cuenta</small></span><span class="flecha">›</span></button>
     <button class="menu-item" data-v="practica"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-boleto"/></svg></span><span class="txt">Modo práctica<small>Apuestas de mentira con los momios del bot</small></span><span class="flecha">›</span></button>
     <button class="menu-item" data-v="quiniela"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-quiniela"/></svg></span><span class="txt">Quiniela<small>Pronostica la jornada, sin dinero</small></span><span class="flecha">›</span></button>
     <button class="menu-item" data-v="retos"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-reto"/></svg></span><span class="txt">Retos 1 vs 1<small>Por el orgullo</small></span><span class="punto" id="retos-punto" hidden></span><span class="flecha">›</span></button>
     <button class="menu-item" data-v="juegos"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-trofeo"/></svg></span><span class="txt">Minijuegos<small>Tu mascota, la tienda y juegos</small></span><span class="punto" id="mascota-punto" hidden>!</span><span class="flecha">›</span></button>
     <div class="menu-grupo">Configuración</div>
     <button class="menu-item" data-v="configuracion"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-ajustes"/></svg></span><span class="txt">Configuración<small>Cuenta, privacidad, seguridad y sesión</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="diseno"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-paleta"/></svg></span><span class="txt">Mi diseño<small>Colores, fondo, estadio y menú</small></span><span class="flecha">›</span></button>
-    <button class="menu-item" data-v="avisos"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-campana"/></svg></span><span class="txt">Mis avisos<small>Notificaciones en tu celular o Telegram, y tu resumen diario</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="diseno"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-paleta"/></svg></span><span class="txt">Personalización<small>Colores, fondo, estadio y menú</small></span><span class="flecha">›</span></button>
+    <button class="menu-item" data-v="avisos"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-campana"/></svg></span><span class="txt">Notificaciones<small>Notificaciones en tu celular o Telegram, y tu resumen diario</small></span><span class="flecha">›</span></button>
     <button class="menu-item" type="button" id="menu-actualizar"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-refrescar"/></svg></span><span class="txt">Actualizar datos<small>Vuelve a cargar marcadores, registros e historias</small></span><span class="flecha">›</span></button>
     <div class="menu-grupo">Ayuda</div>
     <button class="menu-item" data-v="opiniones"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-editar"/></svg></span><span class="txt">Opiniones<small>Ideas, fallas y en qué van</small></span><span class="flecha">›</span></button>

@@ -12,7 +12,7 @@ import { isManagedAuthOperation, managedAuth, sameOriginJSON, webSession, writeS
 
 import { buscarLogo, sugerencias, equipoPorClave, proximos, PRINCIPALES, equiposDe, LIGAS_JUEGO } from "../lib/espn.js";
 import { datosLol } from "../lib/lol.js";
-import { opinion, avisarOpinion, avisarAutor, admin, setFormato, torneo } from "../lib/mas.js";
+import { opinion, avisarOpinion, avisarAutor, admin, amer, setFormato, torneo } from "../lib/mas.js";
 import { notif, notificar, TIPOS, pushPublicKey, textoResumen } from "../lib/push.js";
 import { mas, tg, textoReto, botonesReto, avisarRespuesta, agruparSenales, conv, avisarValor, sacarMomio, buscarSenal, veredicto, guru, jugar } from "../lib/mas.js";
 
@@ -275,6 +275,10 @@ export default async function handler(req, res) {
         return res.status(200).json(agruparSenales(await mas("lineas2", {})));
       // ---------- ¿Conviene? momios de Caliente/Draftea que captura cada quien, votos y análisis
       case "conviene": {
+        if (migration) {
+          const lineas = await mas("lineas2", {});
+          return res.status(200).json({ partidos: agruparSenales(lineas), cotizaciones: [], votos: [] });
+        }
         const [lineas, est] = await Promise.all([mas("lineas2", {}), conv("estado", { usuario })]);
         return res.status(200).json({ partidos: agruparSenales(lineas), ...est });
       }
@@ -306,9 +310,17 @@ export default async function handler(req, res) {
         if (!cuota) return res.status(400).json({ error: "Escribe también el momio, por ejemplo: Ravens -250" });
         const ops = buscarSenal(await mas("lineas2", {}), resto);
         if (!ops.length) return res.status(200).json({ cuota, ops: [] });
-        const casa = ["Caliente", "Draftea"].includes(d.casa) ? d.casa : null;
-        const salida = ops.map((o) => ({ evento: o.evento, mercado: o.mercado, seleccion: o.seleccion, partido: o.partido, deporte: o.deporte,
-          inicio: o.inicio, prob: o.prob, minima: Number(o.minima), pts: o.pts, ...veredicto(o.prob, Number(o.minima), cuota) }));
+        const casa = !migration && ["Caliente", "Draftea"].includes(d.casa) ? d.casa : null;
+        const salida = ops.map((o) => {
+          const minima = Number(o.minima);
+          const comparison = migration
+            ? { nivel:cuota >= minima ? "justa" : "cara", justa:1 / o.prob,
+                titulo:cuota >= minima ? "Igual o superior al umbral" : "Inferior al umbral",
+                detalle:"La comparación usa una estimación del modelo.", necesitas:"Umbral del modelo: " + amer(minima) }
+            : veredicto(o.prob, minima, cuota);
+          return { evento: o.evento, mercado: o.mercado, seleccion: o.seleccion, partido: o.partido, deporte: o.deporte,
+            inicio: o.inicio, prob: o.prob, minima, pts: o.pts, ...comparison };
+        });
         const claro = salida.length === 1 || salida[0].pts - salida[1].pts >= 0.3;
         if (claro && casa) {
           const o = salida[0];
