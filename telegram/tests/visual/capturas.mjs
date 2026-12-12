@@ -10,6 +10,11 @@ const salida = args.find(a => !a.startsWith("--")) || "capturas";
 const opt = (k, d) => (args.find(a => a.startsWith(`--${k}=`)) || "").split("=")[1] || d;
 const anchos = opt("anchos", "390").split(",").map(Number);
 const solo = opt("solo", "").split(",").filter(Boolean);
+// --formato=jpg reduce el peso para guardar capturas en docs/; --direccion=obsidian|editorial|atmosphere aplica una
+// propuesta de la galería creativa (tests/visual/galeria/direcciones.css), que no forma parte de la app.
+const formato = opt("formato", "png");
+const direccion = opt("direccion", "");
+const sufijo = opt("sufijo", "");
 await mkdir(salida, { recursive: true });
 
 const srv = await iniciar();
@@ -87,6 +92,13 @@ const ESCENAS = [
   ["tema-neon", "normal", { hash: "inicio", tema: { preset: "neon", acento: "#39ff14", modo: "oscuro", fondo: { tipo: "degradado" }, fuerza: 45 } }],
   ["tema-degradado", "normal", { hash: "comunidad", tema: { modo: "oscuro", acento: "#ff7a00", fondo: { tipo: "degradado" }, fuerza: 45 } }],
   ["tema-claro-comunidad", "normal", { hash: "comunidad", tema: { modo: "claro" } }],
+  // Comparación (antes · propuestas · después): mismos datos, tamaño y estado. Equipo favorito de prueba «Halcones».
+  ["cmp-inicio", "equipo", { hash: "inicio", completa: true }],
+  ["cmp-perfil", "equipo", { hash: "perfil", antes: social, completa: true }],
+  ["cmp-comunidad", "normal", { hash: "comunidad", antes: social }],
+  ["cmp-menu", "equipo", { hash: "inicio", accion: async p => { await p.click("#abrir-menu"); await p.waitForTimeout(500); } }],
+  ["cmp-deportes", "normal", { hash: "hoy" }],
+  ["cmp-claro", "equipo", { hash: "inicio", tema: { modo: "claro" } }],
   ["social-perfil", "equipo", { hash: "perfil", antes: social, completa: true }],
   ["social-comunidad", "normal", { hash: "comunidad", antes: social, completa: true }],
   ["social-claro", "equipo", { hash: "perfil", antes: social, tema: { modo: "claro" } }],
@@ -109,6 +121,14 @@ for (const ancho of anchos) {
     });
     const page = await context.newPage();
     if (o.antes) await o.antes(page);
+    if (direccion) await page.addInitScript(d => {
+      const marcar = () => { if (document.documentElement) document.documentElement.dataset.direccion = d; };
+      marcar();
+      document.addEventListener("DOMContentLoaded", () => {
+        marcar();
+        const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "/tests/visual/galeria/direcciones.css"; document.head.append(l);
+      });
+    }, direccion);
     page.on("pageerror", e => errores.push(`${nombre}@${ancho}: ${e.message}`));
     await page.addInitScript(([tok, sesion, t]) => {
       try {
@@ -126,7 +146,8 @@ for (const ancho of anchos) {
     await page.waitForTimeout(300);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (overflow > 1) errores.push(`${nombre}@${ancho}: desborde horizontal de ${overflow}px`);
-    await page.screenshot({ path: `${salida}/${nombre}-${ancho}.png`, fullPage: !!o.completa || ancho >= 1024 });
+    await page.screenshot({ path: `${salida}/${nombre}${sufijo}-${ancho}.${formato === "jpg" ? "jpg" : "png"}`, fullPage: !!o.completa || ancho >= 1024,
+      ...(formato === "jpg" ? { type: "jpeg", quality: 78 } : {}) });
     await context.close();
   }
 }
