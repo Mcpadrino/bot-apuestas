@@ -266,6 +266,28 @@
         <button class="primary" type="submit" id="p-btn">Publicar</button>
       </div>
     </form>
+    <section id="publicaciones-nexo" aria-labelledby="nx-posts-title" hidden>
+      <h3 class="nx-h cm-h" id="nx-posts-title">Publicaciones permanentes</h3>
+      <form class="composer" id="nx-posts-form" hidden>
+        <label for="nx-posts-texto" class="sr-only">Escribe tu publicación</label>
+        <textarea id="nx-posts-texto" maxlength="1000" rows="2" placeholder="Comparte tu análisis del partido"></textarea>
+        <label for="nx-posts-enlace" class="sr-only">Enlace</label>
+        <input id="nx-posts-enlace" type="url" inputmode="url" maxlength="500" placeholder="Enlace (https://…)" autocomplete="off">
+        <div class="cmp-barra">
+          <label for="nx-posts-visibilidad">Visibilidad</label>
+          <select id="nx-posts-visibilidad">
+            <option value="privada">Solo yo</option>
+            <option value="comunidad">Comunidad</option>
+          </select>
+          <button type="button" id="nx-posts-cancelar" hidden>Cancelar</button>
+          <button class="primary" type="submit" id="nx-posts-enviar">Publicar</button>
+        </div>
+      </form>
+      <p role="status" id="nx-posts-estado" hidden></p>
+      <div class="feed" id="nx-posts-lista"></div>
+      <button type="button" id="nx-posts-cargar" hidden>Cargar más</button>
+      <button type="button" id="nx-posts-recargar">Actualizar publicaciones</button>
+    </section>
     <h3 class="nx-h cm-h">Publicaciones recientes</h3>
     <div class="feed" id="feed"></div>
   </div>

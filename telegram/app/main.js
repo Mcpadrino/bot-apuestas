@@ -7,8 +7,10 @@ import { postImage, resetPostImages, showPostImage } from "./post-images.js";
 import { hiddenCard, orderedCards, relevantGames } from "./home.js";
 import { accessibleAccent, luminance as luz, mixColor as mezclar } from "./theme.js";
 import { themePatch } from "./personal-settings.js";
+import { mountPermanentPosts } from "./permanent-posts.js";
 
 const $ = id => document.getElementById(id);
+const permanentPosts = mountPermanentPosts($("publicaciones-nexo"), api);
 const fmt = n => (n < 0 ? "-$" : "$") + Math.abs(n).toFixed(2);
 const sign = n => (n > 0 ? "+" : "") + fmt(n);
 const clase = n => "num " + (n > 0 ? "pos" : n < 0 ? "neg" : "");
@@ -71,6 +73,7 @@ function mostrarLogin(msg) {
   $("menu-admin").hidden = true;
   window.__dueno = false;
   yo = perfil = null;
+  permanentPosts.reset();
   avatares = {};
   avataresT = 0; document.querySelectorAll(".vista").forEach(d => d.hidden = true);
   $("hz-global").hidden = true; hzAbierto = false;
@@ -825,6 +828,7 @@ const quedan = t => { const h = Math.max(0, Math.round((t - Date.now()) / 360000
 
 async function cargarFeed() {
   if (!token) return;
+  if (perfil?.publicaciones_permanentes) permanentPosts.open();
   await cargarAvatares();
   try { pintarFeed(await api("feed")); }
   catch (e) { if (e.auth) mostrarLogin(e.message); else estado(e.message || "No se pudo cargar la comunidad."); }
@@ -2313,6 +2317,7 @@ async function cargarPerfil() {
     const actual = await api("perfil");
     if (generacion !== sesionGeneracion) return;
     perfil = actual;
+    if (vista === "comunidad" && perfil?.publicaciones_permanentes) permanentPosts.open();
     temaSincronizado = { ...TEMA_BASE, ...perfil?.tema };
     if (perfil?.tema || Array.isArray(perfil?.capacidades_personales)) {
       tema = { ...temaSincronizado };

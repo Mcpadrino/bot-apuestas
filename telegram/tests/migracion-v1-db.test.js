@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { after, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
@@ -21,6 +22,8 @@ const media = (action, token, cambio, extras = {}) =>
   get("select public.nexo_fase5_medios($1,$2,$3) as value", [action, JSON.stringify({ token, cambio, ...extras }), snapshotSha]);
 const inbox = (action, token, data = {}) =>
   get("select public.nexo_fase5_avisos($1,$2,$3) as value", [action, JSON.stringify({ token, ...data }), snapshotSha]);
+const post = (action, token, data = {}) =>
+  get("select public.nexo_fase5_publicaciones($1,$2,$3) as value", [action, JSON.stringify({ token, ...data }), snapshotSha]);
 
 const preserved = () => get(`select jsonb_build_object(
   'usuarios',(select jsonb_agg(to_jsonb(x) order by chat_id) from public.usuarios x),
@@ -178,6 +181,45 @@ test("consulta aditiva conserva registros y permisos, vincula una identidad y re
   await db.exec(await readFile(new URL("fase5/desactivar-avisos.sql", root), "utf8"));
   await assert.rejects(inbox("bandeja_leer_todo", token), /deshabilitada/);
   assert.deepEqual(await inbox("bandeja_n", token), { n:0 });
+  await db.exec(await readFile(new URL("fase5/migrations/20261212062033_nexo_fase5_publicaciones.sql", root), "utf8"));
+  assert.equal(await get("select has_function_privilege('anon','public.nexo_fase5_publicaciones(text,jsonb,text)','EXECUTE') as value"), false);
+  assert.equal(await get("select has_table_privilege('service_role','privado.nexo_fase5_publicaciones','SELECT') as value"), false);
+  const draft = { id:randomUUID(), texto:"Un análisis", visibilidad:"privada" };
+  await assert.rejects(post("publicar_permanente", token, draft), /deshabilitada/);
+  await db.query(`insert into privado.nexo_fase5_permisos(auth_id, capacidad, activo)
+    select u, a, true from unnest(array[$1::uuid,$2::uuid]) u cross join
+      unnest(array['publicar_permanente','editar_publicacion','archivar_publicacion']) a`, [account, second]);
+  await assert.rejects(post("publicar_permanente", token, { ...draft, enlace:"javascript:alert(1)" }), /Publicación inválida/);
+  const ownerPost = { ...draft, auth_id:second, usuario:"legacy-2" };
+  for (let i = 0; i < 2; i++) assert.deepEqual(await post("publicar_permanente", token, ownerPost), { id:draft.id });
+  assert.deepEqual(await post("publicar_permanente", token, { ...draft, texto:"Otro texto" }), { conflicto:true });
+  assert.equal((await post("publicaciones_nexo", token)).lista.length, 1);
+  assert.deepEqual((await post("publicaciones_nexo", otherToken)).lista, []);
+  const editData = { ...draft, version:1, visibilidad:"comunidad", enlace:"https://example.test/noticia" };
+  assert.deepEqual(await post("editar_publicacion", otherToken, editData), { conflicto:true });
+  assert.deepEqual(await post("editar_publicacion", token, editData), { id:draft.id });
+  assert.deepEqual(await post("editar_publicacion", token, editData), { conflicto:true });
+  const visibleToOther = (await post("publicaciones_nexo", otherToken)).lista[0];
+  assert.equal(visibleToOther.id, draft.id);
+  assert.equal(visibleToOther.mio, false);
+  assert.equal(visibleToOther.auth_id, undefined);
+  assert.equal(visibleToOther.apuesta, undefined);
+  assert.deepEqual(await post("archivar_publicacion", otherToken, { id:draft.id, version:2 }), { conflicto:true });
+  for (let i = 0; i < 4; i++) await post("publicar_permanente", token, { ...draft, id:randomUUID() });
+  assert.deepEqual(await post("publicar_permanente", token, { ...draft, id:randomUUID() }), { limite:true });
+  await db.query(`insert into privado.nexo_fase5_publicaciones(id,autor,texto,visibilidad,creada)
+    select gen_random_uuid(),$1,'Página de prueba','comunidad','2026-01-02T01:01:01.234567Z'::timestamptz from generate_series(1,21)`, [account]);
+  const page = await post("publicaciones_nexo", otherToken);
+  const next = await post("publicaciones_nexo", otherToken, { cursor:page.siguiente });
+  assert.equal(page.lista.length, 20);
+  assert.equal(next.lista.length, 2);
+  assert.equal(new Set([...page.lista, ...next.lista].map(item => item.id)).size, 22);
+  assert.equal(next.siguiente, null);
+  assert.deepEqual(await post("archivar_publicacion", token, { id:draft.id, version:2 }), { id:draft.id });
+  assert.equal((await post("publicaciones_nexo", otherToken)).lista.some(item => item.id === draft.id), false);
+  assert.equal(await get("select count(*)::int as value from privado.nexo_fase5_publicaciones where archivada is not null"), 1);
+  await db.exec(await readFile(new URL("fase5/desactivar-publicaciones.sql", root), "utf8"));
+  await assert.rejects(post("publicar_permanente", token, draft), /deshabilitada/);
   assert.deepEqual(await personal("tema", token, { modo:"auto" }), { ok:true });
   await db.exec(await readFile(new URL("fase5/desactivar.sql", root), "utf8"));
   await assert.rejects(personal("tema", token, { modo:"auto" }), /deshabilitada/);

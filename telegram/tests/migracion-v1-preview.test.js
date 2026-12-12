@@ -57,6 +57,18 @@ before(() => {
       }
       return Response.json({}, { status:403 });
     }
+    if (fn === "nexo_fase5_publicaciones") {
+      assert.equal(data.p_respaldo, proof);
+      assert.equal(data.p_datos.token, token);
+      assert.equal(data.p_datos.usuario, undefined);
+      assert.equal(data.p_datos.auth_id, undefined);
+      if (data.p_accion === "publicaciones_nexo") return Response.json({ lista:[], siguiente:null, permisos:[] });
+      if (data.p_accion === "publicar_permanente") {
+        assert.equal(data.p_datos.enlace, "https://example.test/nota");
+        return Response.json({ id:data.p_datos.id });
+      }
+      return Response.json({}, { status:403 });
+    }
     if (fn === "nexo_fase5_personal") {
       assert.equal(data.p_respaldo, proof);
       assert.equal(data.p_datos.token, token);
@@ -220,6 +232,33 @@ test("los avisos requieren el Preview exacto y la autorización propia de cada e
     assert.match(marked.headers["Cache-Control"] || marked.headers["cache-control"], /no-store/);
   } finally {
     delete process.env.NEXO_FASE5_AVISOS;
+    delete process.env.NEXO_FASE5_PERSONAL;
+    process.env.VERCEL_GIT_COMMIT_REF = branch;
+  }
+});
+
+test("las publicaciones permanentes conservan la guardia del Preview y validan enlaces, cursor y propietario", async () => {
+  const branch = process.env.VERCEL_GIT_COMMIT_REF;
+  process.env.VERCEL_GIT_COMMIT_REF = FASE5_BRANCH;
+  process.env.NEXO_FASE5_PERSONAL = "1";
+  try {
+    assert.equal((await request(web, { op:"publicaciones_nexo" })).status,409);
+    process.env.NEXO_FASE5_PUBLICACIONES = "1";
+    assert.equal((await request(web, { op:"publicaciones_nexo", session:"" })).status,401);
+    assert.equal((await request(web, { op:"publicaciones_nexo", host:"otro.vercel.app" })).status,503);
+    assert.equal((await request(web, { op:"publicaciones_nexo", datos:{ cursor:{ id:"invalid" } } })).status,400);
+    const id = "e6af6d90-422d-4453-bddd-1c951d526b55";
+    const datos = { id, texto:"Texto de prueba", enlace:"https://example.test/nota", visibilidad:"privada" };
+    for (const enlace of ["javascript:alert(1)", "https://usuario@example.test/", "https:///example.test/"]) {
+      assert.equal((await request(web, { op:"publicar_permanente", datos:{ ...datos, enlace } })).status,400);
+    }
+    const post = await request(web, { op:"publicar_permanente", datos:{ ...datos, usuario:"otro", auth_id:"otra-uuid" } });
+    assert.equal(post.status,200);
+    assert.deepEqual(post.body,{ id });
+    assert.equal((await request(web, { op:"archivar_publicacion", datos:{id,version:1} })).status,403);
+    assert.equal((await request(web, { op:"publicar" })).status,409);
+  } finally {
+    delete process.env.NEXO_FASE5_PUBLICACIONES;
     delete process.env.NEXO_FASE5_PERSONAL;
     process.env.VERCEL_GIT_COMMIT_REF = branch;
   }

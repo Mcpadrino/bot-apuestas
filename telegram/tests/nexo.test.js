@@ -556,3 +556,59 @@ test("Fase 5 marca todos los avisos y conserva el historial y el contador si el 
     await context.close();
   }
 });
+
+test("Fase 5 permite crear, editar y archivar una publicación privada desde Comunidad", async () => {
+  const context = await browser.newContext({ ...devices["Pixel 7"] });
+  let item, archived = false;
+  try {
+    await context.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
+    const page = await context.newPage();
+    page.on("dialog", dialog => dialog.accept());
+    await page.route("**/api/web", async route => {
+      const { op, datos } = route.request().postDataJSON();
+      if (op === "nexo_config") return route.fulfill({ json:{ correo:true, disponible:true, solo_consulta:true } });
+      if (op === "perfil") return route.fulfill({ json:{ nombre:"Prueba", publicaciones_permanentes:true } });
+      if (op === "publicaciones_nexo") return route.fulfill({ json:{
+        lista:item && !archived ? [item] : [], siguiente:null,
+        permisos:["publicar_permanente", "editar_publicacion", "archivar_publicacion"],
+      } });
+      if (op === "publicar_permanente") {
+        assert.equal(datos.visibilidad, "privada");
+        item = { ...datos, version:1, creada:new Date().toISOString(), mio:true };
+        return route.fulfill({ json:{ id:item.id } });
+      }
+      if (op === "editar_publicacion") {
+        assert.equal(datos.version, 1);
+        item = { ...item, ...datos, version:2 };
+        return route.fulfill({ json:{ id:item.id } });
+      }
+      if (op === "archivar_publicacion") {
+        assert.equal(datos.version, 2);
+        archived = true;
+        return route.fulfill({ json:{ id:item.id } });
+      }
+      return route.continue();
+    });
+    await page.goto(url);
+    await page.locator("#l-user[type=email]").waitFor();
+    await page.fill("#l-user", "fixture@example.test");
+    await page.fill("#l-pass", "prueba123");
+    await page.click("#l-btn");
+    await page.click('[data-v2="comunidad"]');
+    await page.fill("#nx-posts-texto", "<img> Análisis privado");
+    await page.click("#nx-posts-enviar");
+    const card = page.locator("#nx-posts-lista article");
+    await card.waitFor();
+    assert.match(await card.textContent(), /<img> Análisis privado/);
+    assert.equal(await card.locator("img").count(), 0);
+    await card.getByRole("button", { name:"Editar" }).click();
+    await page.fill("#nx-posts-texto", "Análisis corregido");
+    await page.click("#nx-posts-enviar");
+    await card.getByText("Análisis corregido", { exact:true }).waitFor();
+    await card.getByRole("button", { name:"Archivar" }).click();
+    await page.locator("#nx-posts-lista .empty").waitFor();
+    assert.equal(archived, true);
+  } finally {
+    await context.close();
+  }
+});
