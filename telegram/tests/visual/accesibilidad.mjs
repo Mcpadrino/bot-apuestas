@@ -29,6 +29,8 @@ for (const vista of VISTAS) {
   await page.waitForTimeout(1300);
   const r = await page.evaluate(() => {
     const visible = e => { const b = e.getBoundingClientRect(), s = getComputedStyle(e); return b.width > 0 && b.height > 0 && s.visibility !== "hidden" && !e.closest("[hidden],[aria-hidden='true']"); };
+    // controles ocultos visualmente que solo aparecen con foco (p. ej. #refrescar en pantallas táctiles): no son objetivos táctiles
+    const soloFoco = e => { const s = getComputedStyle(e); return s.opacity === "0" && s.clipPath.startsWith("inset(50%"); };
     const nombre = e => (e.getAttribute("aria-label") || e.getAttribute("title") || e.textContent || "").trim()
       || (e.querySelector("img[alt]")?.alt || "").trim() || (e.labels && [...e.labels].map(l => l.textContent).join("").trim()) || "";
     const out = { sinNombre: [], sinAlt: [], pequenos: [] };
@@ -37,7 +39,7 @@ for (const vista of VISTAS) {
       const id = e.id ? "#" + e.id : e.tagName.toLowerCase() + "." + [...e.classList].join(".");
       if (!nombre(e) && !(e.tagName === "INPUT" && (e.placeholder || e.closest("label")))) out.sinNombre.push(id);
       const b = e.getBoundingClientRect();
-      if (e.matches("button, a[href], [role=tab]") && !e.closest("p, li, small") && (b.height < 32 || b.width < 32)) out.pequenos.push(`${id} ${Math.round(b.width)}×${Math.round(b.height)}`);
+      if (e.matches("button, a[href], [role=tab]") && !e.closest("p, li, small") && !soloFoco(e) && (b.height < 32 || b.width < 32)) out.pequenos.push(`${id} ${Math.round(b.width)}×${Math.round(b.height)}`);
     });
     document.querySelectorAll("img").forEach(i => { if (visible(i) && !i.hasAttribute("alt")) out.sinAlt.push(i.src.slice(0, 60)); });
     return out;
@@ -51,6 +53,10 @@ for (const vista of VISTAS) {
         return { id: e.id || e.textContent.trim().slice(0, 20), marca: (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== "none" }; });
       if (!f.marca) hallazgos.push(`teclado: foco sin marca visible en ${f.id}`);
     }
+    // Actualizar: oculto al tacto, pero con teclado debe aparecer completo al recibir foco
+    await page.focus("#refrescar");
+    const ref = await page.evaluate(() => { const b = document.getElementById("refrescar").getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; });
+    if (ref[0] < 40 || ref[1] < 40) hallazgos.push(`teclado: #refrescar no aparece al recibir foco (${ref.join("×")})`);
   }
   await context.close();
 }
