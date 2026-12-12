@@ -1,0 +1,151 @@
+/* Direcciones de Fase 6 sobre el shell Liquid definitivo. */
+:root[data-experiencia="obsidian"] {
+  --bg: #06080D; --surface: #0D1118; --surface-2: #131823;
+  --fg: #F2F5F9; --muted: #A2ADBE; --faint: #8B98AD;
+  --lq-amb-factor: .65;
+}
+:root[data-experiencia="obsidian"]:not([data-material="solido"]) {
+  --lq-ligero: rgb(16 20 28 / .73); --lq-profundo: rgb(9 11 17 / .86);
+  --lq-tinte: rgb(255 255 255 / .09); --lq-sat: 1.15; --lq-bright: .96;
+  --lq-borde-alto: rgb(255 255 255 / .22); --lq-borde-bajo: rgb(255 255 255 / .04);
+  --lq-reflejo: linear-gradient(180deg, rgb(255 255 255 / .07), transparent 40%);
+}
+[data-experiencia="obsidian"] .ini-portada { min-height: min(78svh, 560px); }
+[data-experiencia="obsidian"] .ini-portada::after {
+  background: linear-gradient(180deg, rgb(3 4 8 / .66), transparent 28%, rgb(6 8 13 / .53) 62%, var(--bg));
+}
+[data-experiencia="obsidian"] .ini-portada .ini-saludo {
+  font-size: clamp(3rem, 15vw, 4.6rem); line-height: .84; letter-spacing: -.02em;
+}
+[data-experiencia="obsidian"] .ini-portada .ini-dia { color: #E0E8EE; }
+[data-experiencia="obsidian"] .nav-ind::before {
+  background: rgb(255 255 255 / .08);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), inset 0 -2px 0 var(--nx-mint), 0 8px 22px -10px var(--nx-mint);
+}
+[data-experiencia="obsidian"] .nx-h { font-family: var(--font-display); font-size: 1.6rem; text-transform: uppercase; letter-spacing: .01em; }
+[data-experiencia="obsidian"] .nx-franja { background: #0B0F16; }
+[data-experiencia="obsidian"] .ini-equipo .ini-cuerpo { background: linear-gradient(150deg, #121722, #07090E); box-shadow: inset 4px 0 0 var(--h1, var(--accent)); }
+[data-experiencia="obsidian"] #nx-perfil-identidad:not(.con-portada) .pf-cab-portada {
+  background-image: radial-gradient(70% 60% at 85% 0%, rgb(255 255 255 / .08), transparent 70%), linear-gradient(180deg, #11161F, #06080D);
+}
+
+:root[data-experiencia="nexo-editorial"] {
+  --bg: #F6F4EF; --surface: #FFFFFF; --surface-2: #ECE9E2;
+  --fg: #111214; --muted: #5C5F66; --faint: #666971;
+  --logo-nexo: #0A7657;
+  --lq-amb-factor: .24;
+  --nx-editorial-foto: calc(var(--top-h) + env(safe-area-inset-top, 0px) + min(58vw, 355px));
+}
+:root[data-experiencia="nexo-editorial"]:not([data-material="solido"]) {
+  --lq-ligero: rgb(255 255 255 / .82); --lq-profundo: rgb(250 249 246 / .91);
+  --lq-tinte: rgb(17 18 20 / .9); --lq-borde-alto: white; --lq-borde-bajo: rgb(0 0 0 / .06);
+  --lq-reflejo: linear-gradient(180deg, rgb(255 255 255 / .7), transparent 50%);
+  --lq-interior: inset 0 1px 0 white, inset 0 0 0 .5px rgb(0 0 0 / .08);
+}
+[data-experiencia="nexo-editorial"] .ini-portada {
+  color: var(--fg); background: var(--bg); min-height: 0; align-items: start;
+  padding-top: calc(var(--nx-editorial-foto) + 12px); border-radius: 0;
+}
+[data-experiencia="nexo-editorial"] .ini-portada::before { background: var(--bg); }
+[data-experiencia="nexo-editorial"] .ini-portada::after {
+  background: linear-gradient(180deg, rgb(0 0 0 / .54), transparent 90%);
+  height: calc(var(--top-h) + 50px);
+}
+[data-experiencia="nexo-editorial"] .ini-foto { bottom: auto; height: var(--nx-editorial-foto); }
+[data-experiencia="nexo-editorial"] .ini-portada .ini-titulo { text-shadow: none; }
+[data-experiencia="nexo-editorial"] .ini-portada .ini-dia { color: #932A29; }
+[data-experiencia="nexo-editorial"] .ini-portada .ini-saludo,
+[data-experiencia="nexo-editorial"] #nx-perfil-identidad .pf-tj-nom {
+  color: var(--fg); font: 800 clamp(2rem, 9.8vw, 3rem)/.98 var(--font-head);
+  font-stretch: 125%; text-transform: none; letter-spacing: -.035em;
+}
+[data-experiencia="nexo-editorial"] .ini-portada-nota a { color: var(--fg); }
+[data-experiencia="nexo-editorial"] .ini-portada-nota small { color: var(--muted); }
+[data-experiencia="nexo-editorial"] .ini-portada-nota .nx-plate { color: white; }
+[data-experiencia="nexo-editorial"] .ini-portada-nota .nx-plate::before { background: var(--fg); }
+[data-experiencia="nexo-editorial"] #ini-editar { color: var(--fg); --lq-relleno: rgb(0 0 0 / .05); --lq-reflejo: none; }
+[data-experiencia="nexo-editorial"] .nx-h { font: 800 1.35rem/1 var(--font-head); font-stretch: 125%; letter-spacing: -.03em; border-top: 2px solid var(--fg); padding-top: 10px; }
+[data-experiencia="nexo-editorial"] .nx-franja { background: transparent; box-shadow: inset 0 1px 0 var(--fg), 0 1px 0 rgb(0 0 0 / .12); }
+[data-experiencia="nexo-editorial"] .nav-ind::before { background: var(--fg); box-shadow: none; }
+[data-experiencia="nexo-editorial"] #v2-nav button[aria-current="page"], [data-experiencia="nexo-editorial"] #v2-nav button[aria-current="page"] .ico { color: #fff; }
+[data-experiencia="nexo-editorial"] body:is([data-vista="inicio"], [data-vista="perfil"]):not(.nx-desplazado) .nx-top :is(.burger,.quien) {
+  color: #111214; background: rgb(250 249 246 / .92);
+}
+[data-experiencia="nexo-editorial"] .ini-equipo .ini-cuerpo { color: var(--fg); background: white; box-shadow: inset 0 3px 0 var(--h1, var(--accent)); }
+[data-experiencia="nexo-editorial"] .ini-equipo .ini-cuerpo::before { content: none; }
+[data-experiencia="nexo-editorial"] .ini-equipo .forma .G { background: var(--fg); color: white; }
+[data-experiencia="nexo-editorial"] .ini-equipo .forma .E { background: #E3E1DB; color: var(--fg); }
+[data-experiencia="nexo-editorial"] .ini-eq-prox { background: var(--surface-2); color: var(--fg); box-shadow: none; }
+[data-experiencia="nexo-editorial"] #nx-perfil-identidad:not(.con-portada) .pf-cab-portada {
+  background-image: linear-gradient(120deg, #E2DED4, var(--bg));
+}
+[data-experiencia="nexo-editorial"] #nx-perfil-identidad .pf-cab-editar { background: var(--fg); color: white; }
+[data-experiencia="nexo-editorial"] body.pf-ajeno #nx-social-resumen .msg::before { background: linear-gradient(180deg, #DDD7CA, var(--bg)); }
+
+:root[data-experiencia="atmosphere"] {
+  --nx-ambiente-club: var(--h1, #214976);
+  --nx-ambiente-fondo: var(--h3, #101E40);
+  --lq-amb-factor: 1.24;
+}
+:root[data-experiencia="atmosphere"][data-tono="oscuro"] {
+  --bg: color-mix(in srgb, var(--nx-ambiente-fondo) 48%, #04060B);
+  --surface: #0D1420; --surface-2: #182235; --fg: #F4F6FC; --muted: #ADB9CC; --faint: #9DAAC2;
+}
+:root[data-experiencia="atmosphere"][data-tono="oscuro"]:not([data-material="solido"]) {
+  --lq-ligero: color-mix(in srgb, var(--nx-ambiente-club) 33%, rgb(11 17 29 / .82));
+  --lq-profundo: color-mix(in srgb, var(--nx-ambiente-club) 40%, rgb(9 14 28 / .93));
+  --lq-borde-alto: color-mix(in srgb, var(--accent) 44%, #fff);
+}
+[data-experiencia="atmosphere"] .ini-portada { background: linear-gradient(155deg, var(--nx-ambiente-club), var(--nx-ambiente-fondo)); }
+[data-experiencia="atmosphere"] .ini-portada { min-height: min(70svh, 520px); }
+[data-experiencia="atmosphere"] .ini-franja, [data-experiencia="atmosphere"] .nx-franja {
+  box-shadow: 0 15px 34px -25px var(--nx-ambiente-club);
+}
+[data-experiencia="atmosphere"] .ini-portada::after {
+  background: linear-gradient(180deg, rgb(3 6 13 / .45), transparent 28%, rgb(4 7 14 / .61) 66%, #080B13 100%);
+}
+[data-experiencia="atmosphere"] .nav-ind::before {
+  background: linear-gradient(135deg, var(--h1, #193A65), var(--h2, #12223F));
+  box-shadow: inset 0 0 0 1px var(--lq-borde-alto), 0 6px 24px -8px var(--nx-ambiente-club);
+}
+[data-experiencia="atmosphere"] #v2-nav button[aria-current="page"],
+[data-experiencia="atmosphere"] #v2-nav button[aria-current="page"] .ico { color: #fff; }
+[data-experiencia="atmosphere"] #nx-perfil-identidad:not(.con-portada) .pf-cab-portada::before { opacity: .28; background-size: 67% auto; }
+[data-experiencia="atmosphere"] body.pf-ajeno #nx-social-resumen .msg::before { background: linear-gradient(180deg, var(--nx-ambiente-fondo), var(--bg)); }
+[data-experiencia="atmosphere"] .ini-equipo .ini-cuerpo { box-shadow: var(--lq-interior), 0 18px 34px -16px var(--nx-ambiente-club); }
+
+:root[data-experiencia]:is(.fx-sin-transparencia, [data-material="solido"]) {
+  --lq-ligero: var(--surface);
+  --lq-profundo: var(--surface);
+  --lq-reflejo: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-experiencia] {
+    --lq-ligero: var(--surface);
+    --lq-profundo: var(--surface);
+    --lq-reflejo: none;
+  }
+  [data-experiencia] .nx-ambiente { display: none; }
+}
+
+/* Miniaturas de composición con los mismos contrastes y proporciones. */
+.nx-experiencias { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.nx-direccion { min-width: 0; width: 100%; text-align: start; display: grid; grid-template-columns: 1fr; align-content: start; }
+.nx-direccion .pv-txt { min-width: 0; overflow-wrap: anywhere; }
+.nx-mini { position: relative; overflow: hidden; height: clamp(56px, 22vw, 114px); border-radius: 10px; isolation: isolate; background: var(--mini-bg, #101926); }
+.nx-mini i { position: absolute; display: block; }
+.nx-mini-foto { inset: 0 0 31%; background: radial-gradient(65% 95% at 64% 23%, var(--mini-brillo, #32618A), transparent 80%), linear-gradient(155deg, #112746, var(--mini-bg, #111C2A)); }
+.nx-mini-titular { left: 9%; top: 41%; width: 51%; height: 9%; background: var(--mini-fg, #EAF2FA); box-shadow: 0 10px 0 -2px var(--mini-fg, #EAF2FA); }
+.nx-mini-seccion { left: 9%; right: 9%; bottom: 23%; height: 1px; background: var(--mini-fg, #EAF2FA); opacity: .55; }
+.nx-mini-nav { inset: auto 12% 7%; border-radius: 8px; height: 11%; background: var(--mini-capsula, #263851); border-bottom: 1px solid var(--mini-filo, #65D7AB); }
+[data-direccion="obsidian"] { --mini-bg:#06080D; --mini-brillo:#243A52; --mini-capsula:#121823; --mini-filo:#78E3BA; }
+[data-direccion="obsidian"] .nx-mini-titular { height: 14%; width: 43%; }
+[data-direccion="nexo-editorial"] { --mini-bg:#F6F4EF; --mini-fg:#111214; --mini-capsula:#E3E0D7; --mini-filo:#111214; }
+[data-direccion="nexo-editorial"] .nx-mini-foto { bottom: 54%; }
+[data-direccion="nexo-editorial"] .nx-mini-titular { top: 49%; width: 62%; height: 7%; }
+[data-direccion="atmosphere"] { --mini-bg:var(--h3, #111D39); --mini-brillo:var(--h1, #335991); --mini-capsula:var(--h2, #1E386B); --mini-filo:#A8C3ED; }
+[data-direccion="atmosphere"] .nx-mini-foto { bottom: 13%; }
+[data-direccion="atmosphere"] .nx-mini-nav { inset-inline: 23%; }
+.ds-material { display: block; margin-block: 12px; }
+#ds-experiencia-restaurar { margin-top: 8px; }
+#ds-efectos-cuenta[hidden], #ds-modo-fijo[hidden] { display: none; }

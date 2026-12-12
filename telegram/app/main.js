@@ -10,7 +10,7 @@ import { themePatch } from "./personal-settings.js";
 import { mountPermanentPosts } from "./permanent-posts.js";
 import { mountReports, mountSocial } from "./social.js";
 import { mountLiquid, transition } from "./liquid.js";
-import { AMBIENTES, FX, NIVELES, animacionesActivas, ajustarConPerfil, aplicarExperiencia, decidirExperiencia, elegirExperiencia, guardar as guardarExperiencia, leer as leerExperiencia } from "./experiencia.js";
+import { AMBIENTES, FX, NIVELES, animacionesActivas, ajustarConPerfil, aplicarExperiencia, cargarExperienciaCuenta, decidirExperiencia, elegirExperiencia, guardar as guardarExperiencia, leer as leerExperiencia, paraCuenta as experienciaParaCuenta, tonoForzado } from "./experiencia.js";
 
 const $ = id => document.getElementById(id);
 const socialReports = mountReports($("nx-social-reporte"), api);
@@ -93,6 +93,8 @@ function mostrarLogin(msg) {
   $("menu-admin").hidden = true;
   window.__dueno = false;
   yo = perfil = null;
+  cargarExperienciaCuenta(null);
+  experienciaAnterior = null;
   permanentPosts.reset();
   permanentPosts.configure(false);
   social.reset();
@@ -2471,6 +2473,7 @@ function aplicarTema() {
 async function cargarPerfil() {
   try {
     const generacion = sesionGeneracion;
+    const revisionVisual = revisionExperiencia;
     const actual = await api("perfil");
     if (generacion !== sesionGeneracion) return;
     const socialPreviouslyEnabled = perfil?.social;
@@ -2481,7 +2484,10 @@ async function cargarPerfil() {
     if (vista === "perfil" && perfil?.social) social.enter();
     if (vista === "comunidad" && perfil?.publicaciones_permanentes) permanentPosts.open();
     temaSincronizado = { ...TEMA_BASE, ...perfil?.tema };
-    ajustarConPerfil(perfil?.tema);
+    if (revisionVisual === revisionExperiencia && !guardadosExperiencia) {
+      cargarExperienciaCuenta(perfil?.experiencia_visual);
+      ajustarConPerfil(perfil?.tema);
+    }
     if (perfil?.tema || Array.isArray(perfil?.capacidades_personales)) {
       tema = { ...temaSincronizado };
       try { localStorage.setItem("mi-tema", JSON.stringify(tema)); } catch (e) {}
@@ -5420,7 +5426,7 @@ const COLORES = ["#39c08c", "#0d7a57", "#1e88e5", "#5b6cff", "#8e44ad", "#e0567a
 // pv = colores de la vista previa (fondo, superficie, texto, acento).
 const PRESETS = {
   original: { n: "Nexo Original", d: "Grafito y menta", acento: null, modo: "auto", fondo: { tipo: "ninguno" }, pv: ["#0B1220", "#141C2B", "#EAF0F6", "#33D1A0"] },
-  editorial: { n: "Editorial", d: "Papel claro y tinta", acento: "#2156E0", modo: "claro", fondo: { tipo: "ninguno" }, pv: ["#F2F4F7", "#FFFFFF", "#0B1220", "#2156E0"] },
+  editorial: { n: "Editorial histórico", d: "Papel claro y tinta", acento: "#2156E0", modo: "claro", fondo: { tipo: "ninguno" }, pv: ["#F2F4F7", "#FFFFFF", "#0B1220", "#2156E0"] },
   estadio: { n: "Estadio", d: "Foto de tu estadio de fondo", acento: null, modo: "oscuro", fondo: { tipo: "club" }, fuerza: 40, pv: ["#0E1B2C", "#16263B", "#EAF0F6", "#33D1A0"], foto: true },
   minimal: { n: "Minimal", d: "Sin color, solo lo esencial", acento: "#5B6B82", modo: "auto", fondo: { tipo: "ninguno" }, pv: ["#F6F8FB", "#FFFFFF", "#141C2B", "#5B6B82"] },
   neon: { n: "Neón", d: "Noche y verde eléctrico", acento: "#39ff14", modo: "oscuro", fondo: { tipo: "degradado" }, fuerza: 45, pv: ["#0A0D1A", "#121733", "#EAF0F6", "#39FF14"] },
@@ -5432,6 +5438,50 @@ const ESTILOS = { clasico: { barra: null }, libreta: { barra: "#F6F8FB" }, estad
 let guardarTimer = null;
 let temaSincronizado = { ...TEMA_BASE };
 let colaTema = Promise.resolve();
+let experienciaAnterior = null, revisionExperiencia = 0, guardadosExperiencia = 0;
+let colaExperiencia = Promise.resolve();
+function guardarExperienciaEnCuenta() {
+  const aviso = $("ds-experiencia-estado");
+  const valor = experienciaParaCuenta();
+  if (!perfil?.experiencia_sincronizable || !valor) {
+    aviso.textContent = "Guardado en este dispositivo.";
+    return;
+  }
+  const generacion = sesionGeneracion, revision = revisionExperiencia;
+  aviso.textContent = "Sincronizando…";
+  guardadosExperiencia++;
+  colaExperiencia = colaExperiencia.then(async () => {
+    if (generacion !== sesionGeneracion) return;
+    try {
+      const respuesta = await api("experiencia", { experiencia:valor });
+      if (generacion === sesionGeneracion && revision === revisionExperiencia) {
+        perfil.experiencia_visual = respuesta.experiencia_visual;
+        aviso.textContent = "Guardado en tu cuenta.";
+      }
+    } catch {
+      if (generacion === sesionGeneracion && revision === revisionExperiencia) aviso.textContent = "Guardado en este dispositivo. La sincronización falló.";
+    }
+  }).finally(() => guardadosExperiencia--);
+}
+
+function cambiarPreferenciaVisual(cambio, sincronizar = true) {
+  revisionExperiencia++;
+  guardarExperiencia(cambio);
+  aplicarDiseno();
+  pintarExperiencia();
+  if (sincronizar) guardarExperienciaEnCuenta();
+}
+
+function seleccionarExperiencia(id) {
+  const anterior = leerExperiencia().experiencia;
+  if (anterior === id) return;
+  experienciaAnterior = anterior;
+  revisionExperiencia++;
+  elegirExperiencia(id);
+  aplicarDiseno();
+  guardarExperienciaEnCuenta();
+  pintarDiseno();
+}
 function guardarTema() {
   try { localStorage.setItem("mi-tema", JSON.stringify(tema)); } catch (e) {}
   clearTimeout(guardarTimer);
@@ -5464,8 +5514,11 @@ function aplicarDiseno() {
   // modo claro / oscuro
   if (tema.modo === "claro") raiz.dataset.theme = "light"; else if (tema.modo === "oscuro") raiz.dataset.theme = "dark"; else delete raiz.dataset.theme;
   // estilo de la app: libreta / estadio / estampas traen sus propios colores, letras y fondo
-  const estilo = ESTILOS[tema.estilo] ? tema.estilo : "clasico";
+  const usarEstilo = leerExperiencia().experiencia === "propia";
+  const estilo = usarEstilo && ESTILOS[tema.estilo] ? tema.estilo : "clasico";
   if (estilo === "clasico") delete raiz.dataset.estilo; else { raiz.dataset.estilo = estilo; raiz.dataset.theme = estilo === "estadio" ? "dark" : "light"; }
+  const tono = tonoForzado(tema.modo);
+  if (tono) raiz.dataset.theme = tono;
   // color principal (si eligió uno, gana sobre el del equipo favorito)
   aplicarTema();
   aplicarExperiencia({ tema, intensidad: perfil?.equipo_fav?.intensidad, oscuro: oscuro() });
@@ -5537,17 +5590,56 @@ const NOTA_FX = {
   completo: "Todo el material Liquid, incluida la refracción del borde en los navegadores que la admiten.",
   medida: "Ajustado a tu medida.",
 };
+const DIRECCIONES = [
+  ["liquid", "Nexo Liquid", "Cristal, refracción y luz graduable"],
+  ["obsidian", "Nexo Obsidian", "Fotografía protagonista y grafito ahumado"],
+  ["nexo-editorial", "Nexo Editorial", "Fotografía a página completa, papel cálido y tinta"],
+  ["atmosphere", "Nexo Atmosphere", "Portadas inmersivas y la luz de tu equipo"],
+];
+for (const [id, nombre, detalle] of DIRECCIONES) {
+  const boton = el("button", "preset nx-direccion");
+  boton.type = "button";
+  boton.dataset.direccion = id;
+  const muestra = el("span", "nx-mini");
+  muestra.setAttribute("aria-hidden", "true");
+  for (const parte of ["foto", "titular", "seccion", "nav"]) muestra.append(el("i", "nx-mini-" + parte));
+  const texto = el("span", "pv-txt");
+  texto.append(el("b", "", nombre), el("small", "", detalle));
+  boton.append(muestra, texto);
+  boton.onclick = () => seleccionarExperiencia(id);
+  // La tarjeta se mantiene montada para conservar el foco al aplicar el estilo.
+  $("ds-direcciones").append(boton);
+}
+$("ds-experiencia-restaurar").onclick = () => {
+  if (!experienciaAnterior) return;
+  const anterior = experienciaAnterior;
+  seleccionarExperiencia(anterior);
+  experienciaAnterior = null;
+  pintarExperiencia();
+};
 function pintarExperiencia() {
   const x = leerExperiencia();
+  document.querySelectorAll("#ds-direcciones [data-direccion]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.direccion === x.experiencia)));
+  $("ds-experiencia-restaurar").hidden = !experienciaAnterior;
+  $("ds-material").value = x.material;
+  $("ds-material").onchange = e => cambiarPreferenciaVisual({ material:e.currentTarget.value });
+  const sincronizable = Boolean(perfil?.experiencia_sincronizable);
+  $("ds-efectos-cuenta").hidden = !sincronizable;
+  $("ds-sincronizar-efectos").checked = x.sincronizarEfectos === true;
+  $("ds-sincronizar-efectos").disabled = x.origen !== "usuario";
+  $("ds-sincronizar-efectos").onchange = e => cambiarPreferenciaVisual({ sincronizarEfectos:e.currentTarget.checked });
+  $("ds-experiencia-alcance").textContent = sincronizable
+    ? "La experiencia elegida, el material y la luz se guardan en tu cuenta. Los efectos se ajustan por dispositivo."
+    : "La experiencia, el material, los efectos y la luz se guardan en este dispositivo.";
   document.querySelectorAll("#ds-fx [data-fx]").forEach(b => {
     b.setAttribute("aria-pressed", String(x.nivel === b.dataset.fx));
-    b.onclick = () => { guardarExperiencia({ nivel: b.dataset.fx, fx: NIVELES[b.dataset.fx] }); aplicarDiseno(); pintarExperiencia(); };
+    b.onclick = () => cambiarPreferenciaVisual({ nivel:b.dataset.fx, fx:NIVELES[b.dataset.fx] }, x.sincronizarEfectos === true);
   });
   document.querySelectorAll("#ds-fx-ajustes [data-fx-k]").forEach(i => {
     const k = i.dataset.fxK;
     i.checked = Boolean(x.fx[k]);
     i.disabled = k === "desenfoque" && !x.fx.transparencia;
-    i.onchange = () => { guardarExperiencia({ nivel: "medida", fx: { [k]: i.checked } }); aplicarDiseno(); pintarExperiencia(); };
+    i.onchange = () => cambiarPreferenciaVisual({ nivel:"medida", fx:{ [k]:i.checked } }, x.sincronizarEfectos === true);
   });
   $("ds-fx-nota").textContent = NOTA_FX[x.nivel] || "";
   const actual = document.documentElement.dataset.ambiente;
@@ -5557,7 +5649,7 @@ function pintarExperiencia() {
       const cambio = { ambiente: b.dataset.amb };
       // elegir una intensidad con la iluminación apagada la vuelve a encender
       if (b.dataset.amb !== "off" && !x.fx.iluminacion) Object.assign(cambio, { nivel: "medida", fx: { iluminacion: true } });
-      guardarExperiencia(cambio); aplicarDiseno(); pintarExperiencia();
+      cambiarPreferenciaVisual(cambio);
     };
   });
   $("ds-ambiente-nota").textContent = perfil?.equipo_fav
@@ -5565,29 +5657,17 @@ function pintarExperiencia() {
     : "Sin equipo favorito, la luz usa los colores de Nexo. Elige tu equipo en Mi equipo.";
 }
 async function pintarDiseno() {
+  const historico = leerExperiencia().experiencia === "propia";
   // estilo de la app
   document.querySelectorAll("#ds-estilos [data-estilo]").forEach(b => {
-    b.setAttribute("aria-pressed", String((tema.estilo || "clasico") === b.dataset.estilo));
-    b.onclick = () => { tema.estilo = b.dataset.estilo; elegirExperiencia("propia"); aplicarDiseno(); guardarTema(); pintarDiseno(); };
+    b.setAttribute("aria-pressed", String(historico && (tema.estilo || "clasico") === b.dataset.estilo));
+    b.onclick = () => { tema.estilo = b.dataset.estilo; seleccionarExperiencia("propia"); aplicarDiseno(); guardarTema(); pintarDiseno(); };
   });
   pintarExperiencia();
   // estilos listos
   const pr = $("ds-presets"); pr.innerHTML = "";
-  const liquidActivo = leerExperiencia().experiencia === "liquid";
-  // Nexo Liquid: estilo principal. Se guarda en este dispositivo; el tema sincronizado queda en valores que el servidor ya acepta.
-  const lq = el("button", "preset preset-liquid"); lq.type = "button"; lq.setAttribute("aria-pressed", String(liquidActivo));
-  const lqPv = el("span", "pv pv-liquid"); lqPv.setAttribute("aria-hidden", "true");
-  lqPv.append(el("i", "pv-barra"), el("i", "pv-ficha"), el("i", "pv-linea"), el("i", "pv-linea corta"), el("i", "pv-boton"));
-  const lqTx = el("span", "pv-txt"); lqTx.append(el("b", "", "Nexo Liquid"), el("small", "", "Cristal, profundidad y la luz de tu equipo"));
-  lq.append(lqPv, lqTx);
-  lq.onclick = () => {
-    elegirExperiencia("liquid");
-    tema = { ...tema, estilo: "clasico", preset: "original", acento: null, modo: "auto", fondo: { tipo: "ninguno" } };
-    aplicarDiseno(); guardarTema(); pintarDiseno();
-  };
-  pr.append(lq);
   Object.entries(PRESETS).forEach(([k, p]) => {
-    const b = el("button", "preset"); b.type = "button"; b.setAttribute("aria-pressed", String(!liquidActivo && tema.preset === k));
+    const b = el("button", "preset"); b.type = "button"; b.setAttribute("aria-pressed", String(historico && tema.preset === k));
     // vista previa real en miniatura: barra, ficha de marcador y líneas de texto con los colores del estilo
     const [bg, sup, fg, acc] = p.pv, pv = el("span", "pv" + (p.foto ? " pv-foto" : "")); pv.setAttribute("aria-hidden", "true");
     pv.style.cssText = `--pv-bg:${bg};--pv-sup:${sup};--pv-fg:${fg};--pv-acc:${acc}`;
@@ -5595,13 +5675,23 @@ async function pintarDiseno() {
     const tx = el("span", "pv-txt"); tx.append(el("b", "", p.n), el("small", "", p.d));
     b.append(pv, tx);
     b.onclick = async () => {
-      elegirExperiencia("propia");
       tema = { ...tema, preset: k, acento: p.acento, modo: p.modo, fuerza: p.fuerza || 35 };
       if (p.fondo.tipo === "club") { await elegirFondo("club"); tema.preset = k; } else tema.fondo = { ...p.fondo };
+      tema.estilo = "clasico";
+      seleccionarExperiencia("propia");
       aplicarDiseno(); guardarTema(); pintarDiseno();
     };
     pr.append(b);
   });
+  const propio = el("button", "preset");
+  propio.type = "button";
+  propio.setAttribute("aria-pressed", String(historico && tema.preset === "propio"));
+  propio.append(el("b", "", "Personalizado"));
+  propio.onclick = () => {
+    tema = { ...tema, estilo:"clasico", preset:"propio" };
+    seleccionarExperiencia("propia"); aplicarDiseno(); guardarTema(); pintarDiseno();
+  };
+  pr.append(propio);
   // colores
   const sw = $("ds-colores"); sw.innerHTML = "";
   const auto = el("button", "sw-equipo"); auto.append(iconoSvg("escudo")); auto.type = "button"; auto.title = "Color de mi equipo"; auto.setAttribute("aria-label", "Color de mi equipo"); auto.style.background = "var(--bg)";
@@ -5612,7 +5702,12 @@ async function pintarDiseno() {
   const libre = el("input"); libre.type = "color"; libre.value = tema.acento || "#39c08c"; libre.setAttribute("aria-label", "Otro color");
   libre.oninput = () => { tema.acento = libre.value; tema.preset = "propio"; aplicarDiseno(); guardarTema(); }; sw.append(libre);
   // modo, letra, esquinas
+  const direccion = leerExperiencia().experiencia;
+  const tonoFijo = ["obsidian", "nexo-editorial"].includes(direccion);
+  $("ds-modo-fijo").hidden = !tonoFijo;
+  $("ds-modo-fijo").textContent = direccion === "obsidian" ? "Obsidian usa su tono oscuro. Tu modo preferido se conserva." : "Nexo Editorial usa su tono claro. Tu modo preferido se conserva.";
   document.querySelectorAll("#ds-modo [data-m]").forEach(b => { b.setAttribute("aria-selected", String(b.dataset.m === tema.modo));
+    b.disabled = tonoFijo;
     b.onclick = () => { tema.modo = b.dataset.m; aplicarDiseno(); guardarTema(); pintarDiseno(); }; });
   document.querySelectorAll("#ds-letra [data-l]").forEach(b => { b.setAttribute("aria-selected", String(b.dataset.l === tema.letra));
     b.onclick = () => { tema.letra = b.dataset.l; aplicarDiseno(); guardarTema(); pintarDiseno(); }; });

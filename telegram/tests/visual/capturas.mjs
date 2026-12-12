@@ -14,8 +14,10 @@ const solo = opt("solo", "").split(",").filter(Boolean);
 // propuesta de la galería creativa (tests/visual/galeria/direcciones.css), que no forma parte de la app.
 const formato = opt("formato", "png");
 const direccion = opt("direccion", "");
+const experiencia = opt("experiencia", "");
+const comprobar = args.includes("--comprobar");
 const sufijo = opt("sufijo", "");
-await mkdir(salida, { recursive: true });
+if (!comprobar) await mkdir(salida, { recursive: true });
 
 const srv = await iniciar();
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined });
@@ -109,6 +111,7 @@ const ESCENAS = [
   ["cmp-comunidad", "normal", { hash: "comunidad", antes: social }],
   ["cmp-menu", "equipo", { hash: "inicio", accion: async p => { await p.click("#abrir-menu"); await p.waitForTimeout(500); } }],
   ["cmp-deportes", "normal", { hash: "hoy" }],
+  ["cmp-personalizacion", "equipo", { hash: "diseno" }],
   ["cmp-claro", "equipo", { hash: "inicio", tema: { modo: "claro" } }],
   ["social-perfil", "equipo", { hash: "perfil", antes: social, completa: true }],
   ["social-comunidad", "normal", { hash: "comunidad", antes: social, completa: true }],
@@ -152,7 +155,8 @@ for (const ancho of anchos) {
         if (t) localStorage.setItem("mi-tema", JSON.stringify(t));
         if (exp) localStorage.setItem("nexo-experiencia", JSON.stringify(exp));
       } catch {}
-    }, [TOKEN, o.sesion !== false, o.tema || null, o.experiencia === undefined ? { experiencia: "liquid", origen: "usuario", nivel: "completo" } : o.experiencia]);
+    }, [TOKEN, o.sesion !== false, o.tema || null, o.experiencia === undefined
+      ? { v:2, experiencia: experiencia || "liquid", origen: "usuario", nivel: "completo" } : o.experiencia]);
     await page.goto(srv.url + "/#" + (o.hash || ""));
     await page.waitForTimeout(1200);
     // cerrar recordatorios ajenos a la escena (tour, momio)
@@ -161,11 +165,15 @@ for (const ancho of anchos) {
     await page.waitForTimeout(300);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (overflow > 1) errores.push(`${nombre}@${ancho}: desborde horizontal de ${overflow}px`);
-    await page.screenshot({ path: `${salida}/${nombre}${sufijo}-${ancho}.${formato === "jpg" ? "jpg" : "png"}`, fullPage: !!o.completa || ancho >= 1024,
-      ...(formato === "jpg" ? { type: "jpeg", quality: 78 } : {}) });
+    if (experiencia && await page.locator("html").getAttribute("data-experiencia") !== experiencia) {
+      errores.push(`${nombre}@${ancho}: la experiencia activa no coincide`);
+    }
+    if (!comprobar) await page.screenshot({ path: `${salida}/${nombre}${sufijo}-${ancho}.${formato === "jpg" ? "jpg" : "png"}`,
+      fullPage: !!o.completa || ancho >= 1024, ...(formato === "jpg" ? { type: "jpeg", quality: 78 } : {}) });
     await context.close();
   }
 }
 await browser.close();
 await srv.cerrar();
 console.log(errores.length ? "Observaciones:\n" + errores.join("\n") : "Sin errores de página ni desbordes.");
+if (errores.length && args.includes("--estricto")) process.exitCode = 1;

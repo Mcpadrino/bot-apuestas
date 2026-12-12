@@ -8,6 +8,7 @@ import { iniciar, crearEscenario, rutaExterna, TOKEN, FIXTURE_HOST } from "./fix
 const srv = await iniciar();
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined });
 const hallazgos = [];
+const experiencia = process.argv.find(x => x.startsWith("--experiencia="))?.split("=")[1];
 const VISTAS = ["login", "inicio", "hoy", "comunidad", "resultados", "perfil", "laboratorio", "diseno", "avisos", "configuracion", "melate", "progol"];
 
 for (const vista of VISTAS) {
@@ -21,10 +22,11 @@ for (const vista of VISTAS) {
     return r.abort();
   });
   const page = await context.newPage();
-  await page.addInitScript(([tok, sesion]) => {
+  await page.addInitScript(([tok, sesion, direccion]) => {
     if (sesion) localStorage.setItem("bitacora-token", tok);
     localStorage.setItem("inst-no", "1"); localStorage.setItem("tour-visto", "1");
-  }, [TOKEN, vista !== "login"]);
+    if (direccion) localStorage.setItem("nexo-experiencia", JSON.stringify({ v:2, experiencia:direccion, origen:"usuario", nivel:"completo" }));
+  }, [TOKEN, vista !== "login", experiencia]);
   await page.goto(srv.url + "/#" + (vista === "login" ? "" : vista));
   await page.waitForTimeout(1300);
   const r = await page.evaluate(() => {
@@ -33,7 +35,24 @@ for (const vista of VISTAS) {
     const soloFoco = e => { const s = getComputedStyle(e); return s.opacity === "0" && s.clipPath.startsWith("inset(50%"); };
     const nombre = e => (e.getAttribute("aria-label") || e.getAttribute("title") || e.textContent || "").trim()
       || (e.querySelector("img[alt]")?.alt || "").trim() || (e.labels && [...e.labels].map(l => l.textContent).join("").trim()) || "";
-    const out = { sinNombre: [], sinAlt: [], pequenos: [] };
+    const out = { sinNombre: [], sinAlt: [], pequenos: [], contraste: [] };
+    const raiz = getComputedStyle(document.documentElement);
+    const contexto = Object.assign(document.createElement("canvas"), { width:1, height:1 }).getContext("2d");
+    function luminancia(color) {
+      contexto.clearRect(0,0,1,1);
+      contexto.fillStyle = color;
+      contexto.fillRect(0,0,1,1);
+      const canales = [...contexto.getImageData(0,0,1,1).data].slice(0,3).map(x => {
+        const c = x / 255;
+        return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+      });
+      return canales[0] * .2126 + canales[1] * .7152 + canales[2] * .0722;
+    }
+    for (const [fondo,texto] of [["--bg","--fg"],["--surface","--muted"]]) {
+      const a = luminancia(raiz.getPropertyValue(fondo).trim()), b = luminancia(raiz.getPropertyValue(texto).trim());
+      const ratio = (Math.max(a,b) + .05) / (Math.min(a,b) + .05);
+      if (ratio < 4.5) out.contraste.push(`${texto} sobre ${fondo} ${ratio.toFixed(2)}:1`);
+    }
     document.querySelectorAll("button, a[href], input:not([type=hidden]), select, textarea, [role=tab]").forEach(e => {
       if (!visible(e)) return;
       const id = e.id ? "#" + e.id : e.tagName.toLowerCase() + "." + [...e.classList].join(".");
@@ -63,3 +82,4 @@ for (const vista of VISTAS) {
 await browser.close();
 await srv.cerrar();
 console.log(hallazgos.length ? "Hallazgos:\n" + hallazgos.join("\n") : "Sin hallazgos de accesibilidad.");
+if (hallazgos.length && process.argv.includes("--estricto")) process.exitCode = 1;

@@ -15,6 +15,7 @@ import { iniciar, crearEscenario, rutaExterna, TOKEN, FIXTURE_HOST } from "./fix
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.find(a => a.startsWith(`--${k}=`)) || "").split("=")[1] || d;
 const etiqueta = opt("etiqueta", "medicion"), salidaJson = opt("json", "");
+const direccion = opt("experiencia", "liquid");
 const REPETICIONES = Number(opt("repeticiones", "3"));
 
 const srv = await iniciar();
@@ -38,7 +39,7 @@ async function medir({ lenta = false, cpu = 1, experiencia = null }) {
     localStorage.setItem("nexo-experiencia", JSON.stringify(exp || { experiencia: "liquid", origen: "usuario", nivel: "completo" }));
     window.__lcp = 0;
     new PerformanceObserver(l => { for (const e of l.getEntries()) window.__lcp = e.startTime; }).observe({ type: "largest-contentful-paint", buffered: true });
-  }, [TOKEN, experiencia]);
+  }, [TOKEN, experiencia || { v:2, experiencia:direccion, origen:"usuario", nivel:"completo" }]);
   const cdp = await context.newCDPSession(page);
   await cdp.send("Network.enable");
   await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
@@ -85,15 +86,30 @@ async function medir({ lenta = false, cpu = 1, experiencia = null }) {
   const m1 = await met();
   const ms = k => +(((m1[k] || 0) - (m0[k] || 0)) * 1000).toFixed(1);
   scroll.hilo = { estilo: ms("RecalcStyleDuration"), maquetacion: ms("LayoutDuration"), script: ms("ScriptDuration"), tareas: ms("TaskDuration") };
+  async function cuanto(selector, espera) {
+    const inicio = Date.now();
+    await page.evaluate(css => document.querySelector(css).click(), selector);
+    await page.waitForSelector(espera, { state:"visible" });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    return Date.now() - inicio;
+  }
+  const menu = await cuanto("#abrir-menu", "#menu:not([aria-hidden='true'])");
+  await page.evaluate(() => document.querySelector("#cerrar-menu").click());
+  const navegacion = await cuanto('[data-v2="perfil"]', "#v-perfil:not([hidden])");
+  await cuanto("#pf-config-abrir", "#v-configuracion:not([hidden])");
+  await cuanto('#v-configuracion a[href="#diseno"]', "#ds-direcciones");
+  const siguiente = direccion === "nexo-editorial" ? "obsidian" : "nexo-editorial";
+  const cambio = await cuanto(`#ds-direcciones [data-direccion="${siguiente}"]`,
+    `html[data-experiencia="${siguiente}"] #ds-direcciones`);
   await context.close();
-  return { carga, ...pintura, bytes, scroll };
+  return { carga, ...pintura, bytes, scroll, menu, navegacion, cambio };
 }
 
 const casos = [
   ["red normal · CPU 1×", { }],
   ["red lenta emulada · CPU 4×", { lenta: true, cpu: 4 }],
   ["desplazamiento · CPU 4×", { cpu: 4 }],
-  ["efectos Ligero · CPU 4×", { cpu: 4, experiencia: { experiencia: "liquid", origen: "usuario", nivel: "ligero", fx: { transparencia: false, desenfoque: false, animaciones: false, iluminacion: false } } }],
+  ["efectos Ligero · CPU 4×", { cpu: 4, experiencia: { experiencia: direccion, origen: "usuario", nivel: "ligero", fx: { transparencia: false, desenfoque: false, animaciones: false, iluminacion: false } } }],
 ];
 const resultados = {};
 for (const [nombre, o] of casos) {
@@ -107,6 +123,7 @@ for (const [nombre, o] of casos) {
     cuadros_largos: mediana(corridas.map(c => c.scroll.largos)), cuadros: corridas[0].scroll.cuadros,
     scroll_estilo_ms: mediana(corridas.map(c => c.scroll.hilo.estilo)), scroll_maquetacion_ms: mediana(corridas.map(c => c.scroll.hilo.maquetacion)),
     scroll_script_ms: mediana(corridas.map(c => c.scroll.hilo.script)), scroll_tareas_ms: mediana(corridas.map(c => c.scroll.hilo.tareas)),
+    menu_ms: mediana(corridas.map(c => c.menu)), navegacion_ms: mediana(corridas.map(c => c.navegacion)), cambio_experiencia_ms: mediana(corridas.map(c => c.cambio)),
   };
   console.log(etiqueta, "·", nombre, JSON.stringify(resultados[nombre]));
 }

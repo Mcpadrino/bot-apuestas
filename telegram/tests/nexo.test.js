@@ -738,3 +738,69 @@ test("Nexo Social conecta el perfil, solicitudes, búsqueda, guardados, reportes
     await context.close();
   }
 });
+
+test("las experiencias se aplican al instante, se restauran y conservan efectos por dispositivo", async () => {
+  const contexts = [];
+  let selection = null;
+  const history = { estilo:"libreta", preset:"editorial", modo:"claro", acento:"#2156E0" };
+  async function device(width, stored) {
+    const context = await browser.newContext({ ...devices["Pixel 7"], viewport:{ width, height:844 } });
+    contexts.push(context);
+    if (stored) await context.addInitScript(value => {
+      if (!localStorage.getItem("nexo-experiencia")) localStorage.setItem("nexo-experiencia", JSON.stringify(value));
+    }, stored);
+    await context.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
+    const page = await context.newPage();
+    await page.route("**/api/web", async route => {
+      const { op, datos } = route.request().postDataJSON();
+      if (op === "nexo_config") return route.fulfill({ json:{ correo:true, disponible:true, solo_consulta:true } });
+      if (op === "perfil") return route.fulfill({ json:{ nombre:"Luis de prueba", tema:history,
+        capacidades_personales:["tema"], experiencia_sincronizable:true, experiencia_visual:selection } });
+      if (op === "experiencia") {
+        selection = datos.experiencia;
+        return route.fulfill({ json:{ experiencia_visual:selection } });
+      }
+      return route.continue();
+    });
+    await page.goto(url);
+    await page.locator("#l-user[type=email]").waitFor();
+    await page.fill("#l-user", "fixture@example.test");
+    await page.fill("#l-pass", "prueba123");
+    await page.click("#l-btn");
+    await page.click('[data-v2="perfil"]');
+    await page.click("#pf-config-abrir");
+    await page.locator('#v-configuracion a[href="#diseno"]').click();
+    await page.locator("#ds-direcciones").waitFor();
+    return page;
+  }
+  try {
+    const old = { v:1, experiencia:"propia", origen:"usuario", nivel:"ligero", ambiente:"sutil" };
+    const mobile = await device(320,old);
+    assert.equal(await mobile.locator("html").getAttribute("data-estilo"), "libreta");
+    const wyb = id => mobile.locator(`#ds-direcciones [data-direccion="${id}"]`);
+    for (const id of ["obsidian","nexo-editorial","atmosphere","liquid"]) {
+      await wyb(id).click();
+      assert.equal(await mobile.locator("html").getAttribute("data-experiencia"), id);
+      assert.equal(await wyb(id).getAttribute("aria-pressed"), "true");
+      assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+    }
+    await mobile.click("#ds-experiencia-restaurar");
+    assert.equal(await mobile.locator("html").getAttribute("data-experiencia"), "atmosphere");
+    await wyb("obsidian").click();
+    await mobile.locator('#ds-experiencia-estado:text("Guardado en tu cuenta.")').waitFor();
+    assert.equal(selection.nivel, null);
+    assert.equal(selection.experiencia, "obsidian");
+    assert.equal(await mobile.locator("html").getAttribute("data-fx"), "ligero");
+    const second = await device(430, { v:2, experiencia:"propia", origen:"auto", nivel:"equilibrado" });
+    assert.equal(await second.locator("html").getAttribute("data-experiencia"), "obsidian");
+    assert.equal(await second.locator("html").getAttribute("data-fx"), "equilibrado");
+    await mobile.check("#ds-sincronizar-efectos");
+    await mobile.locator('#ds-experiencia-estado:text("Guardado en tu cuenta.")').waitFor();
+    assert.equal(selection.nivel, "ligero");
+    await second.reload();
+    await second.waitForFunction(() => document.documentElement.dataset.fx === "ligero");
+    assert.equal(await mobile.evaluate(() => JSON.parse(localStorage.getItem("mi-tema")).preset), "editorial");
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+  }
+});

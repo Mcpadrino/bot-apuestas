@@ -84,6 +84,12 @@ before(() => {
       if (data.p_accion === "social_personas") return Response.json({ lista:[], siguiente:null });
       return Response.json({}, { status:403 });
     }
+    if (fn === "nexo_fase7_experiencia") {
+      assert.equal(data.p_datos.token, token);
+      assert.equal(data.p_datos.usuario, undefined);
+      assert.equal(data.p_datos.auth_id, undefined);
+      return Response.json({ experiencia_visual:data.p_datos.experiencia ?? null });
+    }
     if (fn === "nexo_fase5_personal") {
       assert.equal(data.p_respaldo, proof);
       assert.equal(data.p_datos.token, token);
@@ -199,6 +205,34 @@ test("Liquid admite solo la rama de integración con alias, commit y credenciale
     process.env.VERCEL_GIT_COMMIT_REF = branch;
     process.env.NEXO_V1_SERVICE_KEY = secret;
     delete process.env.NEXO_FASE5_PERSONAL;
+  }
+});
+
+test("la selección visual de cuenta requiere su propio despliegue habilitado y una preferencia explícita", async () => {
+  const branch = process.env.VERCEL_GIT_COMMIT_REF;
+  process.env.VERCEL_GIT_COMMIT_REF = FASE7_BRANCH;
+  process.env.NEXO_FASE5_PERSONAL = "1";
+  const experiencia = { v:2, experiencia:"nexo-editorial", origen:"usuario", ambiente:null, material:"solido", nivel:null, fx:null };
+  try {
+    assert.equal((await request(web,{op:"experiencia",datos:{experiencia}})).status, 409);
+    process.env.NEXO_FASE7_EXPERIENCIA = "1";
+    assert.equal((await request(web,{op:"experiencia",session:"",datos:{experiencia}})).status, 401);
+    for (const invalido of [{...experiencia, origen:"auto"}, {...experiencia, experiencia:"editorial"}, {...experiencia, nivel:"ligero"}, {...experiencia, secreto:"dato"}]) {
+      assert.equal((await request(web,{op:"experiencia",datos:{experiencia:invalido}})).status, 400);
+    }
+    const saved = await request(web,{op:"experiencia",datos:{experiencia, usuario:"otro", auth_id:"otro"}});
+    assert.deepEqual(saved.body, { experiencia_visual:experiencia });
+    personalAllowed = true;
+    const profile = await request(web,{op:"perfil"});
+    assert.equal(profile.body.experiencia_sincronizable, true);
+    assert.equal(profile.body.experiencia_visual, null);
+    process.env.VERCEL_GIT_COMMIT_REF = FASE5_BRANCH;
+    assert.equal((await request(web,{op:"experiencia",datos:{experiencia}})).status, 409);
+  } finally {
+    process.env.VERCEL_GIT_COMMIT_REF = branch;
+    delete process.env.NEXO_FASE5_PERSONAL;
+    delete process.env.NEXO_FASE7_EXPERIENCIA;
+    personalAllowed = false;
   }
 });
 

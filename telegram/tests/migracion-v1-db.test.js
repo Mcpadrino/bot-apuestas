@@ -340,6 +340,22 @@ test("consulta aditiva conserva registros y permisos, vincula una identidad y re
   assert.deepEqual((await personal("leer", token)).capacidades, socialPermissionsBefore);
   await assert.rejects(social("social_guardado", otherToken, { id:communityPost.id, modo:"quitar" }), /no autorizada/);
   assert.equal(await get("select count(*)::int as value from privado.social_moderacion"), 2);
+  await db.exec(await readFile(new URL("fase7/migrations/20261212173231_nexo_fase7_experiencia.sql", root), "utf8"));
+  const visual = (action, session, experiencia, who) => get(
+    "select public.nexo_fase7_experiencia($1,$2,$3) as value",
+    [action, JSON.stringify({ token:session, experiencia, auth_id:who }), snapshotSha]);
+  assert.equal(await get("select has_function_privilege('authenticated','public.nexo_fase7_experiencia(text,jsonb,text)','EXECUTE') as value"), false);
+  assert.equal(await get("select has_table_privilege('service_role','privado.nexo_fase7_experiencia','SELECT') as value"), false);
+  const selection = { v:2, experiencia:"nexo-editorial", origen:"usuario", ambiente:"sutil", material:"auto", nivel:null, fx:null };
+  const beforeVisual = (await personal("leer", token)).personal;
+  await assert.rejects(visual("guardar", token, { ...selection, experiencia:"editorial" }), /Experiencia inválida/);
+  await assert.rejects(visual("guardar", token, { ...selection, nivel:"ligero", fx:null }), /Efectos inválidos/);
+  assert.deepEqual(await visual("guardar", token, selection, second), { experiencia_visual:selection });
+  assert.deepEqual(await visual("leer", token), { experiencia_visual:selection });
+  assert.deepEqual(await visual("leer", otherToken), { experiencia_visual:null });
+  await db.query("update privado.nexo_fase5_permisos set activo=false where auth_id=$1 and capacidad='tema'", [second]);
+  await assert.rejects(visual("guardar", otherToken, selection), /no autorizada/);
+  assert.deepEqual((await personal("leer", token)).personal, beforeVisual);
   assert.deepEqual(await preserved(), before);
   assert.deepEqual(await personal("tema", token, { modo:"auto" }), { ok:true });
   await db.exec(await readFile(new URL("fase5/desactivar.sql", root), "utf8"));

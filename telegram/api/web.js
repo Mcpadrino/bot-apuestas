@@ -3,6 +3,7 @@ import { isPersonalOperation, mergePersonal, personalOperation, readPersonal } f
 import { inboxOperation, useNexoInbox } from "../lib/inbox.js";
 import { isPermanentPostOperation, permanentPostOperation, permanentPostsEnabled } from "../lib/permanent-posts.js";
 import { isSocialOperation, socialEnabled, socialOperation } from "../lib/social.js";
+import { saveExperience, withExperience } from "../lib/experience.js";
 import { supportedPushEndpoint, pushKeysValid } from "../lib/push-destinations.js";
 import { backendEnabled, betaMode, personalMode, migrationMode } from "../lib/runtime.js";
 import { isManagedAuthOperation, managedAuth, sameOriginJSON, webSession, writeSession } from "../lib/beta-auth.js";
@@ -138,6 +139,7 @@ export default async function handler(req, res) {
       }
       if (b.op === "terminos") return res.status(200).json(await migrationIdentity("terminos", { usuario }));
       if (personalMode() && isPersonalOperation(b.op)) return await personalOperation(req, res, b.op, b.datos, session);
+      if (b.op === "experiencia") return await saveExperience(req, res, b.datos, session);
       if (useNexoInbox(req, b.op)) return await inboxOperation(res, b.op, b.datos, session);
       if (isPermanentPostOperation(b.op)) return await permanentPostOperation(req, res, b.op, b.datos, session);
       if (isSocialOperation(b.op)) return await socialOperation(req, res, b.op, b.datos, session);
@@ -238,7 +240,7 @@ export default async function handler(req, res) {
         const result = personalMode() ? mergePersonal(profile, await readPersonal(req, session)) : profile;
         if (result && permanentPostsEnabled(req)) result.publicaciones_permanentes = true;
         if (result && socialEnabled(req)) result.social = true;
-        return res.status(200).json(result);
+        return res.status(200).json(await withExperience(req, result, session));
       }
       // ---------- 👤 perfiles públicos (para farolear) y caritas de historias
       case "avatares": {
