@@ -1,0 +1,7 @@
+# Archivo de Bitácora V1
+
+La etiqueta [archivo/bitacora-v1](https://github.com/Mcpadrino/bot-apuestas/tree/archivo/bitacora-v1) conserva la última versión estable de Bitácora en producción, `c848d070b1aa1b1c02a38a9f654b40c6ab25d1aa`. La rama principal y la publicación actual permanecen como estaban durante la fase de consulta. Mascota, tienda, moneda, minijuegos y LoL Worlds se conservan en el código histórico y sus datos permanecen en el conjunto de respaldo.
+
+Una modalidad histórica de demostración puede usar un despliegue estático aparte con el diseño original, sin configuración de Supabase, claves ni webhook de Telegram. Puede mostrar reconstrucciones rotuladas como ficticias o un export seleccionado y desidentificado. Para una vista histórica **privada** con registros reales, preparar la restauración local sin salida de red y usar una cuenta propia de prueba. Verificar especialmente el inicio de sesión, los botones de escritura y service worker. Las cachés y el origen deben ser distintos de Nexo.
+
+Al finalizar la transición, V1 dejará de ser la entrada para registros nuevos, cambios de cuenta, publicaciones y acciones del bot cuando se retiren los respectivos escritores. Puede dejar de recibir Push o avisos automáticos según el corte seleccionado. Las pantallas de nostalgia, tablas históricas y recursos estáticos pueden mantenerse sin compartir la base de Nexo. Dejar las rutas y tareas históricas donde están hasta que exista reemplazo verificado y autorización del corte.
