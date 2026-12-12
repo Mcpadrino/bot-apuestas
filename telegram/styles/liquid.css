@@ -797,3 +797,76 @@ body.pf-ajeno #nx-social-resumen .reacciones button:nth-child(2) { background: v
 .cf .nx-salir { width: 100%; justify-content: center; }
 /* la privacidad del perfil social se abre desde Configuración (o sola, si falta crear el perfil social) */
 #v-perfil #nx-social-privacidad:not([open]) { display: none; }
+
+/* =====================================================================================
+   17. COMUNIDAD COMO RED SOCIAL · COMPOSITOR QUE SE EXPANDE · HISTORIAS
+   ===================================================================================== */
+/* Compositor compacto: una cápsula de cristal; al escribir se abre la superficie con sus herramientas */
+#pub { transition: border-radius var(--dur-3) var(--lq-suave), padding var(--dur-3) var(--lq-suave); }
+#pub:not(.abierto) { border-radius: var(--lq-r-control); padding-block: 4px; }
+#pub:not(.abierto) .cmp-barra, #pub:not(.abierto) .cmp-link, #pub:not(.abierto) .miniatura { display: none; }
+#pub:not(.abierto) textarea { min-height: 44px; height: 44px; resize: none; padding-block: 12px; overflow: hidden; }
+.pub-hoja-cab { display: none; }
+/* Superficie completa: nace del botón flotante (--hoja-ox/oy) y ocupa la parte baja de la pantalla, sobre el teclado */
+#pub.hoja { position: fixed; z-index: 70; left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px));
+  bottom: max(8px, env(safe-area-inset-bottom, 0px)); max-width: 640px; margin-inline: auto; padding: 14px 14px 12px; border-radius: var(--lq-r-panel);
+  background: var(--lq-reflejo), linear-gradient(var(--lq-velo, transparent) 0 0), var(--lq-profundo);
+  box-shadow: var(--lq-interior), var(--lq-contacto-alto), 0 0 0 100vmax rgb(0 0 0 / .42); }
+#pub.hoja .pub-hoja-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+#pub.hoja .pub-hoja-cab b { font: 700 var(--t-md)/1.2 var(--font-body); }
+#pub.hoja textarea { min-height: 28svh; }
+@media (prefers-reduced-motion: no-preference) {
+  #pub.hoja { animation: lqHoja 380ms var(--lq-suave); transform-origin: calc(var(--hoja-ox, 90vw) - 8px) 100%; }
+  @keyframes lqHoja { from { opacity: 0; transform: scale(.32, .12) translateY(30%); border-radius: 999px; } }
+}
+body.pub-hoja #v2-nav { opacity: 0; pointer-events: none; transform: translateX(-50%) translateY(16px) scale(.96); }
+@media (min-width: 1024px) { body.pub-hoja #v2-nav { transform: none; } }
+/* Botón flotante: aparece al bajar por el feed, justo encima de la navegación, sin tapar contenido (el feed tiene relleno inferior) */
+.pub-flotante { position: fixed; z-index: 45; right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 6px + 66px + 12px); display: inline-flex; align-items: center; gap: 8px;
+  min-height: 52px; padding: 0 20px 0 16px; border-radius: var(--lq-r-control); color: var(--fg); font: 700 var(--t-sm)/1 var(--font-body); }
+.pub-flotante[hidden], body.pub-hoja .pub-flotante, body.menu-abierto .pub-flotante { display: none; }
+.pub-flotante .ico { width: 20px; height: 20px; color: var(--accent); }
+.pub-flotante:active { transform: scale(.94); }
+@media (prefers-reduced-motion: no-preference) { .pub-flotante:not([hidden]) { animation: lqAparece 260ms var(--lq-suave); } @keyframes lqAparece { from { opacity: 0; transform: translateY(12px) scale(.9); } } }
+@media (min-width: 1024px) { .pub-flotante { bottom: 28px; right: 32px; } }
+#v-comunidad { padding-bottom: 72px; }
+
+/* Tipos de publicación: cada uno con su composición; la etiqueta lleva texto e ícono (nunca solo color) */
+#feed .msg .cabeza { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.pub-tipo { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font: 600 var(--t-2xs, .72rem)/1 var(--font-body); letter-spacing: .02em; }
+.pub-tipo .ico { width: 14px; height: 14px; }
+/* Foto: protagonista, a sangre de borde a borde */
+#feed .msg[data-tipo="foto"] > img, #feed .msg[data-tipo="jugada"] > img { display: block; width: calc(100% + 2 * var(--pad-x)); max-width: none; margin-inline: calc(-1 * var(--pad-x));
+  max-height: 78svh; object-fit: cover; border-radius: 0; cursor: zoom-in; background: var(--surface-2); }
+#feed .msg[data-tipo="foto"] .pub-tipo .ico { color: var(--accent); }
+@media (min-width: 700px) { #feed .msg[data-tipo="foto"] > img, #feed .msg[data-tipo="jugada"] > img { width: 100%; margin-inline: 0; border-radius: var(--lq-r-contenido); } }
+/* Análisis: lectura larga, tipografía de columna */
+#feed .msg[data-tipo="analisis"] > p { font: 400 1.0625rem/1.6 var(--font-body); max-width: 62ch; }
+#feed .msg[data-tipo="analisis"] .pub-tipo { color: var(--info, var(--accent)); }
+/* Opinión: frase corta, más grande */
+#feed .msg[data-tipo="opinion"] > p { font: 500 1.125rem/1.42 var(--font-body); letter-spacing: -.005em; }
+/* Noticia compartida: el enlace se vuelve tarjeta de fuente con dominio */
+#feed .msg[data-tipo="noticia"] a.ir { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 10px; row-gap: 2px;
+  padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--fg) 6%, transparent); text-decoration: none; color: var(--fg); font-weight: 600; justify-self: stretch; }
+#feed .msg[data-tipo="noticia"] a.ir .ico { grid-row: span 2; width: 22px; height: 22px; color: var(--accent); }
+.ir-dominio { color: var(--muted); font-weight: 500; font-size: var(--t-xs); }
+/* Jugada: el boleto manda; la etiqueta lo dice */
+#feed .msg[data-tipo="jugada"] .pub-tipo { color: var(--live, var(--accent)); }
+/* el visor de fotos crece desde la foto del feed (View Transitions) */
+::view-transition-group(nx-foto) { animation-duration: 340ms; animation-timing-function: cubic-bezier(.2, .9, .2, 1); }
+
+/* Historias: el visor nace del avatar tocado; controles translúcidos sobre la foto */
+@media (prefers-reduced-motion: no-preference) {
+  .hz-visor.abriendo:not([hidden]) { animation: hzDesdeAvatar 420ms var(--lq-suave); }
+  @keyframes hzDesdeAvatar {
+    from { clip-path: circle(30px at var(--hz-ox, 50%) var(--hz-oy, 30%)); opacity: .6; }
+    to { clip-path: circle(150vmax at var(--hz-ox, 50%) var(--hz-oy, 30%)); opacity: 1; } }
+}
+#hz-cerrar, .hz-visor .hz-pie button { background: rgb(255 255 255 / .14); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .22); border: 0; color: #fff; }
+.hz-barras i { height: 3px; border-radius: 3px; background: rgb(255 255 255 / .28); }
+.hz-barras i.ahora b, .hz-barras i.ya b { background: #fff; }
+.hz-visor #hz-cuerpo img { border-radius: 18px; }
+#pub:not(.abierto) textarea { white-space: nowrap; }
+#pub.abierto textarea::placeholder { opacity: .8; }

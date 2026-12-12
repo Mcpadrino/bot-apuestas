@@ -59,6 +59,8 @@ const ESCENAS = [
   ["deportes-caido", "caido", { hash: "hoy" }],
   ["deportes-ficha", "normal", { hash: "hoy", accion: async p => { await p.locator("#hoy .juego").first().click(); await p.waitForTimeout(700); } }],
   ["comunidad", "normal", { hash: "comunidad" }],
+  ["comunidad-compositor", "largo", { hash: "comunidad", accion: async p => { await p.evaluate(() => scrollTo(0, 900)); await p.waitForTimeout(400); await p.click("#pub-flotante"); await p.waitForTimeout(500); } }],
+  ["comunidad-escribiendo", "normal", { hash: "comunidad", accion: async p => { await p.click("#p-texto"); await p.keyboard.type("Lectura de prueba"); await p.waitForTimeout(300); } }],
   ["comunidad-vacia", "vacio", { hash: "comunidad" }],
   ["comunidad-larga", "largo", { hash: "comunidad", completa: true }],
   ["historia", "normal", { hash: "inicio", accion: async p => { await p.locator('#v-inicio [aria-label="Ver historias de Ana"]').click(); await p.waitForTimeout(600); } }],

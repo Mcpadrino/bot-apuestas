@@ -165,6 +165,7 @@ const SECCIONES = {
   practica: ["🎮", "Práctica"], juegos: ["🕹️", "Minijuegos"], equipo: ["⭐", "Mi equipo"], opiniones: ["📝", "Opiniones"], avisos: ["🔔", "Mis avisos"], configuracion: ["⚙️", "Configuración"], admin: ["🛠️", "Administrador"] };
 function irA(v) {
   vista = resolveRoute(v, SECCIONES, yo?.dueno);
+  if (vista !== "comunidad" && document.body.classList.contains("pub-hoja")) cerrarHoja();
   if (!listo) return;
   $("v2-nav").hidden = false; document.querySelectorAll("[data-v2]").forEach(b => { const active = b.dataset.v2 === mainRoute(vista); if(active) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
   const cambio = !$("v-" + vista) || $("v-" + vista).hidden;
@@ -2102,12 +2103,20 @@ function hzRefrescar(forzar) { if (!listo) return; if (forzar || Date.now() - hz
   setInterval(() => { if (!document.hidden) hzRefrescar(true); }, 120000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) hzRefrescar(); });
 })();
+let ultimoToque = null;
+document.addEventListener("pointerdown", e => { ultimoToque = { x: e.clientX, y: e.clientY, t: Date.now() }; }, { capture: true, passive: true });
 function verHistoria(gi, i = null) {
   hzG = gi; const g = hzGrupos[gi]; if (!g) return cerrarHistoria();
   if (i == null) { const v = hzVistas(); i = Math.max(0, g.l.findIndex(p => !v.includes(p.id))); }
   hzI = i; const p = g.l[i]; if (!p) return verHistoria(gi + 1, 0);
   hzMarcar(p.id);
-  const vis = $("hz-visor"); vis.hidden = false; vis.classList.remove("pausa"); document.body.style.overflow = "hidden";
+  const vis = $("hz-visor");
+  if (vis.hidden) {
+    const o = ultimoToque && Date.now() - ultimoToque.t < 1500 ? ultimoToque : { x: innerWidth / 2, y: innerHeight / 3 };
+    vis.style.setProperty("--hz-ox", o.x + "px"); vis.style.setProperty("--hz-oy", o.y + "px");
+    vis.classList.remove("abriendo"); void vis.offsetWidth; vis.classList.add("abriendo");
+  }
+  vis.hidden = false; vis.classList.remove("pausa"); document.body.style.overflow = "hidden";
   const bar = $("hz-barras"); bar.innerHTML = "";
   g.l.forEach((_, k) => { const t = el("i", k < i ? "ya" : k === i ? "ahora" : ""); t.append(el("b")); bar.append(t); });
   const uid = authorUid(p);
@@ -2265,6 +2274,15 @@ function authorUid(post) {
   return candidates.length === 1 ? candidates[0][0] : null;
 }
 
+// Tipo de publicación: se deduce del contenido (no hay campo en el servidor) y se muestra con texto, no solo con color.
+const TIPOS_PUB = { jugada: ["Jugada", "boleto"], foto: ["Foto", "camara"], noticia: ["Noticia compartida", "noticias"], analisis: ["Análisis", "grafica"], opinion: ["Opinión", "comunidad"] };
+function tipoPublicacion(p) {
+  if (p.apuesta) return "jugada";
+  if (p.foto) return "foto";
+  if (p.link && /^https:\/\//.test(p.link)) return "noticia";
+  return (p.texto || "").length > 220 ? "analisis" : "opinion";
+}
+const dominio = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
 function pintarFeed(todo) {
   pintarHistorias(todo.filter(p => p.historia));
   const lista = todo.filter(p => !p.historia);
@@ -2275,7 +2293,8 @@ function pintarFeed(todo) {
   cont.innerHTML = "";
   if (!lista.length) { cont.append(el("p", "empty", "Todavía no hay publicaciones. Comparte tu primer análisis deportivo.")); return; }
   lista.forEach(p => {
-    const m = el("div", "msg" + (p.mio ? " mio" : ""));
+    const m = el("div", "msg" + (p.mio ? " mio" : "")), tipo = tipoPublicacion(p);
+    m.dataset.tipo = tipo;
     const cab = el("div", "cabeza");
     const uid = authorUid(p);
     const av = el(uid ? "button" : "span", "avatar");
@@ -2287,7 +2306,8 @@ function pintarFeed(todo) {
     }
     const q = el("div", "quien-pub"); const b = el("b", "", p.mio ? "Tú" : p.autor);
     const t = el("time", "", hace(Date.parse(p.creada))); t.dateTime = p.creada; q.append(b, t);
-    cab.append(av, q); m.append(cab);
+    const etq = el("span", "pub-tipo"); etq.append(iconoSvg(TIPOS_PUB[tipo][1]), TIPOS_PUB[tipo][0]);
+    cab.append(av, q, etq); m.append(cab);
     if (p.apuesta) m.append(tarjetaApuesta(p.apuesta));
     if (p.foto) {
       const img = el("img");
@@ -2295,8 +2315,12 @@ function pintarFeed(todo) {
       showPostImage(img, p.id, token, { lazy: true });
       img.onclick = async () => {
         try {
-          $("visor-img").src = await postImage(p.id, token);
-          $("visor").hidden = false;
+          const grande = $("visor-img");
+          grande.src = await postImage(p.id, token);
+          try { await grande.decode(); } catch (e) {}
+          // la foto crece desde su lugar en el feed hasta el visor (View Transitions; sin soporte, se abre directo)
+          img.style.viewTransitionName = "nx-foto";
+          transition(() => { img.style.viewTransitionName = ""; grande.style.viewTransitionName = "nx-foto"; $("visor").hidden = false; });
         } catch { estado("No se pudo abrir la foto."); }
       };
       m.append(img);
@@ -2304,6 +2328,7 @@ function pintarFeed(todo) {
     if (p.texto) m.append(el("p", "", p.texto));
     if (p.link && /^https:\/\//.test(p.link)) {
       const a = el("a", "ir"); a.append(iconoSvg("enlace"), "Abrir enlace"); a.href = p.link; a.target = "_blank"; a.rel = "noopener noreferrer";
+      const dom = dominio(p.link); if (dom) a.append(el("small", "ir-dominio", dom));
       m.append(a);
     }
     const reac = el("div", "reacciones");
@@ -2333,7 +2358,7 @@ function pintarFeed(todo) {
   });
   // V2: keep reading position stable when the feed refreshes.
 }
-$("visor").addEventListener("click", () => { $("visor").hidden = true; $("visor-img").removeAttribute("src"); });
+$("visor").addEventListener("click", () => { $("visor").hidden = true; $("visor-img").style.viewTransitionName = ""; $("visor-img").removeAttribute("src"); });
 
 // Comprime la foto en el celular antes de subirla (máx. 1080 px, JPEG) para que pese poco.
 function comprimir(file) {
@@ -2372,6 +2397,34 @@ $("p-ver-link").addEventListener("click", () => {
   if (abierto) $("p-link").focus();
 });
 $("p-quitar").addEventListener("click", () => { fotoData = null; $("p-foto").value = ""; $("p-mini").hidden = true; });
+// Compositor: compacto mientras no se usa; se expande al escribir. El botón flotante lo abre como superficie completa.
+const pubForm = $("pub");
+const pubVacio = () => !$("p-texto").value.trim() && !$("p-link").value.trim() && !fotoData;
+function abrirHoja() {
+  const flot = $("pub-flotante");
+  const r = flot.getBoundingClientRect();
+  pubForm.style.setProperty("--hoja-ox", `${r.left + r.width / 2}px`); pubForm.style.setProperty("--hoja-oy", `${r.top + r.height / 2}px`);
+  pubForm.classList.add("abierto", "hoja"); document.body.classList.add("pub-hoja");
+  flot.setAttribute("aria-expanded", "true");
+  $("p-texto").focus({ preventScroll: true });
+}
+function cerrarHoja() {
+  if (!pubForm.classList.contains("hoja")) return;
+  pubForm.classList.remove("hoja"); document.body.classList.remove("pub-hoja");
+  if (pubVacio()) pubForm.classList.remove("abierto");
+  $("pub-flotante").setAttribute("aria-expanded", "false");
+  $("pub-flotante").focus({ preventScroll: true });
+}
+pubForm.addEventListener("focusin", () => pubForm.classList.add("abierto"));
+pubForm.addEventListener("focusout", () => setTimeout(() => {
+  if (!pubForm.contains(document.activeElement) && !pubForm.classList.contains("hoja") && pubVacio()) pubForm.classList.remove("abierto");
+}, 120));
+$("pub-flotante").addEventListener("click", abrirHoja);
+$("pub-cerrar").addEventListener("click", cerrarHoja);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && pubForm.classList.contains("hoja")) cerrarHoja(); });
+document.addEventListener("pointerdown", e => { if (pubForm.classList.contains("hoja") && !pubForm.contains(e.target) && e.target !== $("pub-flotante") && !$("pub-flotante").contains(e.target)) cerrarHoja(); });
+// el botón flotante aparece cuando el compositor ya no se ve
+new IntersectionObserver(([en]) => { $("pub-flotante").hidden = en.isIntersecting && !pubForm.classList.contains("hoja"); }, { rootMargin: "-60px 0px 0px 0px" }).observe(pubForm);
 $("pub").addEventListener("submit", async e => {
   e.preventDefault();
   const texto = $("p-texto").value.trim(), link = $("p-link").value.trim();
@@ -2381,7 +2434,7 @@ $("pub").addEventListener("submit", async e => {
   try {
     await api("publicar", { texto, link, imagen: fotoData, horas: Number($("p-horas").value) });
     $("p-texto").value = ""; $("p-link").value = ""; fotoData = null; $("p-foto").value = ""; $("p-mini").hidden = true;
-    estado(""); await cargarFeed(); window.scrollTo(0, document.body.scrollHeight);
+    estado(""); cerrarHoja(); pubForm.classList.remove("abierto"); await cargarFeed(); window.scrollTo(0, document.body.scrollHeight);
   } catch (err) { estado(err.message || "No se pudo publicar."); }
   $("p-btn").disabled = false;
 });

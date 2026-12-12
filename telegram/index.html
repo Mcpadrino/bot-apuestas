@@ -254,9 +254,11 @@
   <div id="v-comunidad" class="vista section" hidden>
     <div data-hz class="historias" hidden aria-label="Historias de 24 horas"></div>
     <button type="button" id="nx-social-buscar-comunidad" hidden>Buscar personas</button>
+    <button type="button" id="pub-flotante" class="pub-flotante lq-cristal lq-luz" aria-controls="pub" aria-expanded="false" hidden><svg class="ico" aria-hidden="true"><use href="#i-editar"/></svg><span>Publicar</span></button>
     <form class="composer" id="pub" aria-label="Nueva publicación">
+      <div class="pub-hoja-cab"><b>Nueva publicación</b><button type="button" class="nx-icon-btn" id="pub-cerrar" aria-label="Cerrar sin publicar"><svg class="ico" aria-hidden="true"><use href="#i-cerrar"/></svg></button></div>
       <label class="sr-only" for="p-texto">Escribe tu publicación</label>
-      <textarea id="p-texto" maxlength="1000" rows="2" placeholder="Comparte un análisis, una noticia o tu lectura del partido"></textarea>
+      <textarea id="p-texto" maxlength="1000" rows="2" placeholder="Comparte tu lectura del partido…"></textarea>
       <div class="cmp-link"><label class="sr-only" for="p-link">Enlace</label>
         <input id="p-link" type="url" inputmode="url" placeholder="Enlace (https://…)" autocomplete="off"></div>
       <div class="miniatura" id="p-mini" hidden><img id="p-mini-img" alt="Vista previa de la foto"><span id="p-mini-txt"></span>
