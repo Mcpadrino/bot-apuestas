@@ -16,12 +16,15 @@ El inventario de la cuenta del propietario registró 167 avisos, 139 sin leer de
 
 Se ejecutó y verificó el corte inicial con `63b6c17`. Los tres permisos aprobados quedaron activos para `luis`. La comprobación entre dos sesiones usó el valor de tema que ya estaba visible. Las huellas de 11 relaciones y el recuento de 12 tareas no cambiaron durante la transacción.
 
-## Tramos preparados y pendientes de activar
+## Tramos de medios, avisos y comunidad
 
 1. [Medios](../supabase/fase5/migrations/20261212060951_nexo_fase5_medios.sql) agrega las capacidades `avatar` y `portada` con una tabla privada. Aplicar la migración en transacción tras aprobación y conceder cada capacidad únicamente a la cuenta aprobada. Para retirar ese acceso, ejecutar [desactivar-medios.sql](../supabase/fase5/desactivar-medios.sql). Los JPEG permanecen almacenados y el perfil vuelve a mostrar sus fotos históricas cuando se retiran ambos permisos.
 2. [Avisos](../supabase/fase5/migrations/20261212061424_nexo_fase5_avisos.sql) sigue a medios y utiliza una tabla privada de confirmaciones. Tras aprobación, conceder `bandeja_leer` y/o `bandeja_leer_todo` únicamente a las cuentas autorizadas, configurar `NEXO_FASE5_AVISOS=1` solo en el Preview autorizado y redeplegar el SHA exacto. Ejecutar [desactivar-avisos.sql](../supabase/fase5/desactivar-avisos.sql) para retirar escrituras y conservar lo leído en Nexo. Retirar la bandera si se necesita restablecer la vista histórica de la bandeja.
 3. [Publicaciones](../supabase/fase5/migrations/20261212062033_nexo_fase5_publicaciones.sql) sigue a avisos y usa su propia tabla privada. Tras aprobación, conceder a cada cuenta las capacidades específicas `publicar_permanente`, `editar_publicacion` y/o `archivar_publicacion`. Configurar `NEXO_FASE5_PUBLICACIONES=1` únicamente en el Preview autorizado. [Desactivar publicaciones](../supabase/fase5/desactivar-publicaciones.sql) bloquea las escrituras y conserva las filas. Retirar la bandera oculta también la sección.
-4. Para cada tramo comprobar el SHA y el alias móvil, las capacidades efectivas, dos sesiones y la separación entre cuentas en una base de prueba. Las pruebas de escritura con datos reales necesitan una operación autorizada y su valor de restauración. Registrar qué datos nuevos hay que incluir en los respaldos privados.
+4. [Comentarios](../supabase/fase5/migrations/20261212062636_nexo_fase5_comentarios.sql) requiere el esquema de publicaciones. Tras aprobación, activar `NEXO_FASE5_COMENTARIOS=1` solo en el Preview autorizado y conceder `comentar` y/o `archivar_comentario` a cada cuenta aprobada. [Desactivar comentarios](../supabase/fase5/desactivar-comentarios.sql) suspende escrituras conservando los hilos. Retirar la bandera oculta los hilos de la interfaz.
+5. Para cada tramo comprobar el SHA y el alias móvil, las capacidades efectivas, dos sesiones y la separación entre cuentas en una base de prueba. Las pruebas de escritura con datos reales necesitan una operación autorizada y su valor de restauración. Registrar qué datos nuevos hay que incluir en los respaldos privados.
+
+Los pasos de medios y avisos se aprobaron exclusivamente para `luis`. Se aplicó el SQL revisado de `f3a1e16` en una única transacción, con pruebas bajo un punto de restauración. Al confirmar, las tablas nuevas de medios y confirmaciones estaban vacías y las huellas de Bitácora y de los cambios iniciales de Nexo seguían iguales. Publicaciones y comentarios siguen pendientes de activación.
 
 ## Automatizaciones
 

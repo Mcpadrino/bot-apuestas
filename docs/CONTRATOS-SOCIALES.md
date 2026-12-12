@@ -41,6 +41,13 @@ Las dos escrituras de avisos exigen permisos diferentes. Las confirmaciones qued
 
 `texto` es texto plano de hasta 1 000 caracteres. `enlace` admite una URL HTTPS de hasta 500 caracteres o `null`. La opción predeterminada es `privada`. `comunidad` se limita a sesiones de cuentas vinculadas en este Preview. Una versión anterior devuelve `409`. Si se alcanzan cinco creaciones nuevas en un minuto, la siguiente devuelve `429`. Las publicaciones permanentes carecen de campos económicos y de acceso al historial privado de la Bitácora.
 
+## Comentarios preparados
+
+- `comentarios_nexo` recibe `{publicacion,padre?,cursor?}` y devuelve `{lista,siguiente,comentar,archivar}`. La lista tiene hasta 20 entradas cronológicas del nivel solicitado. `padre` omitido o nulo devuelve comentarios principales.
+- `comentar` recibe `{publicacion,padre?,id,texto}`, con UUID de reintento y texto plano de 1 a 500 caracteres. Devuelve `{id}`. La novena creación dentro de un minuto recibe `429`.
+- `archivar_comentario` recibe `{publicacion,padre?,id}` y devuelve `{id}` al archivar un comentario propio. Responde con el mismo error cuando el recurso falta o pertenece a otra cuenta.
+- El servidor devuelve `403` si la publicación, el hilo o el permiso requerido no están disponibles para la sesión. `publicaciones_nexo` incluye `comentarios:true` solo cuando la función está habilitada en el Preview.
+
 ## Límites para los siguientes contratos
 
 - Usar la cuenta verificada como actor. El identificador público de una persona sirve para apuntar a un recurso, y la sesión determina si puede actuar sobre él.

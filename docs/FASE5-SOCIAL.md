@@ -24,9 +24,11 @@ Dos sesiones independientes de Supabase Auth iniciaron desde el [Preview móvil]
 
 ## Avatar, portada y avisos
 
-Avatar y portada ya tienen flujos independientes de carga, recorte y retirada para el perfil propio. Se almacenan como JPEG regenerados en tablas privadas. El laboratorio, los estilos y la navegación utilizan el shell existente. La migración de medios no está aplicada al proyecto compartido.
+Avatar y portada tienen flujos independientes de carga, recorte y retirada para el perfil propio. Se almacenan como JPEG regenerados en tablas privadas. El laboratorio, los estilos y la navegación utilizan el shell existente.
 
-El marcado de uno o todos los avisos guarda confirmaciones en Nexo. Conserva las filas y el estado histórico de Bitácora, incluso al repetir una solicitud. El botón utiliza permisos de la bandeja y vuelve a consultar el contador después de confirmar. Si el servidor rechaza la operación, la bandeja conserva su estado y muestra el error. Su migración y bandera siguen pendientes de autorización para el proyecto compartido.
+El marcado de uno o todos los avisos guarda confirmaciones en Nexo. Conserva las filas y el estado histórico de Bitácora, incluso al repetir una solicitud. El botón utiliza permisos de la bandeja y vuelve a consultar el contador después de confirmar. Si el servidor rechaza la operación, la bandeja conserva su estado y muestra el error.
+
+Tras una segunda aprobación se aplicaron las dos migraciones y se añadieron `avatar`, `portada`, `bandeja_leer` y `bandeja_leer_todo` exclusivamente para `luis`. Dos sesiones de prueba comprobaron guardado y lectura en el proyecto compartido. Se revirtieron las imágenes de prueba y las marcas de lectura antes de confirmar el corte. Las huellas históricas y los valores personales previos coincidieron y se mantuvieron las 12 tareas Cron.
 
 ## Publicaciones permanentes
 
@@ -34,10 +36,14 @@ El primer tramo admite texto, enlaces HTTPS, edición y archivo por el autor. La
 
 Las pruebas locales cubren el flujo móvil de crear, editar y archivar, los límites de frecuencia, la protección de escrituras entre cuentas y la paginación con fechas iguales. La migración y la bandera de publicaciones permanecen pendientes de activación.
 
+## Comentarios y respuestas
+
+Cada publicación permanente admite comentarios y un nivel de respuestas. La base exige que el comentario padre pertenezca a la misma publicación y comprueba su visibilidad al leer, comentar o archivar. El autor del comentario puede archivarlo con su permiso específico. Archivar el padre retira el hilo de la vista y conserva todas sus filas. La escritura permite reintentos y limita la frecuencia. La migración y la bandera de comentarios siguen pendientes de activación.
+
 ## Siguientes tramos
 
-1. Validar y activar avatar, portada y lectura de avisos mediante sus permisos independientes. Revisar escrituras de Bitácora, edición concurrente y propiedad en un tramo separado.
-2. Completar fotos, etiquetas deportivas, comentarios, respuestas y relaciones sobre las publicaciones permanentes. Mantener el registro cerrado durante la transición.
+1. Revisar escrituras de Bitácora, edición concurrente y propiedad en un tramo separado.
+2. Completar fotos, etiquetas deportivas y relaciones sobre las publicaciones permanentes. Mantener el registro cerrado durante la transición.
 3. Añadir cursor cronológico, feed de seguidos, guardados y búsqueda. Completar bloqueo, reportes, moderación y preferencias de notificaciones. Los perfiles parten con las cantidades económicas privadas.
 4. Transferir las automatizaciones por responsabilidad y probar el cambio de un único escritor. Mantener las integraciones Telegram existentes mientras se verifican sus sustitutos.
 
