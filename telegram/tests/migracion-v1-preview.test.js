@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import web from "../api/web.js";
 import img from "../api/img.js";
@@ -185,6 +186,8 @@ test("la consulta sobre V1 exige la rama, commit, alias, destino y respaldo defi
 });
 
 test("Beta exige su alias fijo y preserva el acceso a preferencias por permiso individual", async () => {
+  const vercel = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
+  assert.equal(vercel.git.deploymentEnabled[BETA_BRANCH], false);
   const override = {
     VERCEL_GIT_COMMIT_REF:BETA_BRANCH, VERCEL_BRANCH_URL:BETA_HOST, NEXO_V1_HOST:BETA_HOST,
     NEXO_FASE5_PERSONAL:"1", NEXO_FASE7_EXPERIENCIA:"1",
