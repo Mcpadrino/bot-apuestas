@@ -4,7 +4,7 @@ import web from "../api/web.js";
 import img from "../api/img.js";
 import lottery from "../api/melate.js";
 import automation from "../api/automatizacion.js";
-import { BITACORA_V1_REF, FASE5_BRANCH, FASE7_BRANCH, MIGRATION_BRANCH, migrationPreviewAuthorized, personalPreviewAuthorized } from "../lib/runtime.js";
+import { BETA_BRANCH, BETA_HOST, BITACORA_V1_REF, FASE5_BRANCH, FASE7_BRANCH, MIGRATION_BRANCH, migrationPreviewAuthorized, personalPreviewAuthorized } from "../lib/runtime.js";
 import { themePatch } from "../app/personal-settings.js";
 
 const sha = "a".repeat(40);
@@ -184,7 +184,42 @@ test("la consulta sobre V1 exige la rama, commit, alias, destino y respaldo defi
   assert.equal(events.length,before);
 });
 
-test("Liquid admite solo la rama de integración con alias, commit y credenciales aprobados", async () => {
+test("Beta exige su alias fijo y preserva el acceso a preferencias por permiso individual", async () => {
+  const override = {
+    VERCEL_GIT_COMMIT_REF:BETA_BRANCH, VERCEL_BRANCH_URL:BETA_HOST, NEXO_V1_HOST:BETA_HOST,
+    NEXO_FASE5_PERSONAL:"1", NEXO_FASE7_EXPERIENCIA:"1",
+  };
+  const original = Object.fromEntries(Object.keys(override).map(key => [key, process.env[key]]));
+  Object.assign(process.env, override);
+  try {
+    assert.equal(personalPreviewAuthorized({headers:{host:BETA_HOST}}), true);
+    assert.equal((await request(web, { op:"nexo_config", host:BETA_HOST })).body.disponible, true);
+    assert.equal((await request(web, { op:"nexo_config", host:alias })).body.disponible, false);
+    assert.equal((await request(web, { op:"perfil", host:BETA_HOST })).body.experiencia_sincronizable, undefined);
+    personalAllowed = true;
+    assert.equal((await request(web, { op:"perfil", host:BETA_HOST })).body.experiencia_sincronizable, true);
+    process.env.VERCEL_BRANCH_URL = process.env.NEXO_V1_HOST = alias;
+    assert.equal(migrationPreviewAuthorized({headers:{host:alias}}), false);
+    process.env.VERCEL_BRANCH_URL = process.env.NEXO_V1_HOST = BETA_HOST;
+    for (const [key,value] of [
+      ["VERCEL_GIT_COMMIT_SHA", "c".repeat(40)], ["VERCEL_GIT_COMMIT_REF", "nexo/beta-prueba"],
+      ["VERCEL_ENV", "production"], ["NEXO_V1_SERVICE_KEY", ""],
+    ]) {
+      const previous = process.env[key];
+      process.env[key] = value;
+      try { assert.equal(migrationPreviewAuthorized({headers:{host:BETA_HOST}}), false, key); }
+      finally { process.env[key] = previous; }
+    }
+  } finally {
+    personalAllowed = false;
+    for (const [key,value] of Object.entries(original)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
+test("Liquid admite la rama de integración con alias, commit y credenciales aprobados", async () => {
   const branch = process.env.VERCEL_GIT_COMMIT_REF;
   const secret = process.env.NEXO_V1_SERVICE_KEY;
   process.env.NEXO_FASE5_PERSONAL = "1";

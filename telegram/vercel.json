@@ -1,4 +1,9 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "nexo/beta": false
+    }
+  },
   "functions": {
     "api/tarjeta.js": {
       "includeFiles": "node_modules/{harfbuzzjs,@resvg/resvg-wasm,satori}/**/*.wasm"

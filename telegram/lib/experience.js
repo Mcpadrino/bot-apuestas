@@ -1,8 +1,8 @@
 import { experienciaCuenta } from "../app/experience-contract.js";
 import { migrationRpc } from "./migration-v1.js";
-import { config, FASE7_BRANCH, personalPreviewAuthorized } from "./runtime.js";
+import { BETA_BRANCH, config, FASE7_BRANCH, personalPreviewAuthorized } from "./runtime.js";
 
-const enabled = req => config("VERCEL_GIT_COMMIT_REF") === FASE7_BRANCH
+const enabled = req => [FASE7_BRANCH, BETA_BRANCH].includes(config("VERCEL_GIT_COMMIT_REF"))
   && config("NEXO_FASE7_EXPERIENCIA") === "1" && personalPreviewAuthorized(req);
 
 export async function withExperience(req, profile, token) {
