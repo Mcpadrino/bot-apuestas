@@ -109,6 +109,9 @@ const ESCENAS = [
   ["cmp-claro", "equipo", { hash: "inicio", tema: { modo: "claro" } }],
   ["social-perfil", "equipo", { hash: "perfil", antes: social, completa: true }],
   ["social-comunidad", "normal", { hash: "comunidad", antes: social, completa: true }],
+  ["configuracion", "equipo", { hash: "configuracion", antes: social }],
+  ["social-ajeno", "normal", { hash: "comunidad", antes: social, completa: true, accion: async p => {
+    await p.locator("#nx-posts-lista article").first().getByRole("button", { name: "Ana" }).first().click(); await p.waitForTimeout(800); } }],
   ["social-claro", "equipo", { hash: "perfil", antes: social, tema: { modo: "claro" } }],
 ];
 

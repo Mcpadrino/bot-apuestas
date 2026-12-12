@@ -703,3 +703,97 @@ button.nx-score:hover { background: color-mix(in srgb, var(--fg) 3%, transparent
 .preset-liquid .pv-liquid .pv-barra { background: rgb(255 255 255 / .14); box-shadow: inset 0 1px 0 rgb(255 255 255 / .25); }
 .ds-local { color: var(--faint); }
 @media (forced-colors: active) { .interruptor input { border: 1px solid CanvasText; } }
+
+/* =====================================================================================
+   16. PERFIL SOCIAL DIRECTO · CONFIGURACIÓN
+   La pestaña Perfil ES el perfil: portada protagonista, identidad sobre el fondo (sin tarjeta), cifras sin cajas,
+   actividad. La configuración vive en su propia pantalla (#configuracion) tras un ícono discreto.
+   ===================================================================================== */
+#nx-perfil-identidad.pf-cab { display: block; padding: 0; color: var(--fg); background: none; overflow: visible;
+  margin: calc(-1 * (var(--top-h) + env(safe-area-inset-top, 0px)) - 16px) calc(-1 * var(--pad-x)) 0; }
+#nx-perfil-identidad.pf-cab::before { content: none; }
+.pf-cab-portada { position: relative; height: calc(var(--top-h) + env(safe-area-inset-top, 0px) + clamp(150px, 44vw, 260px)); isolation: isolate;
+  background-color: var(--h3, #0B1220); background-size: cover; background-position: center;
+  background-image: radial-gradient(90% 80% at 90% 0%, color-mix(in srgb, var(--h1, var(--nx-blue)) 85%, transparent), transparent 70%),
+    radial-gradient(70% 70% at 0% 100%, color-mix(in srgb, var(--accent) 40%, transparent), transparent 70%),
+    linear-gradient(160deg, var(--h2, #13223A), var(--h3, var(--nx-ink))); }
+.pf-cab-portada::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .16; background: var(--fav-logo, none) no-repeat 108% 40% / 46% auto; }
+.con-portada .pf-cab-portada::before { content: none; }
+/* la portada se funde con el fondo: sin borde inferior, la identidad nace de la imagen */
+.pf-cab-portada::after { content: ""; position: absolute; inset: auto 0 0; height: 46%; background: linear-gradient(transparent, var(--bg)); }
+.pf-cab-portada { box-shadow: inset 0 calc(var(--top-h) + 40px) 50px -40px rgb(0 0 0 / .55); }
+.pf-cab-fila { position: relative; z-index: 1; display: flex; align-items: flex-end; gap: 8px; margin-top: -58px; padding-inline: var(--pad-x); }
+#nx-perfil-identidad .pf-tj-av { width: 108px; height: 108px; flex: 0 0 108px; margin-right: auto; font-size: 2.6rem;
+  box-shadow: 0 0 0 4px var(--bg), 0 18px 36px -14px rgb(0 0 0 / .6); }
+.pf-cab-editar, .pf-cab-config { min-height: 44px; border-radius: var(--lq-r-control); color: var(--fg); margin-bottom: 6px; }
+#nx-perfil-identidad .pf-cab-editar { display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; font: 600 var(--t-sm)/1 var(--font-body);
+  background: var(--lq-reflejo), var(--lq-ligero); color: var(--fg); border: 0; box-shadow: var(--lq-interior), var(--lq-contacto); }
+.pf-cab-editar .ico, .pf-cab-config .ico { width: 18px; height: 18px; }
+.pf-cab-config { display: inline-grid; place-items: center; width: 44px; flex: 0 0 44px; text-decoration: none; }
+.pf-cab-editar:active, .pf-cab-config:active { transform: scale(.95); }
+#nx-perfil-identidad .pf-tj-txt { display: grid; gap: 6px; padding: 14px var(--pad-x) 0; }
+#nx-perfil-identidad .pf-tj-nom { color: var(--fg); font: 700 clamp(2.1rem, 9.5vw, 3rem)/.92 var(--font-display); text-transform: uppercase; letter-spacing: .005em; }
+.pf-tj-frase { margin: 0; color: var(--fg); font: 500 var(--t-md)/1.35 var(--font-body); }
+#nx-perfil-identidad .pf-tj-eq { display: inline-flex; align-items: center; gap: 8px; margin: 2px 0 0; color: var(--muted); font-size: var(--t-sm); }
+.pf-tj-eq img { width: 22px; height: 22px; object-fit: contain; }
+.pf-tj-bio { margin: 10px var(--pad-x) 0; max-width: 60ch; color: var(--fg); line-height: 1.5; }
+.pf-cifras { display: flex; gap: clamp(20px, 8vw, 44px); margin: 18px var(--pad-x) 0; padding: 0; }
+.pf-cifras div { display: flex; flex-direction: column-reverse; gap: 2px; }
+.pf-cifras dd { margin: 0; font: 700 1.7rem/1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--fg); }
+.pf-cifras dt { color: var(--muted); font-size: var(--t-xs); }
+#nx-perfil-identidad .pf-tj-nota { margin: 14px var(--pad-x) 0; color: var(--faint); font-size: var(--t-xs); max-width: 52ch; }
+/* resumen social del perfil propio: continúa la identidad, sin caja */
+#nx-social-resumen .msg { background: none; border: 0; }
+/* perfil ajeno: el resumen social se vuelve cabecera, con banda de color propia y acciones claras */
+body.pf-ajeno #nx-social-resumen .msg { position: relative; isolation: isolate; gap: 6px;
+  margin: calc(-1 * (var(--top-h) + env(safe-area-inset-top, 0px)) - 16px) calc(-1 * var(--pad-x)) 0;
+  padding: calc(var(--top-h) + env(safe-area-inset-top, 0px) + 96px) var(--pad-x) 4px; }
+body.pf-ajeno #nx-social-resumen .msg::before { content: ""; position: absolute; inset: 0 0 auto; height: calc(var(--top-h) + env(safe-area-inset-top, 0px) + 120px); z-index: -1;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--nx-blue) 55%, var(--bg)), var(--bg)); }
+body.pf-ajeno #nx-social-resumen .msg h2 { margin: 0; font: 700 clamp(2rem, 9vw, 2.8rem)/.95 var(--font-display); text-transform: uppercase; color: var(--fg); }
+body.pf-ajeno #nx-social-resumen .reacciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+body.pf-ajeno #nx-social-resumen .reacciones button { min-height: 44px; padding: 0 18px; border-radius: var(--lq-r-control); border: 0;
+  background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); font-weight: 600; }
+body.pf-ajeno #nx-social-resumen .reacciones button:nth-child(2) { background: var(--fg); color: var(--bg); }
+/* pestañas de actividad: control flotante de cristal; el selector del módulo social queda como espejo accesible solo por código */
+.pf-pestanas { position: sticky; top: calc(var(--top-h) + env(safe-area-inset-top, 0px) + 4px); z-index: 5; display: flex; gap: 2px; padding: 4px;
+  overflow-x: auto; scrollbar-width: none; border-radius: var(--lq-r-control); --lq-desenfoque: var(--lq-blur-2);
+  background: var(--lq-reflejo), linear-gradient(var(--lq-velo, transparent) 0 0), var(--lq-ligero);
+  -webkit-backdrop-filter: blur(var(--lq-desenfoque)) saturate(var(--lq-sat)); backdrop-filter: blur(var(--lq-desenfoque)) saturate(var(--lq-sat));
+  box-shadow: var(--lq-interior), var(--lq-contacto); }
+.pf-pestanas[hidden] { display: none; }
+.pf-pestanas::-webkit-scrollbar { display: none; }
+.pf-pestanas button { flex: 0 0 auto; min-height: 40px; padding: 0 16px; border: 0; border-radius: var(--lq-r-control); background: none;
+  color: var(--muted); font: 600 var(--t-sm)/1 var(--font-body); white-space: nowrap; }
+.pf-pestanas button[aria-pressed="true"] { background: var(--lq-solido); color: var(--fg); box-shadow: var(--lq-contacto); }
+.pf-espejo { position: absolute !important; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+/* actividad sin red social: cuadrícula de fotos a sangre */
+.pf-muro-sec { display: grid; gap: 10px; }
+.pf-muro-sec[hidden] { display: none; }
+.pf-muro-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.pf-muro { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; margin-inline: calc(-1 * var(--pad-x)); }
+.pf-muro > button { position: relative; aspect-ratio: 4 / 5; border: 0; border-radius: 0; padding: 0; background: var(--surface-2) center / cover no-repeat; overflow: hidden; }
+.pf-muro > .empty { grid-column: 1 / -1; padding: 12px var(--pad-x); }
+.pf-muro-res { position: absolute; left: 6px; bottom: 6px; padding: 3px 8px; border-radius: 999px; font: 700 10.5px/1.2 var(--font-body); color: #fff; background: rgb(0 0 0 / .62); }
+.pf-muro-res.gana::before { content: "✓ "; } .pf-muro-res.pierde::before { content: "✕ "; }
+@media (min-width: 700px) { .pf-muro { margin-inline: 0; border-radius: var(--lq-r-contenido); overflow: hidden; } }
+@media (min-width: 700px) { #nx-perfil-identidad.pf-cab { margin-inline: 0; } }
+@media (min-width: 700px) and (max-width: 1023px) { .pf-cab-portada { margin-inline: calc(50% - 50vw); } }
+@media (min-width: 1024px) { .pf-cab-portada { border-radius: 0 0 34px 34px; overflow: hidden; } }
+
+/* Configuración: pantalla propia, grupos con título discreto y filas sin cajas */
+#v-configuracion { gap: 6px; }
+.cf { display: grid; gap: 26px; }
+.cf-grupo { display: grid; gap: 4px; }
+.cf-t { margin: 0 0 2px; color: var(--muted); font: 700 var(--t-2xs, .72rem)/1.2 var(--font-body); letter-spacing: .08em; text-transform: uppercase; }
+.cf-t::before { content: none !important; }
+.nx-lista button { display: grid; grid-template-columns: 22px minmax(0, 1fr) 16px; gap: 14px; align-items: center; width: 100%; min-height: 58px;
+  padding: 10px 2px; border: 0; border-radius: 0; background: none; color: var(--fg); text-align: left; font: inherit;
+  box-shadow: 0 -1px 0 color-mix(in srgb, var(--fg) 7%, transparent); }
+.nx-lista > :first-child { box-shadow: none; }
+.nx-lista button[hidden] { display: none; }
+.nx-lista button:hover b { color: var(--accent); }
+.nx-lista button > .ico:first-child { color: var(--accent); }
+.cf .nx-salir { width: 100%; justify-content: center; }
+/* la privacidad del perfil social se abre desde Configuración (o sola, si falta crear el perfil social) */
+#v-perfil #nx-social-privacidad:not([open]) { display: none; }

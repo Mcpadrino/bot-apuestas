@@ -20,7 +20,10 @@ const social = mountSocial($("nx-social"), {
   report: socialReports.open,
   invalidateFeed: () => permanentPosts.reset(),
   setOwnLayout(own) {
-    $("nx-perfil-identidad").hidden = $("nx-perfil-ajustes").hidden = !own;
+    // perfil propio: portada, edición y configuración; perfil ajeno: solo lo que muestra el módulo social
+    $("nx-perfil-identidad").hidden = !own;
+    document.body.classList.toggle("pf-ajeno", !own);
+    if (!own) $("pf-tj-actividad").hidden = true;
   },
 });
 const permanentPosts = mountPermanentPosts($("publicaciones-nexo"), api, {
@@ -159,7 +162,7 @@ async function hacer(op, datos, errorTxt) {
 const SECCIONES = {
   inicio: ["🏠", "Inicio"], laboratorio: ["🧪", "Laboratorio"], perfil: ["👤", "Perfil"], tablas: ["📊", "Tablas"], diseno: ["🎨", "Mi diseño"], bot: ["🤖", "Banca del bot"], conviene: ["✅", "¿Conviene?"], mate: ["🧮", "La matemática"], melate: ["🎱", "Melate"], progol: ["⚽", "Progol"], duelo: ["🥊", "Gurú vs Pinnacle"], archivo: ["🗄️", "Partidos pasados"], normal: ["🎲", "Normales"], resultados: ["📜", "Bitácora"], hoy: ["📺", "Deportes"],
   lineas: ["📈", "Líneas"], guru: ["🔮", "Gurú"], lol: ["🐉", "LoL Worlds"], comunidad: ["💬", "Comunidad"], quiniela: ["🏆", "Quiniela"], retos: ["⚔️", "Retos"],
-  practica: ["🎮", "Práctica"], juegos: ["🕹️", "Minijuegos"], equipo: ["⭐", "Mi equipo"], opiniones: ["📝", "Opiniones"], avisos: ["🔔", "Mis avisos"], admin: ["🛠️", "Administrador"] };
+  practica: ["🎮", "Práctica"], juegos: ["🕹️", "Minijuegos"], equipo: ["⭐", "Mi equipo"], opiniones: ["📝", "Opiniones"], avisos: ["🔔", "Mis avisos"], configuracion: ["⚙️", "Configuración"], admin: ["🛠️", "Administrador"] };
 function irA(v) {
   vista = resolveRoute(v, SECCIONES, yo?.dueno);
   if (!listo) return;
@@ -177,6 +180,7 @@ function irA(v) {
   if (vista === "bot") { cargarSenales(); pintarSuerte(); avisoRacha(); }
   if (vista === "comunidad") cargarFeed();
   if (vista === "perfil" && perfil?.social) social.enter();
+  if (vista === "configuracion") pintarConfiguracion();
   hzRefrescar();
   if (vista === "lineas") cargarLineas();
   if (vista === "conviene") cargarConviene();
@@ -210,32 +214,88 @@ function irA(v) {
 }
 // ---- shell Nexo: ícono de sección, ruta padre, destino activo e indicador de la barra
 const DESTINOS = { inicio: ["inicio", "Inicio"], hoy: ["deportes", "Deportes"], comunidad: ["comunidad", "Comunidad"], resultados: ["bitacora", "Bitácora"], perfil: ["perfil", "Perfil"] };
-const SEC_ICONO = { laboratorio: "laboratorio", melate: "esfera", progol: "balon", guru: "grafica", duelo: "barras", archivo: "calendario", tablas: "tabla",
+const SEC_ICONO = { configuracion: "ajustes", laboratorio: "laboratorio", melate: "esfera", progol: "balon", guru: "grafica", duelo: "barras", archivo: "calendario", tablas: "tabla",
   equipo: "escudo", diseno: "paleta", avisos: "campana", admin: "administrador", mate: "grafica", bot: "bitacora", normal: "bitacora", conviene: "check",
   lineas: "grafica", quiniela: "quiniela", retos: "reto", practica: "boleto", opiniones: "comunidad", lol: "trofeo", juegos: "trofeo" };
-const NOMBRE_NEXO = { hoy: "Deportes", resultados: "Bitácora", bot: "Registro guiado", normal: "Registro libre", mate: "Estadísticas", diseno: "Personalización", avisos: "Notificaciones", tablas: "Clasificaciones" };
+const NOMBRE_NEXO = { hoy: "Deportes", resultados: "Bitácora", bot: "Registro guiado", normal: "Registro libre", mate: "Estadísticas", diseno: "Personalización", avisos: "Notificaciones", tablas: "Clasificaciones", configuracion: "Configuración" };
 function iconoSvg(nombre, cls = "ico") {
   const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), use = document.createElementNS(ns, "use");
   svg.setAttribute("class", cls); svg.setAttribute("aria-hidden", "true"); use.setAttribute("href", "#i-" + nombre); svg.append(use); return svg;
 }
 // Tarjeta de identidad en la página Perfil (datos propios; nada de cantidades)
+// ---- Perfil: la pestaña abre directamente el perfil propio (portada, identidad, cifras y actividad)
+let miPerfilUid = null, miPerfilDatos = null;
+function fondoPortada(d) {
+  const pr = d?.perfil || {}, eq = d?.equipo;
+  if (pr.portada_foto && /^data:image\//.test(pr.portada_foto)) return `url("${pr.portada_foto}")`;
+  if (pr.portada === "equipo" && eq && hexOk(eq.color)) return `linear-gradient(140deg, ${hexOk(eq.color)}, ${hexOk(eq.color2) || "#000"})`;
+  if (PORTADAS[pr.portada]) return PORTADAS[pr.portada][1];
+  return "";
+}
 async function pintarPerfilPagina() {
   const generacion = sesionGeneracion;
   const nombre = (perfil && perfil.nombre) || "Mi perfil", eq = perfil && perfil.equipo_fav;
   $("pf-tj-nom").textContent = nombre;
-  $("pf-tj-eq").textContent = eq && eq.nombre ? "Le va a " + eq.nombre : "Sin equipo favorito todavía";
-  let propio = null;
+  const chip = $("pf-tj-eq"); chip.replaceChildren();
+  if (eq && eq.nombre) { if (okUrl(eq.logo)) chip.append(imagen(eq.logo)); chip.append("Le va a " + eq.nombre); }
+  else chip.append("Sin equipo favorito todavía");
+  let propio = null, detalle = null;
   try {
     const a = await cargarAvatares();
     const cuenta = Object.entries(a).find(([, persona]) => persona.yo);
-    propio = cuenta?.[1] ?? null;
-    if (cuenta && perfil?.capacidades_personales?.includes("avatar")) {
-      const detalle = await api("perfil_ver", { uid: cuenta[0] });
-      if (detalle?.mio) propio = { ...propio, foto: detalle.foto };
-    }
+    propio = cuenta?.[1] ?? null; miPerfilUid = cuenta?.[0] ?? null;
+    if (miPerfilUid) detalle = await api("perfil_ver", { uid: miPerfilUid });
+    if (detalle?.mio && detalle.foto) propio = { ...propio, foto: detalle.foto };
   } catch (e) {}
   if (generacion !== sesionGeneracion) return;
+  miPerfilDatos = detalle?.mio ? detalle : null;
   ponerCara($("pf-tj-av"), propio, nombre);
+  const pr = miPerfilDatos?.perfil || {}, st = miPerfilDatos?.stats || {};
+  const portada = fondoPortada(miPerfilDatos);
+  $("pf-tj-portada").style.backgroundImage = portada;
+  $("nx-perfil-identidad").classList.toggle("con-portada", Boolean(portada));
+  $("pf-tj-frase").textContent = pr.frase || ""; $("pf-tj-frase").hidden = !pr.frase;
+  // con red social activa la biografía la muestra el resumen social; sin ella, la del perfil
+  $("pf-tj-bio").textContent = pr.bio || ""; $("pf-tj-bio").hidden = !pr.bio || Boolean(perfil?.social);
+  // cifras públicas de la Bitácora: sin cantidades de dinero (esas solo se muestran si la persona lo autoriza)
+  const cifras = $("pf-tj-cifras"); cifras.replaceChildren();
+  if (miPerfilDatos && (st.cerradas || st.ganadas || st.perdidas)) {
+    const pct = st.ganadas + st.perdidas ? Math.round(st.ganadas / (st.ganadas + st.perdidas) * 100) + "%" : "—";
+    [[String(st.cerradas || 0), "apuestas cerradas"], [pct, "acertadas"], [String(st.racha || 0), "racha actual"]]
+      .forEach(([v, t]) => { const d = el("div"); d.append(el("dt", "", t), el("dd", "num", v)); cifras.append(d); });
+  }
+  cifras.hidden = !cifras.childElementCount;
+  $("pf-tj-nota").textContent = pr.mostrar_dinero ? "Mostraste tus cantidades: los demás pueden verlas en tu perfil." : "Solo tú ves tus cantidades, salvo que decidas mostrarlas en Configuración.";
+  pintarMuroPropio();
+}
+// actividad sin red social: los tickets del perfil, con la foto como protagonista (imágenes autorizadas, sin token en la URL)
+function pintarMuroPropio() {
+  const sec = $("pf-tj-actividad"), g = $("pf-tj-muro"), d = miPerfilDatos;
+  sec.hidden = !d || Boolean(perfil?.social) || document.body.classList.contains("pf-ajeno");
+  g.replaceChildren();
+  if (!d) return;
+  const lista = d.muro || [];
+  if (!lista.length) g.append(el("p", "empty", "Sube tus tickets para presumirlos aquí: los ganados y los perdidos."));
+  lista.slice(0, 12).forEach(t => {
+    const b = el("button"); b.type = "button"; b.setAttribute("aria-label", "Ver ticket" + (t.texto ? ": " + t.texto : ""));
+    showPostImage(b, t.id, token, { background: true, lazy: true });
+    const r = t.apuesta && t.apuesta.resultado;
+    if (r) b.append(el("span", "pf-muro-res " + r, r === "gana" ? "Ganó" : r === "pierde" ? "Perdió" : "Nula"));
+    b.onclick = async () => { await abrirMiPerfil(); if (pfDatos?.mio) verTicket(t); };
+    g.append(b);
+  });
+  const hb = $("pf-tj-historias"); hb.hidden = !d.historias; hb.textContent = `Ver mis historias (${d.historias || 0})`;
+  hb.onclick = () => { const gi = hzGrupos.findIndex(x => x.l[0] && authorUid(x.l[0]) === d.uid); if (gi >= 0) verHistoria(gi); };
+}
+async function abrirMiPerfil({ editar = false } = {}) {
+  let uid = miPerfilUid;
+  if (!uid) { const a = await cargarAvatares(); uid = Object.entries(a).find(([, p]) => p.yo)?.[0]; }
+  if (!uid) { estado("No se pudo cargar tu perfil. Intenta de nuevo."); return; }
+  await abrirPerfil(uid);
+  if (editar && pfDatos?.mio && !$("pf-editar").hidden) $("pf-editar").click();
+}
+function pintarConfiguracion() {
+  $("cf-privacidad").hidden = $("cf-bloqueados").hidden = !perfil?.social;
 }
 function pintarShell() {
   if (vista === "perfil" && token) pintarPerfilPagina();
@@ -1675,12 +1735,31 @@ $("pf-subir").addEventListener("click", () => abrirNuevaHistoria(null, { donde: 
 function cerrarPerfil() { pfSolicitud++; cerrarAcom(); $("pf").hidden = true; document.body.style.overflow = ""; }
 $("pf-cerrar").addEventListener("click", cerrarPerfil);
 $("menu-perfil").addEventListener("click", () => { cerrarMenu(); irA("perfil"); });
-$("perfil-abrir").addEventListener("click", async () => {
-  const a = await cargarAvatares();
-  const own = Object.entries(a).find(([, profile]) => profile.yo);
-  if (own) abrirPerfil(own[0]);
-  else estado("No se pudo cargar tu perfil. Intenta de nuevo.");
+$("perfil-abrir").addEventListener("click", () => abrirMiPerfil({ editar: true }));
+$("cf-editar").addEventListener("click", () => abrirMiPerfil({ editar: true }));
+$("cf-cantidades").addEventListener("click", () => abrirMiPerfil({ editar: true }));
+$("cf-bloqueados").addEventListener("click", () => social.person(undefined, "bloqueados"));
+$("cf-privacidad").addEventListener("click", () => {
+  irA("perfil");
+  const det = $("nx-social-privacidad");
+  const abrir = () => { if (det.hidden) return false; det.open = true; det.scrollIntoView({ block: "center" }); det.querySelector("input")?.focus({ preventScroll: true }); return true; };
+  if (!abrir()) setTimeout(abrir, 600);
 });
+// Pestañas de actividad: controles reales que manejan el selector del módulo social (que sigue siendo la fuente de verdad)
+(() => {
+  const sel = $("nx-social-modo"), caja = $("pf-pestanas"), etiqueta = $("nx-social-secciones");
+  [...sel.options].forEach(o => {
+    const b = el("button", "", o.textContent.replace("Solicitudes recibidas", "Solicitudes").replace("Buscar personas", "Buscar")); b.type = "button"; b.dataset.modo = o.value;
+    b.onclick = () => { if (sel.value === o.value) return; sel.value = o.value; sel.dispatchEvent(new Event("change")); marcar(); };
+    caja.append(b);
+  });
+  const marcar = () => caja.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.modo === sel.value)));
+  etiqueta.classList.add("pf-espejo"); etiqueta.setAttribute("aria-hidden", "true"); sel.tabIndex = -1;
+  const sync = () => { caja.hidden = etiqueta.hidden; marcar(); };
+  new MutationObserver(sync).observe(etiqueta, { attributes: true, attributeFilter: ["hidden"] });
+  sel.addEventListener("change", marcar);
+  sync();
+})();
 $("perfil-salir").addEventListener("click", () => $("salir").click());
 $("pf-editar").addEventListener("click", () => {
   const pr = pfDatos.perfil || {};
@@ -2344,7 +2423,6 @@ async function cargarPerfil() {
     permanentPosts.configure(Boolean(perfil?.social));
     $("nx-social-buscar-comunidad").hidden = !perfil?.social;
     $("nx-feed-historico-titulo").textContent = perfil?.social ? "Mis publicaciones de Bitácora" : "Publicaciones recientes";
-    if (perfil?.social && !socialPreviouslyEnabled) $("nx-perfil-ajustes").open = false;
     if (vista === "perfil" && perfil?.social) social.enter();
     if (vista === "comunidad" && perfil?.publicaciones_permanentes) permanentPosts.open();
     temaSincronizado = { ...TEMA_BASE, ...perfil?.tema };

@@ -599,11 +599,21 @@
     </nav>
   </div>
   <div id="v-perfil" class="vista section" hidden>
-    <section id="nx-perfil-identidad" class="pf-tarjeta" aria-labelledby="pf-tj-nom">
-      <span class="avatar pf-tj-av" id="pf-tj-av" aria-hidden="true"></span>
-      <div class="pf-tj-txt"><h2 class="pf-tj-nom" id="pf-tj-nom">Mi perfil</h2><p class="pf-tj-eq" id="pf-tj-eq"></p></div>
-      <button type="button" id="perfil-abrir" class="primary">Ver y editar mi perfil</button>
-      <p class="pf-tj-nota">Tu foto, portada y biografía se editan en tu perfil. Tú decides si los demás ven tus cantidades.</p>
+    <section id="nx-perfil-identidad" class="pf-cab" aria-labelledby="pf-tj-nom">
+      <div class="pf-cab-portada" id="pf-tj-portada" aria-hidden="true"></div>
+      <div class="pf-cab-fila">
+        <span class="avatar pf-tj-av" id="pf-tj-av" aria-hidden="true"></span>
+        <button type="button" id="perfil-abrir" class="pf-cab-editar lq-cristal lq-luz"><svg class="ico" aria-hidden="true"><use href="#i-editar"/></svg>Editar perfil</button>
+        <a href="#configuracion" class="pf-cab-config lq-cristal lq-luz" id="pf-config-abrir" aria-label="Configuración" title="Configuración"><svg class="ico" aria-hidden="true"><use href="#i-ajustes"/></svg></a>
+      </div>
+      <div class="pf-tj-txt">
+        <h2 class="pf-tj-nom" id="pf-tj-nom">Mi perfil</h2>
+        <p class="pf-tj-frase" id="pf-tj-frase" hidden></p>
+        <p class="pf-tj-eq" id="pf-tj-eq"></p>
+      </div>
+      <p class="pf-tj-bio" id="pf-tj-bio" hidden></p>
+      <dl class="pf-cifras" id="pf-tj-cifras" hidden></dl>
+      <p class="pf-tj-nota" id="pf-tj-nota">Solo tú ves tus cantidades, salvo que decidas mostrarlas en Configuración.</p>
     </section>
     <section id="nx-social" aria-label="Perfil social" hidden>
       <div id="nx-social-resumen"></div>
@@ -616,6 +626,7 @@
           <button class="primary" type="submit">Guardar privacidad</button>
         </form>
       </details>
+      <div class="pf-pestanas" id="pf-pestanas" role="group" aria-label="Actividad del perfil" hidden></div>
       <label id="nx-social-secciones" hidden>Actividad del perfil
         <select id="nx-social-modo">
           <option value="publicaciones">Publicaciones</option>
@@ -641,16 +652,43 @@
         <div id="nx-social-mod-lista"></div>
       </details>
     </section>
-    <details id="nx-perfil-ajustes" open>
-    <summary class="nx-h">Ajustes</summary>
-    <nav class="nx-lista" aria-label="Configuración de perfil">
-      <a href="#equipo"><svg class="ico" aria-hidden="true"><use href="#i-escudo"/></svg><span><b>Equipo favorito</b><small>Sus colores, su forma y su próximo partido</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
-      <a href="#diseno"><svg class="ico" aria-hidden="true"><use href="#i-paleta"/></svg><span><b>Personalización</b><small>Estilo, modo claro u oscuro, colores y menú</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
-      <a href="#avisos"><svg class="ico" aria-hidden="true"><use href="#i-campana"/></svg><span><b>Notificaciones</b><small>Qué te avisamos y por dónde</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
-    </nav>
-    <button type="button" id="nexo-cambiar" hidden>Cambiar contraseña</button>
-    <button type="button" id="perfil-salir" class="nx-salir"><svg class="ico" aria-hidden="true"><use href="#i-salir"/></svg>Cerrar sesión</button>
-    </details>
+    <section class="pf-muro-sec" id="pf-tj-actividad" aria-labelledby="pf-tj-muro-t" hidden>
+      <div class="pf-muro-cab"><h3 class="nx-h" id="pf-tj-muro-t">Tus tickets</h3><button type="button" id="pf-tj-historias" class="ver-mas" hidden></button></div>
+      <div class="pf-muro" id="pf-tj-muro"></div>
+    </section>
+  </div>
+
+  <!-- ===================== CONFIGURACIÓN (se abre desde el ícono del Perfil) ===================== -->
+  <div id="v-configuracion" class="vista section" hidden>
+    <div id="nx-perfil-ajustes" class="cf">
+      <section class="cf-grupo" aria-labelledby="cf-t-cuenta">
+        <h2 class="cf-t" id="cf-t-cuenta">Cuenta</h2>
+        <nav class="nx-lista" aria-label="Cuenta">
+          <button type="button" id="cf-editar"><svg class="ico" aria-hidden="true"><use href="#i-editar"/></svg><span><b>Editar perfil</b><small>Nombre, foto, portada y biografía</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+          <a href="#equipo"><svg class="ico" aria-hidden="true"><use href="#i-escudo"/></svg><span><b>Equipo favorito</b><small>Sus colores, su forma y su próximo partido</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+        </nav>
+      </section>
+      <section class="cf-grupo" aria-labelledby="cf-t-app">
+        <h2 class="cf-t" id="cf-t-app">Experiencia</h2>
+        <nav class="nx-lista" aria-label="Experiencia">
+          <a href="#diseno"><svg class="ico" aria-hidden="true"><use href="#i-paleta"/></svg><span><b>Personalización</b><small>Estilo, efectos, luz de tu equipo, colores y menú</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+          <a href="#avisos"><svg class="ico" aria-hidden="true"><use href="#i-campana"/></svg><span><b>Notificaciones</b><small>Qué te avisamos y por dónde</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+        </nav>
+      </section>
+      <section class="cf-grupo" aria-labelledby="cf-t-priv">
+        <h2 class="cf-t" id="cf-t-priv">Privacidad y seguridad</h2>
+        <nav class="nx-lista" aria-label="Privacidad y seguridad">
+          <button type="button" id="cf-privacidad" hidden><svg class="ico" aria-hidden="true"><use href="#i-candado"/></svg><span><b>Perfil social</b><small>Nombre de usuario, cuenta privada y búsquedas</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+          <button type="button" id="cf-bloqueados" hidden><svg class="ico" aria-hidden="true"><use href="#i-oculto"/></svg><span><b>Bloqueados</b><small>Personas que no pueden verte ni seguirte</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+          <button type="button" id="cf-cantidades"><svg class="ico" aria-hidden="true"><use href="#i-dinero"/></svg><span><b>Cantidades</b><small>Decide si los demás ven tus ganancias</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+          <button type="button" id="nexo-cambiar" hidden><svg class="ico" aria-hidden="true"><use href="#i-candado"/></svg><span><b>Cambiar contraseña</b><small>Tu acceso a Nexo</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+        </nav>
+      </section>
+      <section class="cf-grupo" aria-labelledby="cf-t-sesion">
+        <h2 class="cf-t" id="cf-t-sesion">Sesión</h2>
+        <button type="button" id="perfil-salir" class="nx-salir"><svg class="ico" aria-hidden="true"><use href="#i-salir"/></svg>Cerrar sesión</button>
+      </section>
+    </div>
   </div>
 
   <dialog id="nx-social-reporte" class="nx-account-dialog" aria-labelledby="nx-social-reporte-titulo">
@@ -1195,6 +1233,7 @@
     <button class="menu-item" data-v="retos"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-reto"/></svg></span><span class="txt">Retos 1 vs 1<small>Por el orgullo</small></span><span class="punto" id="retos-punto" hidden></span><span class="flecha">›</span></button>
     <button class="menu-item" data-v="juegos"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-trofeo"/></svg></span><span class="txt">Minijuegos<small>Tu mascota, la tienda y juegos</small></span><span class="punto" id="mascota-punto" hidden>!</span><span class="flecha">›</span></button>
     <div class="menu-grupo">Configuración</div>
+    <button class="menu-item" data-v="configuracion"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-ajustes"/></svg></span><span class="txt">Configuración<small>Cuenta, privacidad, seguridad y sesión</small></span><span class="flecha">›</span></button>
     <button class="menu-item" data-v="diseno"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-paleta"/></svg></span><span class="txt">Mi diseño<small>Colores, fondo, estadio y menú</small></span><span class="flecha">›</span></button>
     <button class="menu-item" data-v="avisos"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-campana"/></svg></span><span class="txt">Mis avisos<small>Notificaciones en tu celular o Telegram, y tu resumen diario</small></span><span class="flecha">›</span></button>
     <button class="menu-item" type="button" id="menu-actualizar"><span class="mi"><svg class="ico" aria-hidden="true"><use href="#i-refrescar"/></svg></span><span class="txt">Actualizar datos<small>Vuelve a cargar marcadores, registros e historias</small></span><span class="flecha">›</span></button>

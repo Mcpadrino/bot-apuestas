@@ -3,7 +3,7 @@ const GROUPS = {
   hoy: ["hoy", "tablas", "equipo", "archivo", "laboratorio", "melate", "progol", "guru", "duelo", "lineas", "practica"],
   comunidad: ["comunidad", "quiniela", "retos", "opiniones"],
   resultados: ["resultados", "normal", "bot", "mate", "conviene"],
-  perfil: ["perfil", "diseno", "avisos", "admin"],
+  perfil: ["perfil", "configuracion", "diseno", "avisos", "admin"],
 };
 
 const ALIASES = new Map([["deportes", "hoy"], ["bitacora", "resultados"]]);

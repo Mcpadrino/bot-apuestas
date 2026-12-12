@@ -222,13 +222,15 @@ test("flujo móvil: acceso, portada, publicación, historia, perfil, registro y 
   await click("#perfil-abrir");
   await visible('#pf-bio:text("Me gusta el deporte.")');
   await click("#pf-cerrar");
-  await click('#v-perfil a[href="#diseno"]');
+  await click("#pf-config-abrir");
+  await click('#v-configuracion a[href="#diseno"]');
   await click('[data-estilo="estadio"]');
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
   await visible('#ds-guardado:text("Guardado en tu cuenta")');
   assert.equal(seen.findLast(row => row[0] === "mas" && row[1] === "tema")[2].tema.estilo, "estadio");
   await click('[data-v2="perfil"]');
-  await click('#v-perfil a[href="#avisos"]');
+  await click("#pf-config-abrir");
+  await click('#v-configuracion a[href="#avisos"]');
   await visible("#av-tipos .av-tipo:first-child");
   await click("#campana");
   await visible("#bj-lista .bj-vacio");
@@ -277,6 +279,7 @@ test("flujo móvil: acceso, portada, publicación, historia, perfil, registro y 
   assert.ok(assets.every(path => !path.startsWith("/api/")));
 
   await click('[data-v2="perfil"]');
+  await click("#pf-config-abrir");
   const revoked = page.waitForResponse(r => r.url().endsWith("/api/web") && r.request().postDataJSON().op === "salir");
   await click("#perfil-salir");
   await revoked;
