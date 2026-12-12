@@ -8,6 +8,7 @@ import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 const root = new URL("../../supabase/", import.meta.url);
 const account = "a82fa698-582c-4f13-a9a2-89e4436ba868";
 const second = "c6c4ff6b-972a-4bc8-9c0f-4085139ea726";
+const moderator = "d092876a-235f-4176-b4ca-a6e4fe8172e8";
 const snapshotSha = "a".repeat(64);
 const db = new PGlite({ extensions: { pgcrypto } });
 after(() => db.close());
@@ -52,7 +53,8 @@ test("consulta aditiva conserva registros y permisos, vincula una identidad y re
   await db.exec(`
     insert into public.usuarios(chat_id,nombre,usuario_web,tema,perfil)
     values ('legacy-1','Cuenta de prueba','cuenta1','{"modo":"oscuro"}','{"bio":"De prueba"}'),
-           ('legacy-2','Otra cuenta de prueba','cuenta2',null,'{}');
+           ('legacy-2','Otra cuenta de prueba','cuenta2',null,'{}'),
+           ('legacy-3','Moderación de prueba','cuenta3',null,'{}');
     insert into public.apuestas(usuario,seleccion,cuota,monto,cobro) values ('legacy-1','Prueba de integridad',2,25,30);
     insert into public.publicaciones(usuario,texto,expira,historia,imagen,apuesta_id)
     values ('legacy-1','Historia que debe sobrevivir', now()-interval '1 day', true, 'data:image/png;base64,AA==', null),
@@ -67,7 +69,7 @@ test("consulta aditiva conserva registros y permisos, vincula una identidad y re
     insert into privado.sesiones(token_hash,chat_id)
       values (encode(extensions.digest('sesion-original','sha256'),'hex'),'legacy-1');
   `);
-  await db.query("insert into auth.users(id,email,email_confirmed_at) values ($1,'demo@example.test',null),($2,'otro@example.test',now())", [account, second]);
+  await db.query("insert into auth.users(id,email,email_confirmed_at) values ($1,'demo@example.test',null),($2,'otro@example.test',now()),($3,'moderador@example.test',now())", [account, second, moderator]);
   const before = await preserved();
   const migration = await readFile(new URL("migracion-v1/20261212002811_nexo_v1_consulta.sql", root), "utf8");
   await db.exec(migration);
@@ -248,6 +250,97 @@ test("consulta aditiva conserva registros y permisos, vincula una identidad y re
   assert.equal(await get("select count(*)::int as value from privado.nexo_fase5_publicaciones where archivada is not null"), 1);
   await db.exec(await readFile(new URL("fase5/desactivar-publicaciones.sql", root), "utf8"));
   await assert.rejects(post("publicar_permanente", token, draft), /deshabilitada/);
+
+  await db.exec(await readFile(new URL("fase5/migrations/20261212064157_nexo_fase5_social.sql", root), "utf8"));
+  const social = (action, session, data = {}) => get(
+    "select public.nexo_fase5_social($1,$2,$3) as value",
+    [action, JSON.stringify({ token:session, ...data }), snapshotSha]);
+  assert.equal(await get("select has_function_privilege('authenticated','public.nexo_fase5_social(text,jsonb,text)','EXECUTE') as value"), false);
+  assert.equal(await get("select has_function_privilege('service_role','privado.nexo_fase5_comentarios(text,jsonb,text)','EXECUTE') as value"), false);
+  assert.equal(await get("select has_table_privilege('service_role','privado.social_reportes','SELECT') as value"), false);
+  assert.deepEqual(await social("social_perfil_leer", token), { mio:true, perfil:null, permisos:[] });
+  const privado = { consulta:"privado_uno", privado:true, descubrible:true };
+  await assert.rejects(social("social_perfil_guardar", token, privado), /no autorizada/);
+  await db.query(`insert into privado.nexo_fase5_permisos(auth_id, capacidad, activo)
+    select u,a,true from unnest(array[$1::uuid,$2::uuid]) u cross join unnest(array[
+      'social_perfil','social_seguir','social_solicitudes','social_guardar','social_bloquear','social_reportar',
+      'publicar_permanente','editar_publicacion','archivar_publicacion','comentar','archivar_comentario','bandeja_leer','bandeja_leer_todo'
+    ]) a on conflict (auth_id,capacidad) do update set activo=true`, [account, second]);
+  await social("social_perfil_guardar", token, privado);
+  assert.deepEqual(await social("social_perfil_guardar", otherToken, privado), { conflicto:true });
+  await social("social_perfil_guardar", otherToken, { consulta:"otro_publico", privado:false, descubrible:true });
+  const firstProfile = (await social("social_perfil_leer", token)).perfil;
+  const otherProfile = (await social("social_perfil_leer", otherToken)).perfil;
+  assert.deepEqual((await social("social_personas", otherToken, { modo:"buscar", consulta:"privado_" })).lista.map(x => x.id), [firstProfile.id]);
+  const beforeFollow = (await social("social_perfil_leer", otherToken, { id:firstProfile.id })).perfil;
+  assert.equal(beforeFollow.bio, null);
+  assert.equal(beforeFollow.puede_ver, false);
+  assert.equal(beforeFollow.auth_id, undefined);
+  await db.exec("update privado.nexo_fase5_publicaciones set creada=now()-interval '2 minutes' where creada>now()-interval '1 minute'");
+  const communityPost = { id:randomUUID(), texto:"Solo audiencia autorizada", visibilidad:"comunidad" };
+  assert.deepEqual(await post("publicar_permanente", token, communityPost), { id:communityPost.id });
+  assert.deepEqual((await post("publicaciones_nexo", otherToken, { modo:"perfil", perfil:firstProfile.id })).lista, []);
+  await assert.rejects(social("social_guardado", otherToken, { id:communityPost.id, modo:"guardar" }), /no disponible/);
+  for (let i=0;i<2;i++) await social("social_seguimiento", otherToken, { id:firstProfile.id, modo:"seguir" });
+  const solicitud = (await social("social_personas", token, { modo:"solicitudes" })).lista;
+  assert.deepEqual(solicitud.map(x => x.id), [otherProfile.id]);
+  assert.equal((await inbox("bandeja", token)).lista.filter(x => x.titulo==="Tienes una solicitud de seguimiento").length, 1);
+  assert.deepEqual(await social("social_responder", otherToken, { id:firstProfile.id, modo:"aceptar" }), { conflicto:true });
+  await social("social_responder", token, { id:otherProfile.id, modo:"aceptar" });
+  assert.deepEqual((await social("social_personas", token, { modo:"seguidores" })).lista.map(x => x.id), [otherProfile.id]);
+  assert.deepEqual((await social("social_personas", otherToken, { modo:"seguidos" })).lista.map(x => x.id), [firstProfile.id]);
+  const followed = await post("publicaciones_nexo", otherToken, { modo:"seguidos" });
+  const followingPage = await post("publicaciones_nexo", otherToken, { modo:"seguidos", cursor:followed.siguiente });
+  assert.equal(new Set([...followed.lista, ...followingPage.lista].map(x => x.id)).size, 22);
+  assert.equal((await social("social_perfil_leer", otherToken, { id:firstProfile.id })).perfil.bio, "Perfil privado");
+  await social("social_guardado", otherToken, { id:communityPost.id, modo:"guardar" });
+  assert.equal((await post("publicaciones_nexo", otherToken, { modo:"guardados" })).lista[0].guardado, true);
+  assert.deepEqual((await post("publicaciones_nexo", token, { modo:"guardados" })).lista, []);
+  const socialComment = { publicacion:communityPost.id,id:randomUUID(),texto:"Comentario social" };
+  for (let i=0;i<2;i++) await comment("comentar", otherToken, socialComment);
+  const notice = (await inbox("bandeja", token)).lista.find(x => x.titulo==="Comentaron tu publicación");
+  assert.match(notice.id, /^social:/);
+  await inbox("bandeja_leer", otherToken, { id:notice.id });
+  assert.equal((await inbox("bandeja", token)).lista.find(x => x.id===notice.id).leido, null);
+  await inbox("bandeja_leer", token, { id:notice.id });
+  assert.ok((await inbox("bandeja", token)).lista.find(x => x.id===notice.id).leido);
+  await comment("comentar", token, { ...socialComment,id:randomUUID(),padre:socialComment.id,texto:"Respuesta" });
+  assert.ok((await inbox("bandeja", otherToken)).lista.some(x => x.titulo==="Respondieron a tu comentario"));
+  await inbox("bandeja_leer_todo", otherToken);
+  assert.deepEqual(await inbox("bandeja_n", otherToken), { n:0 });
+
+  await assert.rejects(social("social_moderacion", token, { modo:"pendiente" }), /no autorizada/);
+  await social("social_reporte", otherToken, { id:communityPost.id, tipo:"publicacion", motivo:"spam", detalle:"Detalle de prueba" });
+  await social("social_reporte", otherToken, { id:communityPost.id, tipo:"publicacion", motivo:"spam" });
+  await db.query("select privado.nexo_v1_vincular($1,'cuenta3')", [moderator]);
+  const modToken = (await identity("sesion", { id:moderator })).token;
+  await db.query("insert into privado.nexo_fase5_permisos values ($1,'social_moderar',true),($2,'social_moderar',true)", [account, moderator]);
+  assert.deepEqual((await social("social_moderacion", token, { modo:"pendiente" })).lista, []);
+  const queue = (await social("social_moderacion", modToken, { modo:"pendiente" })).lista;
+  assert.equal(queue.length, 1);
+  assert.deepEqual(await social("social_moderar", token, { id:queue[0].id, modo:"ocultado" }), { conflicto:true });
+  await social("social_moderar", modToken, { id:queue[0].id, modo:"ocultado" });
+  assert.deepEqual((await post("publicaciones_nexo", otherToken, { modo:"guardados" })).lista, []);
+  await assert.rejects(comment("comentarios_nexo", otherToken, socialComment), /Hilo no disponible/);
+  await social("social_moderar", modToken, { id:queue[0].id, modo:"restaurado" });
+  assert.ok((await post("publicaciones_nexo", otherToken, { modo:"guardados" })).lista.length);
+  await social("social_bloqueo", token, { id:otherProfile.id, modo:"bloquear" });
+  assert.equal(await social("social_perfil_leer", otherToken, { id:firstProfile.id }), null);
+  assert.deepEqual((await social("social_personas", otherToken, { modo:"buscar", consulta:"privado" })).lista, []);
+  assert.deepEqual((await post("publicaciones_nexo", otherToken, { modo:"guardados" })).lista, []);
+  assert.equal((await inbox("bandeja", token)).lista.some(x => x.id===notice.id), false);
+  await assert.rejects(comment("comentar", otherToken, { ...socialComment,id:randomUUID() }), /Hilo no disponible/);
+  await social("social_bloqueo", token, { id:otherProfile.id, modo:"desbloquear" });
+  assert.equal((await social("social_perfil_leer", otherToken, { id:firstProfile.id })).perfil.puede_ver, false);
+  await social("social_seguimiento", token, { id:otherProfile.id, modo:"seguir" });
+  assert.ok((await inbox("bandeja", otherToken)).lista.some(x => x.titulo==="Tienes un nuevo seguidor"));
+  const socialPermissionsBefore = (await personal("leer", token)).capacidades.filter(x => !x.startsWith("social_") &&
+    !["publicar_permanente","editar_publicacion","archivar_publicacion","comentar","archivar_comentario"].includes(x));
+  await db.exec(await readFile(new URL("fase5/desactivar-social.sql", root), "utf8"));
+  assert.deepEqual((await personal("leer", token)).capacidades, socialPermissionsBefore);
+  await assert.rejects(social("social_guardado", otherToken, { id:communityPost.id, modo:"quitar" }), /no autorizada/);
+  assert.equal(await get("select count(*)::int as value from privado.social_moderacion"), 2);
+  assert.deepEqual(await preserved(), before);
   assert.deepEqual(await personal("tema", token, { modo:"auto" }), { ok:true });
   await db.exec(await readFile(new URL("fase5/desactivar.sql", root), "utf8"));
   await assert.rejects(personal("tema", token, { modo:"auto" }), /deshabilitada/);
