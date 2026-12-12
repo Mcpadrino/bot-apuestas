@@ -8,7 +8,7 @@ import { iniciar, crearEscenario, rutaExterna, TOKEN, FIXTURE_HOST } from "./fix
 const srv = await iniciar();
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined });
 const hallazgos = [];
-const VISTAS = ["login", "inicio", "hoy", "comunidad", "resultados", "perfil", "laboratorio", "diseno", "avisos", "melate", "progol"];
+const VISTAS = ["login", "inicio", "hoy", "comunidad", "resultados", "perfil", "laboratorio", "diseno", "avisos", "configuracion", "melate", "progol"];
 
 for (const vista of VISTAS) {
   srv.estado.escenario = crearEscenario("normal");
