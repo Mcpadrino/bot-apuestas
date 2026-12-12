@@ -977,3 +977,7 @@ body.menu-abierto .menu { transform: none; opacity: 1; visibility: visible; poin
   #v-laboratorio .lab-grid::before { content: none; }
   #v-laboratorio .lab-hero { margin-inline: 0; border-radius: 0 0 36px 36px; }
 }
+
+/* ── §21 Ajustes finos de anchos estrechos (320 px) ───────────────────────────────────────────── */
+#nx-perfil-identidad #perfil-abrir, [data-h="mios"] { white-space: nowrap; }
+@media (max-width: 359px) { #nx-perfil-identidad #perfil-abrir { padding-inline: 14px; } }
