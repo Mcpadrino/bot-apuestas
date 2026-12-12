@@ -18,11 +18,34 @@ const errores = [];
 
 // Cada escena: [nombre, escenario, preparar(page)]
 const tema = (t) => async (page) => page.evaluate(t => localStorage.setItem("mi-tema", JSON.stringify(t)), t);
+// Funciones sociales de Codex (apagadas en el Preview): se simulan en el navegador con datos de prueba
+// claramente identificados, igual que tests/nexo.test.js. El resto de /api/web sigue en el servidor de fixtures.
+const PERMISOS_SOCIALES = ["social_perfil", "social_seguir", "social_solicitudes", "social_guardar", "social_bloquear", "social_reportar"];
+const PROPIO = { id: "f1x70000-0000-4000-b000-000000000001", alias: "luis_prueba", nombre: "Luis", privado: true, puede_ver: true,
+  seguidores: 12, seguidos: 9, bio: "Perfil de prueba: futbol, básquet y datos." };
+const OTRO = { id: "f1x70000-0000-4000-b000-000000000002", alias: "ana_prueba", nombre: "Ana", privado: false, puede_ver: true, seguidores: 30, seguidos: 4 };
+const POSTS = [
+  { id: "f1x70000-0000-4000-b000-000000000010", autor: "Ana", autor_id: OTRO.id, texto: "Publicación de prueba: el mediocampo de Halcones gana casi todos los duelos.",
+    visibilidad: "comunidad", creada: new Date(Date.now() - 36e5).toISOString(), version: 1 },
+  { id: "f1x70000-0000-4000-b000-000000000011", autor: "Luis", autor_id: PROPIO.id, mio: true, texto: "Publicación de prueba propia: guardo esta lectura para el domingo.",
+    visibilidad: "seguidores", creada: new Date(Date.now() - 72e5).toISOString(), version: 1 },
+];
+const social = async page => page.route("**/api/web", async route => {
+  const { op, datos = {} } = route.request().postDataJSON() || {};
+  const json = j => route.fulfill({ json: j });
+  if (op === "perfil") { const r = await route.fetch(); return json({ ...(await r.json()), publicaciones_permanentes: true, social: true }); }
+  if (op === "social_perfil_leer") return json({ mio: !datos.id, perfil: datos.id ? OTRO : PROPIO, permisos: PERMISOS_SOCIALES });
+  if (op === "social_personas") return json({ lista: datos.modo === "seguidores" ? [OTRO] : [], siguiente: null });
+  if (op === "publicaciones_nexo") return json({ lista: POSTS, permisos: PERMISOS_SOCIALES, siguiente: null, comentarios: true });
+  if (op === "comentarios_nexo") return json({ lista: [], siguiente: null });
+  return route.continue();
+});
+
 const ESCENAS = [
   ["login", "normal", { sesion: false }],
   ["login-marcadores", "normal", { sesion: false, accion: async p => { await p.click("#partidos-publicos summary"); await p.waitForTimeout(500); } }],
   ["inicio", "normal", { hash: "inicio" }],
-  ["inicio-equipo", "equipo", { hash: "inicio" }],
+  ["inicio-equipo", "equipo", { hash: "inicio", completa: true }],
   ["inicio-vacio", "vacio", { hash: "inicio" }],
   ["inicio-caido", "caido", { hash: "inicio" }],
   ["inicio-editar", "normal", { hash: "inicio", accion: async p => { await p.click("#ini-editar"); await p.waitForTimeout(400); } }],
@@ -48,6 +71,9 @@ const ESCENAS = [
   ["avisos", "normal", { hash: "avisos" }],
   ["bandeja", "normal", { hash: "inicio", accion: async p => { await p.click("#campana"); await p.waitForTimeout(500); } }],
   ["menu", "normal", { hash: "inicio", accion: async p => { await p.click("#abrir-menu"); await p.waitForTimeout(500); } }],
+  ["menu-busqueda", "normal", { hash: "inicio", accion: async p => { await p.click("#buscar-abrir"); await p.waitForTimeout(500); await p.keyboard.type("prueba"); await p.waitForTimeout(200); } }],
+  ["inicio-desplazado", "normal", { hash: "inicio", accion: async p => { await p.evaluate(() => scrollTo(0, 520)); await p.waitForTimeout(400); } }],
+  ["deportes-desplazado", "normal", { hash: "hoy", accion: async p => { await p.evaluate(() => scrollTo(0, 300)); await p.waitForTimeout(400); } }],
   ["equipo", "normal", { hash: "equipo" }],
   // temas
   ["tema-claro", "normal", { hash: "inicio", tema: { modo: "claro" } }],
@@ -61,6 +87,9 @@ const ESCENAS = [
   ["tema-neon", "normal", { hash: "inicio", tema: { preset: "neon", acento: "#39ff14", modo: "oscuro", fondo: { tipo: "degradado" }, fuerza: 45 } }],
   ["tema-degradado", "normal", { hash: "comunidad", tema: { modo: "oscuro", acento: "#ff7a00", fondo: { tipo: "degradado" }, fuerza: 45 } }],
   ["tema-claro-comunidad", "normal", { hash: "comunidad", tema: { modo: "claro" } }],
+  ["social-perfil", "equipo", { hash: "perfil", antes: social, completa: true }],
+  ["social-comunidad", "normal", { hash: "comunidad", antes: social, completa: true }],
+  ["social-claro", "equipo", { hash: "perfil", antes: social, tema: { modo: "claro" } }],
 ];
 
 for (const ancho of anchos) {
@@ -79,6 +108,7 @@ for (const ancho of anchos) {
       return r.abort();
     });
     const page = await context.newPage();
+    if (o.antes) await o.antes(page);
     page.on("pageerror", e => errores.push(`${nombre}@${ancho}: ${e.message}`));
     await page.addInitScript(([tok, sesion, t]) => {
       try {
