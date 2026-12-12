@@ -427,3 +427,69 @@ test("el enlace de recuperación se limpia y permite elegir contraseña", async 
   assert.equal(await page.locator("#nexo-auth-nueva").inputValue(), "");
   await context.close();
 });
+
+test("Fase 5 guarda perfil privado y sincroniza cambios de diseño entre dispositivos", { timeout: 45000 }, async () => {
+  let owner = { nombre:"Luis de prueba", bio:"Antes", frase:"" };
+  let design = { modo:"oscuro" };
+  const operations = [];
+  const contexts = [];
+  async function signIn() {
+    const context = await browser.newContext({ ...devices["Pixel 7"] });
+    contexts.push(context);
+    await context.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
+    const page = await context.newPage();
+    await page.route("**/api/web", async route => {
+      const { op, datos } = route.request().postDataJSON();
+      const capacidades_personales = ["perfil_texto", "tema", "fav"];
+      if (op === "nexo_config") return route.fulfill({ json:{ correo:true, disponible:true, solo_consulta:true } });
+      if (op === "perfil") return route.fulfill({ json:{ nombre:owner.nombre, tema:design, capacidades_personales } });
+      if (op === "perfil_ver" && datos.uid === "luis") return route.fulfill({ json:{
+        uid:"luis", mio:true, desde:"2026-01-01", nombre:owner.nombre,
+        perfil:{ bio:owner.bio, frase:owner.frase }, muro:[], capacidades_personales,
+      } });
+      if (op === "perfil_texto") {
+        owner = datos.perfil;
+        operations.push(op);
+        return route.fulfill({ json:{ ok:true } });
+      }
+      if (op === "tema") {
+        design = { ...design, ...datos.tema };
+        operations.push(op);
+        return route.fulfill({ json:{ ok:true } });
+      }
+      return route.continue();
+    });
+    await page.goto(url);
+    await page.locator("#l-user[type=email]").waitFor();
+    await page.fill("#l-user", "fixture@example.test");
+    await page.fill("#l-pass", "prueba123");
+    await page.click("#l-btn");
+    await page.locator('#inicio .nexo-match').waitFor();
+    return page;
+  }
+
+  try {
+    const first = await signIn();
+    await first.click('[data-v2="perfil"]');
+    await first.click("#perfil-abrir");
+    await first.click("#pf-editar");
+    assert.equal(await first.locator("#pf-e-visual").isVisible(), false);
+    assert.equal(await first.locator("#pf-e-privacidad").isVisible(), false);
+    await first.fill("#pf-e-nombre", "Luis del estadio");
+    await first.fill("#pf-e-bio", "Historia de prueba");
+    await first.click("#pf-e-guardar");
+    await first.locator('#pf-bio:text("Historia de prueba")').waitFor();
+    await first.click("#pf-cerrar");
+    await first.evaluate(() => document.querySelector('#menu-items [data-v="diseno"]').click());
+    await first.click('#ds-estilos [data-estilo="libreta"]');
+    await first.locator('#ds-guardado:text("Guardado en tu cuenta")').waitFor();
+    assert.equal(design.estilo, "libreta");
+    const second = await signIn();
+    await second.waitForFunction(() => document.documentElement.dataset.estilo === "libreta");
+    await second.click('[data-v2="perfil"]');
+    await second.locator('#pf-tj-nom:text("Luis del estadio")').waitFor();
+    assert.deepEqual(operations, ["perfil_texto", "tema"]);
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+  }
+});

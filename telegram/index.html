@@ -298,6 +298,8 @@
       <div class="pf-acciones"><button type="button" id="pf-historias" class="primary" hidden></button><button type="button" id="pf-editar" hidden>Editar mi perfil</button></div>
       <form class="pf-editor" id="pf-editor" hidden>
         <h2 class="pf-h">Tu perfil</h2>
+        <label id="pf-e-nombre-campo" hidden>Nombre visible <input id="pf-e-nombre" maxlength="50" minlength="2" required disabled></label>
+        <div id="pf-e-visual" style="display:contents">
         <div class="pf-foto-fila"><span class="avatar pf-av" id="pf-e-av"></span>
           <label class="foto">Foto<input id="pf-e-foto" type="file" accept="image/*" hidden></label><button type="button" id="pf-e-sinfoto">Quitar foto</button></div>
         <label>Tu carita (si no subes foto)</label><div class="pf-emojis" id="pf-e-emojis"></div>
@@ -306,9 +308,10 @@
         <div class="pf-foto-fila"><label class="foto">Foto de portada<input id="pf-e-portada-foto" type="file" accept="image/*" hidden></label><button type="button" id="pf-e-acomodar">↔️ Acomodar</button><button type="button" id="pf-e-sinportada">Quitar</button></div>
         <small class="hint" style="margin:0">Si no subes foto, se usa uno de estos fondos:</small>
         <div class="pf-portadas" id="pf-e-portadas"></div>
+        </div>
         <label for="pf-e-frase">Tu frase (sale junto a tu nombre)</label><input id="pf-e-frase" maxlength="40" placeholder="Ej. El rey de los unders">
         <label for="pf-e-bio">Sobre ti</label><textarea id="pf-e-bio" maxlength="140" placeholder="Qué ligas sigues, tu equipo, tu estilo…"></textarea>
-        <label class="hz-chk"><input type="checkbox" id="pf-e-dinero"> Mostrar mis ganancias en dinero (si no, solo porcentajes)</label>
+        <label class="hz-chk" id="pf-e-privacidad"><input type="checkbox" id="pf-e-dinero"> Mostrar mis ganancias en dinero (si no, solo porcentajes)</label>
         <div class="hz-botones"><button type="button" id="pf-e-cancelar">Cancelar</button><button type="submit" class="primary" id="pf-e-guardar">Guardar</button></div>
       </form>
     </div>
@@ -979,7 +982,7 @@
   </div>
   <div id="v-equipo" class="vista section" hidden>
     <div class="mi-equipo" id="eq-actual"><span class="eq-vacio"><svg class="ico" aria-hidden="true"><use href="#i-escudo"/></svg></span><div><b>Sin equipo</b><small>Elige tu equipo favorito</small></div></div>
-    <p class="hint">La página toma los colores y el escudo de tu equipo, y el bot te avisa por Telegram poco antes de cada partido suyo.</p>
+    <p class="hint" id="eq-aviso">La página toma los colores y el escudo de tu equipo.</p>
     <div class="seg" role="group" aria-label="Cuánto cambia el diseño" id="eq-int">
       <button type="button" data-i="poco" aria-selected="true">Un poco</button>
       <button type="button" data-i="mucho" aria-selected="false">Mucho</button>

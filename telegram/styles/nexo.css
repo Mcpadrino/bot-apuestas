@@ -625,7 +625,10 @@ body.equipo-mucho .nx-top::after { content: ""; position: absolute; left: 0; rig
 /* In historical consultation the existing sections display their records without the composers. */
 :root[data-consulta-v1="1"] #pub,
 :root[data-consulta-v1="1"] #v-reg form,
-:root[data-consulta-v1="1"] #pf-editar,
+:root[data-consulta-v1="1"] #pf-editar:not([data-personal-edit]),
+:root[data-consulta-v1="1"] #pf-cam-portada,
+:root[data-consulta-v1="1"] #pf-cam-av,
+:root[data-consulta-v1="1"] #pf-subir,
 :root[data-consulta-v1="1"] .hz-burb.mas,
 :root[data-consulta-v1="1"] #av-cel-activar,
 :root[data-consulta-v1="1"] #av-cel-quitar,

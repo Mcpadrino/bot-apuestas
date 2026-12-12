@@ -6,6 +6,7 @@ import { mainRoute, resolveRoute } from "./navigation.js";
 import { postImage, resetPostImages, showPostImage } from "./post-images.js";
 import { hiddenCard, orderedCards, relevantGames } from "./home.js";
 import { accessibleAccent, luminance as luz, mixColor as mezclar } from "./theme.js";
+import { themePatch } from "./personal-settings.js";
 
 const $ = id => document.getElementById(id);
 const fmt = n => (n < 0 ? "-$" : "$") + Math.abs(n).toFixed(2);
@@ -40,20 +41,23 @@ let limiteSemanal = 0;
 let apuestas = [], bancaInicial = 200, listo = false, confirmando = null, cobrando = null;
 let vista = "bot", filtro = "todas";
 let token = sessionToken();
+let sesionGeneracion = 0;
 resetPostImages(token);
 
 function guardarSesion(next) {
   token = next;
+  sesionGeneracion++;
   resetPostImages(next);
   return setSession(next);
 }
 
 async function api(op, datos) {
   const requestedWith = token;
+  const requestedGeneration = sesionGeneracion;
   try {
     return await webRequest(op, { token: requestedWith, datos });
   } catch (error) {
-    if (error.status === 401 && token === requestedWith && token) {
+    if (error.status === 401 && sesionGeneracion === requestedGeneration && token) {
       salirLocal();
       mostrarLogin(error.message);
       error.auth = true;
@@ -1548,8 +1552,9 @@ function pintarPerfilCabeza() {
 }
 function pintarPerfil() {
   const d = pfDatos, pr = d.perfil || {}, st = d.stats || {}, eq = d.equipo;
+  const edicionPersonal = Array.isArray(d.capacidades_personales);
   pintarPerfilCabeza();
-  $("pf-cam-portada").hidden = $("pf-cam-av").hidden = !d.mio;
+  $("pf-cam-portada").hidden = $("pf-cam-av").hidden = !d.mio || edicionPersonal;
   $("pf-nombre").textContent = d.nombre; $("pf-frase").textContent = pr.frase || ""; $("pf-bio").textContent = pr.bio || "";
   const ch = $("pf-chips"); ch.innerHTML = "";
   if (eq && eq.nombre) { const c = el("span"); if (okUrl(eq.logo)) { const im = el("img"); im.src = eq.logo; im.alt = ""; c.append(im); } c.append("Le va a " + eq.nombre); ch.append(c); }
@@ -1576,7 +1581,9 @@ function pintarPerfil() {
   });
   const hb = $("pf-historias"); hb.hidden = !d.historias; hb.textContent = `📸 Ver ${d.mio ? "mis" : "sus"} historias (${d.historias})`;
   hb.onclick = () => { const gi = hzGrupos.findIndex(g => g.l[0] && authorUid(g.l[0]) === d.uid); cerrarPerfil(); if (gi >= 0) verHistoria(gi); };
-  $("pf-editar").hidden = !d.mio;
+  const permisoTexto = d.mio && edicionPersonal && d.capacidades_personales.includes("perfil_texto");
+  $("pf-editar").toggleAttribute("data-personal-edit", permisoTexto);
+  $("pf-editar").hidden = !d.mio || (edicionPersonal && !permisoTexto);
 }
 function pintarGrid() {
   const d = pfDatos, g = $("pf-grid"); g.innerHTML = "";
@@ -1625,9 +1632,16 @@ $("perfil-abrir").addEventListener("click", async () => {
 $("perfil-salir").addEventListener("click", () => $("salir").click());
 $("pf-editar").addEventListener("click", () => {
   const pr = pfDatos.perfil || {};
+  const edicionPersonal = Array.isArray(pfDatos.capacidades_personales);
+  if (edicionPersonal && !pfDatos.capacidades_personales.includes("perfil_texto")) return;
   pfEdit = { emoji: pr.emoji || "", color: pr.color || "", portada: pr.portada || "cancha", foto: pfDatos.foto || null, portada_foto: pr.portada_foto || null };
   $("pf-e-frase").value = pr.frase || ""; $("pf-e-bio").value = pr.bio || ""; $("pf-e-dinero").checked = !!pr.mostrar_dinero;
-  pintarEditor(); $("pf-editor").hidden = false; setTimeout(() => { if (!$("pf").classList.contains("acomodando")) $("pf-editor").scrollIntoView({ behavior: "smooth" }); }, 50);
+  $("pf-e-nombre-campo").hidden = !edicionPersonal;
+  $("pf-e-nombre").disabled = !edicionPersonal;
+  $("pf-e-nombre").value = pfDatos.nombre || "";
+  $("pf-e-visual").hidden = $("pf-e-privacidad").hidden = edicionPersonal;
+  if (!edicionPersonal) pintarEditor();
+  $("pf-editor").hidden = false; setTimeout(() => { if (!$("pf").classList.contains("acomodando")) $("pf-editor").scrollIntoView({ behavior: "smooth" }); }, 50);
 });
 function pintarEditor() {
   ponerCara($("pf-e-av"), pfEdit, pfDatos.nombre);
@@ -1746,7 +1760,14 @@ $("pf-e-sinfoto").addEventListener("click", () => { pfEdit.foto = null; $("pf-e-
 $("pf-editor").addEventListener("submit", async e => {
   e.preventDefault(); $("pf-e-guardar").disabled = true;
   try {
-    await api("perfil_editar", { perfil: { ...pfEdit, frase: $("pf-e-frase").value, bio: $("pf-e-bio").value, mostrar_dinero: $("pf-e-dinero").checked } });
+    const datos = { frase: $("pf-e-frase").value, bio: $("pf-e-bio").value };
+    if (Array.isArray(pfDatos.capacidades_personales)) {
+      const nombre = $("pf-e-nombre").value.trim();
+      await api("perfil_texto", { perfil: { ...datos, nombre } });
+      if (perfil) perfil.nombre = nombre;
+    } else {
+      await api("perfil_editar", { perfil: { ...pfEdit, ...datos, mostrar_dinero: $("pf-e-dinero").checked } });
+    }
     await cargarAvatares(true); await abrirPerfil(pfDatos.uid); estado("✓ Perfil guardado"); setTimeout(() => estado(""), 2500);
     pintarHistorias(hzDatos); firmaFeed = "";
   } catch (err) { estado(err.message || "No se pudo guardar tu perfil."); }
@@ -2201,8 +2222,16 @@ function aplicarTema() {
 }
 async function cargarPerfil() {
   try {
-    perfil = await api("perfil");
-    if (perfil && perfil.tema) { tema = { ...TEMA_BASE, ...perfil.tema }; try { localStorage.setItem("mi-tema", JSON.stringify(tema)); } catch (e) {} fondoRevisado = false; revisarFondoClub(); }
+    const generacion = sesionGeneracion;
+    const actual = await api("perfil");
+    if (generacion !== sesionGeneracion) return;
+    perfil = actual;
+    temaSincronizado = { ...TEMA_BASE, ...perfil?.tema };
+    if (perfil?.tema || Array.isArray(perfil?.capacidades_personales)) {
+      tema = { ...temaSincronizado };
+      try { localStorage.setItem("mi-tema", JSON.stringify(tema)); } catch (e) {}
+      fondoRevisado = false; revisarFondoClub();
+    }
     aplicarDiseno(); pintarEquipo();
     if (vista === "inicio") pintarInicio();
   } catch (e) {}
@@ -2212,6 +2241,12 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", aplicarDis
 let intensidad = "poco";
 function pintarEquipo() {
   const e = perfil && perfil.equipo_fav, cont = $("eq-actual");
+  const personal = Array.isArray(perfil?.capacidades_personales);
+  const editable = !personal || perfil.capacidades_personales.includes("fav");
+  $("eq-form").hidden = $("eq-int").hidden = !editable;
+  $("eq-aviso").textContent = personal
+    ? (editable ? "Tu elección personaliza los colores y el escudo en Nexo." : "Puedes consultar tu equipo favorito durante la transición.")
+    : "La página toma los colores y el escudo de tu equipo, y el bot te avisa por Telegram antes de sus partidos.";
   cont.innerHTML = "";
   if (e) {
     intensidad = e.intensidad || "poco";
@@ -2224,7 +2259,7 @@ function pintarEquipo() {
     cont.append(el("span", "", "⭐"));
     const t = el("div"); t.append(el("b", "", "Sin equipo"), el("small", "", "Búscalo abajo y tócalo")); cont.append(t);
   }
-  $("eq-quitar").hidden = !e;
+  $("eq-quitar").hidden = !e || !editable;
   document.querySelectorAll("[data-i]").forEach(x => x.setAttribute("aria-selected", String(x.dataset.i === intensidad)));
 }
 async function fijarEquipo(k) {
@@ -5135,12 +5170,33 @@ const PRESETS = {
 };
 const ESTILOS = { clasico: { barra: null }, libreta: { barra: "#F6F8FB" }, estadio: { barra: "#081B33" }, estampas: { barra: "#2D5BD3" } };
 let guardarTimer = null;
+let temaSincronizado = { ...TEMA_BASE };
+let colaTema = Promise.resolve();
 function guardarTema() {
   try { localStorage.setItem("mi-tema", JSON.stringify(tema)); } catch (e) {}
   clearTimeout(guardarTimer);
-  guardarTimer = setTimeout(async () => {
-    try { await api("tema", { tema }); $("ds-guardado") && ($("ds-guardado").textContent = "Guardado en tu cuenta: lo verás igual en cualquier dispositivo."); }
-    catch (e) { $("ds-guardado") && ($("ds-guardado").textContent = "No se pudo guardar en tu cuenta; quedó en este celular."); }
+  const generacion = sesionGeneracion;
+  const version = structuredClone(tema);
+  guardarTimer = setTimeout(() => {
+    colaTema = colaTema.then(async () => {
+      if (generacion !== sesionGeneracion || !token) return;
+      const personal = Array.isArray(perfil?.capacidades_personales);
+      const aviso = $("ds-guardado");
+      if (personal && !perfil.capacidades_personales.includes("tema")) {
+        aviso.textContent = "Guardado en este dispositivo. La sincronización aún está deshabilitada.";
+        return;
+      }
+      const cambio = personal ? themePatch(temaSincronizado, version) : version;
+      if (!Object.keys(cambio).length) return;
+      try {
+        await api("tema", { tema: cambio });
+        if (generacion !== sesionGeneracion) return;
+        temaSincronizado = { ...temaSincronizado, ...cambio };
+        aviso.textContent = "Guardado en tu cuenta.";
+      } catch (e) {
+        if (generacion === sesionGeneracion) aviso.textContent = "No se pudo sincronizar. Tu diseño quedó en este dispositivo.";
+      }
+    });
   }, 700);
 }
 function aplicarDiseno() {
