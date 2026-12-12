@@ -4,7 +4,7 @@
 
 Se comprobó la constancia local del respaldo restaurado de 77 tablas. Las huellas de usuarios históricos, apuestas, movimientos, archivo deportivo, pronósticos, Melate, publicaciones y avisos coinciden con esa copia. Progol conserva 16 filas con una huella distinta. Desde el respaldo se incorporó una identidad de Supabase Auth y su enlace con Bitácora. La copia completa sigue siendo referencia histórica. Antes de retirar o sustituir escritores históricos, archivar de forma privada los cambios de Progol y el estado actual de Auth, su vínculo y sus configuraciones. Mantener también una copia de los nuevos datos personales de Nexo una vez habilitados.
 
-La cuenta del propietario tiene 167 avisos, 139 sin leer de los últimos 30 días. La insignia `99+` es coherente con el conteo actual. La próxima etapa puede habilitar el marcado por aviso y de todos preservando el historial.
+El inventario de la cuenta del propietario registró 167 avisos, 139 sin leer de los últimos 30 días. La insignia `99+` correspondía al conteo real.
 
 ## Activación y reversión
 
@@ -13,6 +13,14 @@ La cuenta del propietario tiene 167 avisos, 139 sin leer de los últimos 30 día
 3. Confirmar el UUID de la cuenta ya vinculada, el correo verificado y la identidad histórica. En una transacción, insertar o activar en `privado.nexo_fase5_permisos` las filas de ese UUID con capacidades `perfil_texto`, `tema` y `fav`, limitando el alta a la cuenta revisada. Verificar las filas resultantes antes de confirmar.
 4. Establecer `NEXO_FASE5_PERSONAL=1` solo en ese Preview y redeplegar exactamente el commit autorizado. Confirmar desde el alias que una solicitud anónima no pueda editar y que la cuenta autorizada vea las capacidades previstas. Guardar un cambio voluntario, comprobarlo en otro dispositivo y verificar que Bitácora siga mostrando sus valores históricos.
 5. Para retirar las escrituras ejecutar [desactivar.sql](../supabase/fase5/desactivar.sql). Se conservan los cambios y las sesiones de Bitácora. Para volver también a la vista histórica, retirar `NEXO_FASE5_PERSONAL` en la rama y redeplegar. La reversión evita restaurar sobre tablas vivas.
+
+Se ejecutó y verificó el corte inicial con `63b6c17`. Los tres permisos aprobados quedaron activos para `luis`. La comprobación entre dos sesiones usó el valor de tema que ya estaba visible. Las huellas de 11 relaciones y el recuento de 12 tareas no cambiaron durante la transacción.
+
+## Tramos preparados y pendientes de activar
+
+1. [Medios](../supabase/fase5/migrations/20261212060951_nexo_fase5_medios.sql) agrega las capacidades `avatar` y `portada` con una tabla privada. Aplicar la migración en transacción tras aprobación y conceder cada capacidad únicamente a la cuenta aprobada. Para retirar ese acceso, ejecutar [desactivar-medios.sql](../supabase/fase5/desactivar-medios.sql). Los JPEG permanecen almacenados y el perfil vuelve a mostrar sus fotos históricas cuando se retiran ambos permisos.
+2. [Avisos](../supabase/fase5/migrations/20261212061424_nexo_fase5_avisos.sql) sigue a medios y utiliza una tabla privada de confirmaciones. Tras aprobación, conceder `bandeja_leer` y/o `bandeja_leer_todo` únicamente a las cuentas autorizadas, configurar `NEXO_FASE5_AVISOS=1` solo en el Preview autorizado y redeplegar el SHA exacto. Ejecutar [desactivar-avisos.sql](../supabase/fase5/desactivar-avisos.sql) para retirar escrituras y conservar lo leído en Nexo. Retirar la bandera si se necesita restablecer la vista histórica de la bandeja.
+3. Para cada tramo comprobar el SHA y el alias móvil, las capacidades efectivas, dos sesiones y la separación entre cuentas en una base de prueba. Las pruebas de escritura con datos reales necesitan una operación autorizada y su valor de restauración. Registrar qué datos nuevos hay que incluir en los respaldos privados.
 
 ## Automatizaciones
 

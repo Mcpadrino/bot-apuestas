@@ -17,6 +17,19 @@ Los estados incluyen `400` para validación, `401` para sesión ausente, `403` p
 
 `tema` mantiene las claves `estilo`, `preset`, `acento`, `modo`, `fondo`, `fuerza`, `letra`, `esquinas`, `favs`, `ocultos`, `inicio` e `inicioOcultas`. Un parche omite los campos que el usuario dejó intactos. Los valores nulos explícitos limpian una selección. El fondo acepta las imágenes que usa la galería actual de Wikimedia y ESPN. El estado del dispositivo se conserva cuando falla la sincronización.
 
+## Medios y bandeja preparados para su propio permiso
+
+| Operación | Datos | Resultado |
+| --- | --- | --- |
+| `avatar` | `imagen` como JPEG de 240 × 240, máximo 64 KiB, o `null` | `{ok:true}`. La imagen se regenera en servidor y se devuelve en `perfil_ver.foto` solo para el propietario |
+| `portada` | `imagen` como JPEG de 1200 × 450, máximo 190 000 bytes, o `null` | `{ok:true}`. Se devuelve únicamente al propietario en `perfil_ver.perfil.portada_foto` |
+| `bandeja` | Sin identificador de cuenta | `{lista,no_leidas,permisos}` con las 80 entradas más recientes y el contador de 30 días. En la nueva bandeja, `lista[].id` es un entero positivo representado como texto |
+| `bandeja_n` | Sin identificador de cuenta | `{n}` con el conteo de la cuenta actual |
+| `bandeja_leer` | `{id}` | `{ok:true}`. Si el ID no corresponde a la cuenta, no se modifica ninguna fila |
+| `bandeja_leer_todo` | `{}` | `{ok:true}`. Guarda confirmaciones de los avisos propios no leídos existentes en la transacción |
+
+Las dos escrituras de avisos exigen permisos diferentes. Las confirmaciones quedan en Nexo y se combinan con las lecturas históricas de Bitácora. Los recursos privados usan `Cache-Control: private, no-store` en las rutas correspondientes. Las funciones requieren las migraciones y la configuración indicadas en [Transición operativa](TRANSICION-OPERATIVA.md).
+
 ## Límites para los siguientes contratos
 
 - Usar la cuenta verificada como actor. El identificador público de una persona sirve para apuntar a un recurso, y la sesión determina si puede actuar sobre él.
