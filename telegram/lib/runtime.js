@@ -2,10 +2,15 @@ import { timingSafeEqual } from "node:crypto";
 
 export const BITACORA_V1_REF = "hvjqftjyzpvnkdsbjmwt";
 export const MIGRATION_BRANCH = "nexo/migracion-bitacora-v1";
+export const FASE5_BRANCH = "nexo/fase5-social";
 export const config = (name) => (process.env[name] || "").trim();
 
+export function fase5Mode() {
+  return config("VERCEL_GIT_COMMIT_REF") === FASE5_BRANCH;
+}
+
 export function migrationMode() {
-  return config("NEXO_V1_PREVIEW") === "1" || config("VERCEL_GIT_COMMIT_REF") === MIGRATION_BRANCH;
+  return config("NEXO_V1_PREVIEW") === "1" || config("VERCEL_GIT_COMMIT_REF") === MIGRATION_BRANCH || fase5Mode();
 }
 
 export function betaMode() {
@@ -29,13 +34,17 @@ export function migrationPreviewAuthorized(req) {
   const host = config("NEXO_V1_HOST");
   return config("NEXO_V1_PREVIEW") === "1"
     && config("VERCEL") === "1" && config("VERCEL_ENV") === "preview"
-    && config("VERCEL_GIT_COMMIT_REF") === MIGRATION_BRANCH
+    && (config("VERCEL_GIT_COMMIT_REF") === MIGRATION_BRANCH || fase5Mode())
     && /^[a-f0-9]{40}$/.test(sha) && config("VERCEL_GIT_COMMIT_SHA") === sha
     && /^[a-z0-9-]+\.vercel\.app$/.test(host)
     && config("VERCEL_BRANCH_URL") === host && req?.headers?.host === host
     && /^[a-f0-9]{64}$/.test(config("NEXO_V1_BACKUP_SHA"))
     && config("SUPABASE_URL") === "https://" + BITACORA_V1_REF + ".supabase.co"
     && Boolean(config("SUPABASE_KEY") && config("NEXO_AUTH_KEY") && config("NEXO_V1_SERVICE_KEY") && config("BOT_CLAVE"));
+}
+
+export function personalPreviewAuthorized(req) {
+  return fase5Mode() && config("NEXO_FASE5_PERSONAL") === "1" && migrationPreviewAuthorized(req);
 }
 
 export function backendEnabled(req) {

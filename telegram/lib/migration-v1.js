@@ -21,7 +21,7 @@ export async function migrationRpc(fn, action, data = {}) {
     headers,
     body: JSON.stringify({ p_accion: action, p_datos: data, p_respaldo: config("NEXO_V1_BACKUP_SHA") }),
   });
-  if (!response.ok) throw new Error("La consulta histórica no está habilitada.");
+  if (!response.ok) throw Object.assign(new Error("La consulta histórica no está habilitada."), { status: response.status });
   return response.json();
 }
 

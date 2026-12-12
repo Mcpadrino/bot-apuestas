@@ -15,6 +15,8 @@ const identity = (action, data = {}, proof = snapshotSha) =>
   get("select public.nexo_v1_identidad($1,$2,$3) as value", [action, JSON.stringify(data), proof]);
 const community = (action, data = {}) =>
   get("select public.nexo_v1_comunidad($1,$2,$3) as value", [action, JSON.stringify(data), snapshotSha]);
+const personal = (action, token, cambio, extras = {}) =>
+  get("select public.nexo_fase5_personal($1,$2,$3) as value", [action, JSON.stringify({ token, cambio, ...extras }), snapshotSha]);
 
 const preserved = () => get(`select jsonb_build_object(
   'usuarios',(select jsonb_agg(to_jsonb(x) order by chat_id) from public.usuarios x),
@@ -85,6 +87,50 @@ test("consulta aditiva conserva registros y permisos, vincula una identidad y re
   assert.equal(await community("imagen",{usuario:"legacy-1",id:1}),null);
   assert.equal(await community("imagen",{usuario:"legacy-1",id:2}),"data:image/png;base64,AA==");
   await assert.rejects(community("feed",{usuario:"legacy-2"}), /Sin permiso/);
+  assert.deepEqual(await preserved(), before);
+
+  await db.exec(await readFile(new URL("fase5/migrations/20261212025246_nexo_fase5_personal.sql", root), "utf8"));
+  const personalPrivileges = await get(`select jsonb_build_object(
+    'anon',has_function_privilege('anon','public.nexo_fase5_personal(text,jsonb,text)','EXECUTE'),
+    'auth',has_function_privilege('authenticated','public.nexo_fase5_personal(text,jsonb,text)','EXECUTE'),
+    'service',has_function_privilege('service_role','public.nexo_fase5_personal(text,jsonb,text)','EXECUTE'),
+    'direct',has_table_privilege('service_role','privado.nexo_fase5_personal','SELECT'),
+    'rls',(select relrowsecurity from pg_class where oid = 'privado.nexo_fase5_personal'::regclass)
+  ) as value`);
+  assert.deepEqual(personalPrivileges, { anon:false, auth:false, service:true, direct:false, rls:true });
+  assert.deepEqual(await personal("leer", token), { capacidades: [], personal: null });
+  await assert.rejects(personal("tema", token, { modo:"claro" }), /deshabilitada/);
+  await db.query("select privado.nexo_v1_vincular($1,'cuenta2')", [second]);
+  const otherToken = (await identity("sesion", { id: second })).token;
+  await db.query(`insert into privado.nexo_fase5_permisos(auth_id,capacidad,activo)
+    values ($1,'perfil_texto',true), ($1,'tema',true), ($1,'fav',false), ($2,'tema',true)`, [account, second]);
+  assert.deepEqual(await personal("perfil_texto", token, { nombre:"Nexo Prueba", bio:"Perfil privado", frase:"Equipo" },
+    { usuario:"legacy-2", auth_id:second }), { ok:true });
+  await assert.rejects(personal("perfil_texto", token, { nombre:"Cruzar", bio:"", frase:"", mostrar_dinero:true }), /Texto de perfil inválido/);
+  await assert.rejects(personal("perfil_texto", otherToken, { nombre:"Otra cuenta", bio:"", frase:"" }), /deshabilitada/);
+  await assert.rejects(personal("tema", "f".repeat(64), { modo:"claro" }), /Sesión no válida/);
+  await assert.rejects(personal("tema", token, { fondo:{tipo:"galeria",foto:"https://example.test/foto.png"} }), /Preferencias inválidas/);
+  await assert.rejects(personal("tema", token, { inicio:[{}] }), /Lista de preferencias inválida/);
+  await personal("tema", token, { modo:"claro", acento:null });
+  await personal("tema", token, { esquinas:"cuadradas", inicio:null });
+  await personal("tema", otherToken, { modo:"oscuro" });
+  const other = await personal("leer", otherToken);
+  assert.deepEqual(other.personal, { perfil:{}, tema:{ modo:"oscuro" } });
+  assert.deepEqual((await personal("leer", token)).personal.tema, { modo:"claro", acento:null, esquinas:"cuadradas", inicio:null });
+  const equipo = { k:"1.25", id:"25", ruta:"soccer/mex.1", nombre:"Club de prueba", intensidad:"poco" };
+  await assert.rejects(personal("fav", token, equipo), /deshabilitada/);
+  await db.query("update privado.nexo_fase5_permisos set activo=true where auth_id=$1 and capacidad='fav'", [account]);
+  await assert.rejects(personal("fav", token, { ...equipo, id:"99" }), /Equipo inválido/);
+  assert.deepEqual(await personal("fav", token, equipo), { equipo_fav:equipo });
+  assert.deepEqual(await personal("fav", token, null), { equipo_fav:null });
+  assert.equal((await personal("leer", token)).personal.equipo_fav, null);
+  await db.exec(await readFile(new URL("fase5/desactivar.sql", root), "utf8"));
+  await assert.rejects(personal("tema", token, { modo:"auto" }), /deshabilitada/);
+  const personalAfterRollback = await personal("leer", token);
+  assert.deepEqual(personalAfterRollback.capacidades, []);
+  assert.equal(personalAfterRollback.personal.perfil.nombre, "Nexo Prueba");
+  await identity("revocar", { id:second });
+  await assert.rejects(personal("leer", otherToken), /Sesión no válida/);
   assert.deepEqual(await preserved(), before);
 
   await db.exec(await readFile(new URL("migracion-v1/desactivar.sql", root),"utf8"));

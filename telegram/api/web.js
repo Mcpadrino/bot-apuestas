@@ -1,6 +1,7 @@
 import { findMigrationSession, isMigrationRead, migrationCommunity, migrationIdentity } from "../lib/migration-v1.js";
+import { isPersonalOperation, mergePersonal, personalOperation, readPersonal } from "../lib/personal.js";
 import { supportedPushEndpoint, pushKeysValid } from "../lib/push-destinations.js";
-import { backendEnabled, betaMode, migrationMode } from "../lib/runtime.js";
+import { backendEnabled, betaMode, fase5Mode, migrationMode } from "../lib/runtime.js";
 import { isManagedAuthOperation, managedAuth, sameOriginJSON, webSession, writeSession } from "../lib/beta-auth.js";
 // API de la página web. Cada quien entra con su usuario y contraseña (los crea desde el bot
 // de Telegram) y solo puede ver y cambiar sus propias apuestas.
@@ -124,7 +125,8 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
 
-    const usuario = await findSession(webSession(req, txt(b.token, 100)));
+    const session = webSession(req, txt(b.token, 100));
+    const usuario = await findSession(session);
     if (!usuario) return res.status(401).json({ error: "Tu sesión venció. Vuelve a iniciar sesión." });
 
     if (migration) {
@@ -132,6 +134,7 @@ export default async function handler(req, res) {
         return res.status(200).json(await migrationIdentity("aceptar_terminos", { usuario }));
       }
       if (b.op === "terminos") return res.status(200).json(await migrationIdentity("terminos", { usuario }));
+      if (fase5Mode() && isPersonalOperation(b.op)) return await personalOperation(req, res, b.op, b.datos, session);
       if (!isMigrationRead(b.op)) return res.status(409).json({ error: "La consulta histórica conserva los datos de Bitácora. Esta acción se habilitará después de la transición." });
     }
 
@@ -224,13 +227,17 @@ export default async function handler(req, res) {
         const result = await mas("tema", { usuario, tema });
         return res.status(result?.error ? 400 : 200).json(result);
       }
-      case "perfil":
-        return res.status(200).json(await mas("perfil", { usuario }));
+      case "perfil": {
+        const profile = await mas("perfil", { usuario });
+        return res.status(200).json(fase5Mode() ? mergePersonal(profile, await readPersonal(req, session)) : profile);
+      }
       // ---------- 👤 perfiles públicos (para farolear) y caritas de historias
       case "avatares":
         return res.status(200).json(await rpc("perfiles", "avatares", { usuario }));
-      case "perfil_ver":
-        return res.status(200).json(await rpc("perfiles", "ver", { usuario, uid: txt((b.datos || {}).uid, 20) }));
+      case "perfil_ver": {
+        const profile = await rpc("perfiles", "ver", { usuario, uid: txt((b.datos || {}).uid, 20) });
+        return res.status(200).json(fase5Mode() && profile?.mio ? mergePersonal(profile, await readPersonal(req, session), true) : profile);
+      }
       case "perfil_editar": {
         const d = (b.datos || {}).perfil || {};
         const r = await rpc("perfiles", "editar", { usuario, perfil: {

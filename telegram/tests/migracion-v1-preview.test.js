@@ -4,7 +4,8 @@ import web from "../api/web.js";
 import img from "../api/img.js";
 import lottery from "../api/melate.js";
 import automation from "../api/automatizacion.js";
-import { BITACORA_V1_REF, MIGRATION_BRANCH, migrationPreviewAuthorized } from "../lib/runtime.js";
+import { BITACORA_V1_REF, FASE5_BRANCH, MIGRATION_BRANCH, migrationPreviewAuthorized } from "../lib/runtime.js";
+import { themePatch } from "../app/personal-settings.js";
 
 const sha = "a".repeat(40);
 const proof = "b".repeat(64);
@@ -13,6 +14,7 @@ const token = "c".repeat(64);
 const cookie = "__Host-nexo=" + token;
 const source = "https://" + BITACORA_V1_REF + ".supabase.co";
 const events = [];
+let personalAllowed = false;
 const originalFetch = fetch;
 
 before(() => {
@@ -44,16 +46,36 @@ before(() => {
     }
     if (fn === "nexo_v1_comunidad" && data.p_accion === "imagen") return Response.json("data:image/png;base64,AA==");
     if (fn === "nexo_v1_comunidad" && data.p_accion === "feed") return Response.json([]);
+    if (fn === "nexo_fase5_personal") {
+      assert.equal(data.p_respaldo, proof);
+      assert.equal(data.p_datos.token, token);
+      assert.equal(data.p_datos.usuario, undefined);
+      if (data.p_accion === "leer") return Response.json({
+        capacidades: personalAllowed ? ["perfil_texto", "tema", "fav"] : [],
+        personal: { perfil:{ nombre:"Mi nombre", bio:"Mi biografía" }, tema:{ acento:null }, equipo_fav:null },
+      });
+      if (!personalAllowed) return Response.json({}, { status:403 });
+      if (data.p_accion === "perfil_texto") {
+        assert.deepEqual(data.p_datos.cambio, { nombre:"Nombre válido", bio:"", frase:"" });
+      }
+      return Response.json(data.p_accion === "fav" ? {equipo_fav:null} : {ok:true});
+    }
+    if (fn === "mas" && data.p_accion === "perfil") {
+      return Response.json({ nombre:"Nombre histórico", tema:{ modo:"auto", acento:"#110011" }, equipo_fav:{ k:"1.5" } });
+    }
+    if (fn === "perfiles" && data.p_accion === "ver") {
+      return Response.json({ mio: data.p_datos.uid === "own", nombre:"Perfil histórico", perfil:{ bio:"Histórica" } });
+    }
     if (fn === "melate" && data.p_accion === "progol_ver") return Response.json([]);
     throw new Error("Operación inesperada en la prueba.");
   };
 });
 after(() => { globalThis.fetch = originalFetch; });
 
-async function request(handler, { op, host = alias, session = cookie, query = {}, datos = {} } = {}) {
+async function request(handler, { op, host = alias, origin = "https://" + host, session = cookie, query = {}, datos = {} } = {}) {
   const out = { headers:{} };
   const req = { method:handler === web ? "POST" : "GET",
-    body:{op,datos}, query, headers:{ host, cookie:session, origin:"https://" + host, "content-type":"application/json" } };
+    body:{op,datos}, query, headers:{ host, cookie:session, origin, "content-type":"application/json" } };
   await handler(req,{
     setHeader(name,value){out.headers[name]=value;},
     status(status){out.status=status;return this;},
@@ -109,4 +131,49 @@ test("V1 solo autoriza consultas del dueño y mantiene sus automatizaciones sepa
   assert.equal((await request(lottery,{query:{op:"registro"}})).status,409);
   assert.equal((await request(automation)).status,503);
   assert.ok(events.every(([fn]) => !["resultados","comunidad","jugar","bot"].includes(fn)));
+});
+
+test("Fase 5 limita las escrituras al Preview autorizado y separa cada permiso", async () => {
+  const branch = process.env.VERCEL_GIT_COMMIT_REF;
+  process.env.VERCEL_GIT_COMMIT_REF = FASE5_BRANCH;
+  try {
+    assert.equal(migrationPreviewAuthorized({headers:{host:alias}}),true);
+    assert.equal((await request(web,{op:"tema"})).status,409);
+    const legacyProfile = (await request(web,{op:"perfil"})).body;
+    assert.equal(legacyProfile.nombre,"Nombre histórico");
+    assert.deepEqual(legacyProfile.capacidades_personales,[]);
+    process.env.NEXO_FASE5_PERSONAL = "1";
+    const validTheme = { tema:{ modo:"claro", acento:null } };
+    assert.equal((await request(web,{op:"tema",datos:validTheme,host:"otro.vercel.app"})).status,503);
+    assert.equal((await request(web,{op:"tema",datos:validTheme,origin:"https://otro.vercel.app"})).status,403);
+    assert.equal((await request(web,{op:"tema",datos:validTheme,session:""})).status,401);
+    assert.equal((await request(web,{op:"tema",datos:validTheme})).status,403);
+    const otherProfile = (await request(web,{op:"perfil_ver",datos:{uid:"other"}})).body;
+    assert.equal(otherProfile.perfil.bio,"Histórica");
+    assert.equal(otherProfile.capacidades_personales,undefined);
+    personalAllowed = true;
+    assert.equal((await request(web,{op:"tema",datos:{tema:{modo:"inválido"}}})).status,400);
+    assert.equal((await request(web,{op:"tema",datos:{tema:{inicio:[{ruta:"mía"}]}}})).status,400);
+    assert.equal((await request(web,{op:"perfil_texto",datos:{perfil:{nombre:"Nombre válido",bio:"",frase:"",mostrar_dinero:true}}})).status,400);
+    assert.equal((await request(web,{op:"perfil_texto",datos:{usuario:"otro",perfil:{nombre:"Nombre válido",bio:"",frase:""}}})).status,200);
+    assert.equal((await request(web,{op:"tema",datos:validTheme})).status,200);
+    assert.deepEqual((await request(web,{op:"fav",datos:{k:""}})).body,{equipo_fav:null});
+    assert.equal((await request(web,{op:"registrar"})).status,409);
+    assert.equal((await request(web,{op:"publicar"})).status,409);
+    const mine = (await request(web,{op:"perfil",datos:{usuario:"otro"}})).body;
+    assert.deepEqual(mine.tema,{modo:"auto",acento:null});
+    assert.equal(mine.equipo_fav,null);
+    assert.equal((await request(web,{op:"perfil_ver",datos:{uid:"own"}})).body.perfil.bio,"Mi biografía");
+  } finally {
+    delete process.env.NEXO_FASE5_PERSONAL;
+    process.env.VERCEL_GIT_COMMIT_REF = branch;
+    personalAllowed = false;
+  }
+});
+
+test("la sincronización guarda solo preferencias modificadas, también si se limpian", () => {
+  assert.deepEqual(themePatch(
+    { modo:"oscuro", acento:"#5b6cff", inicio:["hoy"], futuro:true },
+    { modo:"oscuro", acento:null, inicio:null, futuro:false },
+  ), { acento:null, inicio:null });
 });
