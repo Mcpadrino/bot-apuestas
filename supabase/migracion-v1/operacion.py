@@ -17,8 +17,8 @@ from psycopg.conninfo import conninfo_to_dict
 
 ROOT = Path(__file__).resolve().parent
 SOURCE_REF = "hvjqftjyzpvnkdsbjmwt"
-SCHEMAS = ("public", "privado", "auth", "storage", "cron", "vault")
-FILES = ("bitacora.dump", "roles.sql", "snapshot.json", "estructura.json", "automatizaciones.json")
+SCHEMAS = ("public", "privado", "auth", "storage", "cron", "vault", "realtime", "supabase_migrations")
+FILES = ("bitacora.dump", "roles.sql", "snapshot.json", "estructura.json", "automatizaciones.json", "configuracion.json")
 MIGRATION = ROOT / "20261212002811_nexo_v1_consulta.sql"
 
 
@@ -29,7 +29,7 @@ def private_path(value):
     return path
 
 
-def connection_settings(local=False, from_file=None):
+def connection_settings(local=False, from_file=None, certificate=None):
     kind = "local de restauración" if local else "de Bitácora V1 (Direct o Session pooler)"
     dsn = (private_path(from_file).read_text(encoding="utf-8-sig").strip() if from_file
            else getpass.getpass(f"Conexión PostgreSQL {kind}: "))
@@ -47,6 +47,10 @@ def connection_settings(local=False, from_file=None):
         if not (direct or pooler) or supplied.get("dbname", "postgres") != "postgres":
             raise ValueError("La conexión no coincide con el proyecto de Bitácora V1.")
         supplied["sslmode"] = "verify-full"
+        if certificate is not None:
+            if not certificate.is_file():
+                raise ValueError("No se encontró el certificado CA de Supabase.")
+            supplied["sslrootcert"] = str(certificate.resolve())
         supplied.setdefault("sslrootcert", "system")
         supplied.setdefault("dbname", "postgres")
     if "password" not in supplied:
@@ -138,6 +142,23 @@ def structure(connection):
       )""").fetchone()[0]
 
 
+def configuration(connection):
+    return connection.execute("""
+      select jsonb_build_object(
+        'servidor', current_setting('server_version'),
+        'base', (select jsonb_build_object('encoding', pg_encoding_to_char(encoding),
+          'collation', datcollate, 'character_type', datctype, 'locale_provider', datlocprovider,
+          'locale', datlocale, 'acl', datacl) from pg_database where datname = current_database()),
+        'extensiones', (select jsonb_object_agg(extname, extversion) from pg_extension),
+        'ajustes', (select coalesce(jsonb_agg(jsonb_build_object(
+          'ambito', case when s.setdatabase = 0 then 'global' else 'base' end,
+          'rol', case when s.setrole = 0 then null else pg_get_userbyid(s.setrole) end,
+          'configuracion', s.setconfig) order by s.setdatabase, s.setrole), '[]'::jsonb)
+          from pg_db_role_setting s
+          where s.setdatabase = 0 or s.setdatabase = (select oid from pg_database where datname = current_database()))
+      )""").fetchone()[0]
+
+
 def validate_manifest(path, require_restored=False):
     manifest = json_from(path / "manifest.json")
     actual = {name: sha(path / name) for name in FILES}
@@ -153,12 +174,11 @@ def validate_manifest(path, require_restored=False):
     return actual
 
 
-def backup(path, binaries, connection_file):
+def backup(path, binaries, connection_file, certificate=None):
     if path.exists():
         raise ValueError("Elige un directorio privado nuevo para evitar sobreescribir otro respaldo.")
-    settings = connection_settings(from_file=connection_file)
+    settings = connection_settings(from_file=connection_file, certificate=certificate)
     env = dump_env(settings)
-    path.mkdir(mode=0o700, parents=True)
     with psycopg.connect(**settings) as source:
         source.execute("set transaction isolation level repeatable read read only")
         source.execute("set local lock_timeout to '4 seconds'")
@@ -167,12 +187,14 @@ def backup(path, binaries, connection_file):
         storage = source.execute("select count(*) from storage.objects").fetchone()[0]
         if storage:
             raise ValueError("Aparecieron objetos de Storage. Respáldalos primero con la API de Storage.")
+        path.mkdir(mode=0o700, parents=True)
         exported_snapshot = source.execute("select pg_export_snapshot()").fetchone()[0]
         tables = inventory(source)
         jobs = source.execute("select coalesce(jsonb_agg(to_jsonb(j) order by jobid),'[]'::jsonb) from cron.job j").fetchone()[0]
         runs = source.execute("select coalesce(jsonb_agg(to_jsonb(r) order by runid),'[]'::jsonb) from cron.job_run_details r").fetchone()[0]
         json_to(path / "snapshot.json", tables)
         json_to(path / "estructura.json", structure(source))
+        json_to(path / "configuracion.json", configuration(source))
         json_to(path / "automatizaciones.json", {"job": jobs, "job_run_details": runs, "storage_objects": storage})
         run_pg("pg_dump", ["--format=custom", "--snapshot", exported_snapshot, "--lock-wait-timeout=4s",
                            "--file", str(path / "bitacora.dump")], env, binaries, path / "pg_dump.log")
@@ -234,9 +256,9 @@ def verify(path, binaries):
     print(f"Restauración comprobada. Coinciden los conteos y huellas de {len(original)} tablas.")
 
 
-def stage(path, connection_file):
+def stage(path, connection_file, certificate=None):
     files = validate_manifest(path, require_restored=True)
-    settings = connection_settings(from_file=connection_file)
+    settings = connection_settings(from_file=connection_file, certificate=certificate)
     with psycopg.connect(**settings) as source:
         source.execute("set transaction isolation level repeatable read")
         source.execute("set local lock_timeout to '4 seconds'")
@@ -249,9 +271,9 @@ def stage(path, connection_file):
     print("Esquema aditivo instalado. La consulta sigue deshabilitada.")
 
 
-def link(path, auth_id, connection_file):
+def link(path, auth_id, connection_file, certificate=None):
     files = validate_manifest(path, require_restored=True)
-    settings = connection_settings(from_file=connection_file)
+    settings = connection_settings(from_file=connection_file, certificate=certificate)
     username = getpass.getpass("Usuario web histórico cuya identidad ya verificó el propietario: ")
     with psycopg.connect(**settings) as source:
         match = source.execute("select respaldo_sha = %s from privado.nexo_v1_control where unico",
@@ -262,9 +284,9 @@ def link(path, auth_id, connection_file):
     print("Correo confirmado vinculado al identificador histórico.")
 
 
-def enable(path, connection_file):
+def enable(path, connection_file, certificate=None):
     files = validate_manifest(path, require_restored=True)
-    settings = connection_settings(from_file=connection_file)
+    settings = connection_settings(from_file=connection_file, certificate=certificate)
     with psycopg.connect(**settings) as source:
         row = source.execute("""update privado.nexo_v1_control
             set activo = true where unico and respaldo_sha = %s
@@ -282,20 +304,21 @@ def main():
     parser.add_argument("--pg-bin", type=Path, help="Directorio de binarios nativos PostgreSQL")
     parser.add_argument("--auth-id", type=UUID)
     parser.add_argument("--conexion-local", help="Ruta a un archivo privado con la cadena de conexión, fuera de Git")
+    parser.add_argument("--certificado", type=Path, help="Certificado CA oficial para conectarse a Supabase")
     args = parser.parse_args()
     path = private_path(args.directorio)
     if args.action == "respaldo":
-        backup(path, args.pg_bin, args.conexion_local)
+        backup(path, args.pg_bin, args.conexion_local, args.certificado)
     elif args.action == "verificar":
         verify(path, args.pg_bin)
     elif args.action == "preparar":
-        stage(path, args.conexion_local)
+        stage(path, args.conexion_local, args.certificado)
     elif args.action == "habilitar":
-        enable(path, args.conexion_local)
+        enable(path, args.conexion_local, args.certificado)
     else:
         if not args.auth_id:
             parser.error("vincular requiere --auth-id")
-        link(path, args.auth_id, args.conexion_local)
+        link(path, args.auth_id, args.conexion_local, args.certificado)
 
 
 if __name__ == "__main__":
