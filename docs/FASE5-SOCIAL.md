@@ -48,3 +48,9 @@ Cada publicación permanente admite comentarios y un nivel de respuestas. La bas
 4. Transferir las automatizaciones por responsabilidad y probar el cambio de un único escritor. Mantener las integraciones Telegram existentes mientras se verifican sus sustitutos.
 
 La recuperación real por correo depende de configurar la URL y la plantilla de Supabase Auth para el dominio aprobado. Las pruebas controladas de Auth verifican el contrato de recuperación.
+
+## Tramo de relaciones y moderación
+
+Integrado sobre las publicaciones, comentarios y bandeja existentes. Incluye alias, privacidad y búsqueda, seguidores, seguidos, solicitudes, bloqueo, publicaciones guardadas, feed cronológico y de seguidos, reportes, moderación reversible y avisos dentro de la aplicación. Perfil presenta el contenido social antes de Ajustes. Los usuarios ajenos usan el perfil social y el propietario mantiene el acceso a su historial y a la edición ya habilitada.
+
+Verificado con PostgreSQL local, pruebas de la API y Playwright. El Preview de la rama conserva las capacidades históricas aprobadas. Las nuevas migraciones y capacidades sociales esperan autorización. [Contratos](CONTRATOS-SOCIALES.md) · [Transición](TRANSICION-OPERATIVA.md)

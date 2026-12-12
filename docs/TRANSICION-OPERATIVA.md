@@ -26,6 +26,14 @@ Se ejecutó y verificó el corte inicial con `63b6c17`. Los tres permisos aproba
 
 Los pasos de medios y avisos se aprobaron exclusivamente para `luis`. Se aplicó el SQL revisado de `f3a1e16` en una única transacción, con pruebas bajo un punto de restauración. Al confirmar, las tablas nuevas de medios y confirmaciones estaban vacías y las huellas de Bitácora y de los cambios iniciales de Nexo seguían iguales. Publicaciones y comentarios siguen pendientes de activación.
 
+## Nexo Social pendiente de autorización
+
+1. Conservar `NEXO_FASE5_PERSONAL`, `NEXO_FASE5_AVISOS` y los siete permisos ya concedidos. Este despliegue mantiene apagados `NEXO_FASE5_PUBLICACIONES`, `NEXO_FASE5_COMENTARIOS` y `NEXO_FASE5_SOCIAL` sobre datos reales.
+2. En un corte aprobado, comprobar primero el proyecto, el SHA de Vercel, las 12 tareas Cron y el inventario de datos desde el último respaldo. Cargar las migraciones de publicaciones y comentarios anteriores y [la migración social](../supabase/fase5/migrations/20261212064157_nexo_fase5_social.sql) en orden. El tramo social conserva las implementaciones anteriores de publicaciones, comentarios y avisos en el esquema privado y agrega sus controles en las RPC públicas.
+3. Aprobar capacidades y cuentas concretas. Los permisos de usuario son `social_perfil`, `social_seguir`, `social_solicitudes`, `social_guardar`, `social_bloquear` y `social_reportar`. Aprobar `social_moderar` por separado para una identidad autorizada. Si se habilitan publicaciones y comentarios, conceder únicamente sus capacidades de autor aprobadas. Cada perfil social se crea por elección del titular y espera un alias propio.
+4. Revisar que RLS permanezca activa y que solo el servidor ejecute las RPC. Habilitar `NEXO_FASE5_PUBLICACIONES`, `NEXO_FASE5_COMENTARIOS` y `NEXO_FASE5_SOCIAL` exclusivamente en el Preview aprobado, según los tramos autorizados. Verificar solicitudes privadas, bloqueo simétrico, conservación de avisos, marcados de lectura, moderación y datos históricos con cuentas de prueba.
+5. Para pausar las nuevas escrituras, ejecutar [desactivar-social.sql](../supabase/fase5/desactivar-social.sql) y retirar las tres banderas de publicación, comentarios y Social del Preview antes de redeplegar. Los siete permisos previos permanecen operativos. La pausa conserva el contenido, las relaciones, los reportes, las decisiones y las marcas de lectura. Capturar los cambios nuevos en un respaldo privado antes de cualquier reversión de esquema.
+
 ## Automatizaciones
 
 El proyecto compartido registra 12 tareas activas de Cron en GMT. La instancia operativa sigue siendo Bitácora. La rama Fase 5 carece de tareas activas de escritura.
