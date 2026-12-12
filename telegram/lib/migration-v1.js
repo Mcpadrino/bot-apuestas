@@ -13,10 +13,12 @@ export function isMigrationRead(op) {
 export async function migrationRpc(fn, action, data = {}) {
   if (!migrationMode()) throw new Error("La consulta requiere modo de transición.");
   const key = config("NEXO_V1_SERVICE_KEY");
+  const headers = { apikey: key, "content-type": "application/json" };
+  if (!key.startsWith("sb_secret_")) headers.Authorization = "Bearer " + key;
   const response = await fetch(config("SUPABASE_URL") + "/rest/v1/rpc/" + fn, {
     method: "POST",
     signal: AbortSignal.timeout(8000),
-    headers: { apikey: key, Authorization: "Bearer " + key, "content-type": "application/json" },
+    headers,
     body: JSON.stringify({ p_accion: action, p_datos: data, p_respaldo: config("NEXO_V1_BACKUP_SHA") }),
   });
   if (!response.ok) throw new Error("La consulta histórica no está habilitada.");

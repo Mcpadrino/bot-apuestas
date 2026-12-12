@@ -42,7 +42,7 @@ En el proyecto Vercel existente, configurar todas las variables solo en **Previe
 | `NEXO_V1_BACKUP_SHA` | SHA-256 del archivo `bitacora.dump` en el manifiesto verificado |
 | `SUPABASE_URL`, `SUPABASE_KEY`, `BOT_CLAVE` | URL y credenciales actuales de las RPC históricas del proyecto validado |
 | `NEXO_AUTH_KEY` | Clave publicable de Auth del mismo proyecto |
-| `NEXO_V1_SERVICE_KEY` | Clave JWT heredada `service_role`, como secreto de Preview de esa rama |
+| `NEXO_V1_SERVICE_KEY` | Clave secreta `sb_secret_` dedicada a Nexo, como secreto de Preview de esa rama. También admite una clave JWT `service_role` existente. |
 
 Mantener el modo aislado de Fase 4 separado. No configurar estos valores en Production ni como valores generales de Preview. El backend comprueba además la huella del respaldo contra la tabla de control y exige la activación operativa. Al redeplegar otro commit, se debe aprobar su SHA y redeplegar en Preview.
 

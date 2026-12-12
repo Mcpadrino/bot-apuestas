@@ -29,7 +29,13 @@ before(() => {
     const data = JSON.parse(options.body);
     assert.equal(url.origin, source);
     events.push([fn, data.p_accion]);
-    if (fn.startsWith("nexo_v1_")) assert.equal(data.p_respaldo, proof);
+    if (fn.startsWith("nexo_v1_")) {
+      const key = process.env.NEXO_V1_SERVICE_KEY;
+      const headers = new Headers(options.headers);
+      assert.equal(headers.get("apikey"), key);
+      assert.equal(headers.get("authorization"), key.startsWith("sb_secret_") ? null : "Bearer " + key);
+      assert.equal(data.p_respaldo, proof);
+    }
     if (fn === "nexo_v1_identidad" && data.p_accion === "estado") return Response.json(true);
     if (fn === "nexo_v1_identidad" && data.p_accion === "resolver") return Response.json(data.p_datos.token === token ? "owner-history" : null);
     if (fn === "web" && data.p_accion === "todas") {
@@ -73,6 +79,16 @@ test("la consulta sobre V1 exige la rama, commit, alias, destino y respaldo defi
   const before = events.length;
   assert.equal((await request(web,{op:"todas",host:"otra-preview.vercel.app"})).status,503);
   assert.equal(events.length,before);
+});
+
+test("la clave secreta dedicada se envía solo en apikey", async () => {
+  const original = process.env.NEXO_V1_SERVICE_KEY;
+  process.env.NEXO_V1_SERVICE_KEY = "sb_secret_fixture";
+  try {
+    assert.equal((await request(web, { op:"nexo_config" })).body.disponible, true);
+  } finally {
+    process.env.NEXO_V1_SERVICE_KEY = original;
+  }
 });
 
 test("V1 solo autoriza consultas del dueño y mantiene sus automatizaciones separadas", async () => {
