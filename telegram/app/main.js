@@ -27,6 +27,7 @@ const social = mountSocial($("nx-social"), {
   },
 });
 const permanentPosts = mountPermanentPosts($("publicaciones-nexo"), api, {
+  onPublished: () => cerrarHoja(false),
   openProfile: social.person,
   report: socialReports.open,
 });
@@ -93,6 +94,7 @@ function mostrarLogin(msg) {
   $("menu-admin").hidden = true;
   window.__dueno = false;
   yo = perfil = null;
+  cerrarHoja(false);
   cargarExperienciaCuenta(null);
   experienciaAnterior = null;
   permanentPosts.reset();
@@ -169,6 +171,7 @@ const SECCIONES = {
   practica: ["🎮", "Práctica"], juegos: ["🕹️", "Minijuegos"], equipo: ["⭐", "Mi equipo"], opiniones: ["📝", "Opiniones"], avisos: ["🔔", "Mis avisos"], configuracion: ["⚙️", "Configuración"], admin: ["🛠️", "Administrador"] };
 function irA(v) {
   vista = resolveRoute(v, SECCIONES, yo?.dueno);
+  if (vista !== "comunidad") cerrarHoja(false);
   if (vista !== "comunidad" && document.body.classList.contains("pub-hoja")) cerrarHoja();
   if (!listo) return;
   $("v2-nav").hidden = false; document.querySelectorAll("[data-v2]").forEach(b => { const active = b.dataset.v2 === mainRoute(vista); if(active) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
@@ -2403,32 +2406,65 @@ $("p-ver-link").addEventListener("click", () => {
 $("p-quitar").addEventListener("click", () => { fotoData = null; $("p-foto").value = ""; $("p-mini").hidden = true; });
 // Compositor: compacto mientras no se usa; se expande al escribir. El botón flotante lo abre como superficie completa.
 const pubForm = $("pub");
+const pubPermanente = $("nx-posts-form");
+const pubFlotante = $("pub-flotante");
+let hojaActiva = null;
 const pubVacio = () => !$("p-texto").value.trim() && !$("p-link").value.trim() && !fotoData;
-function abrirHoja() {
-  const flot = $("pub-flotante");
-  const r = flot.getBoundingClientRect();
-  pubForm.style.setProperty("--hoja-ox", `${r.left + r.width / 2}px`); pubForm.style.setProperty("--hoja-oy", `${r.top + r.height / 2}px`);
-  pubForm.classList.add("abierto", "hoja"); document.body.classList.add("pub-hoja");
-  flot.setAttribute("aria-expanded", "true");
-  $("p-texto").focus({ preventScroll: true });
+function compositorActivo() {
+  if (document.documentElement.dataset.consultaV1 === "1") return pubPermanente.hidden ? null : pubPermanente;
+  return pubForm;
 }
-function cerrarHoja() {
-  if (!pubForm.classList.contains("hoja")) return;
-  pubForm.classList.remove("hoja"); document.body.classList.remove("pub-hoja");
-  if (pubVacio()) pubForm.classList.remove("abierto");
-  $("pub-flotante").setAttribute("aria-expanded", "false");
-  $("pub-flotante").focus({ preventScroll: true });
+function actualizarPublicarFlotante() {
+  const form = compositorActivo();
+  if (!form || hojaActiva || !form.getClientRects().length) { pubFlotante.hidden = true; return; }
+  const r = form.getBoundingClientRect();
+  pubFlotante.hidden = r.bottom >= 60;
+  pubFlotante.setAttribute("aria-controls", form.id);
+}
+function abrirHoja() {
+  const form = compositorActivo();
+  if (!form || hojaActiva || !form.getClientRects().length) return;
+  const r = pubFlotante.getBoundingClientRect();
+  form.style.setProperty("--hoja-ox", `${r.left + r.width / 2}px`);
+  form.style.setProperty("--hoja-oy", `${r.top + r.height / 2}px`);
+  hojaActiva = form;
+  form.classList.add("abierto", "hoja"); document.body.classList.add("pub-hoja");
+  pubFlotante.setAttribute("aria-expanded", "true");
+  form.querySelector("textarea").focus({ preventScroll:true });
+}
+function cerrarHoja(devolverFoco = true) {
+  if (!hojaActiva) return;
+  const activa = hojaActiva;
+  hojaActiva = null;
+  activa.classList.remove("hoja"); document.body.classList.remove("pub-hoja");
+  if (activa === pubForm && pubVacio()) activa.classList.remove("abierto");
+  pubFlotante.setAttribute("aria-expanded", "false");
+  actualizarPublicarFlotante();
+  if (devolverFoco && !pubFlotante.hidden) pubFlotante.focus({ preventScroll:true });
 }
 pubForm.addEventListener("focusin", () => pubForm.classList.add("abierto"));
 pubForm.addEventListener("focusout", () => setTimeout(() => {
   if (!pubForm.contains(document.activeElement) && !pubForm.classList.contains("hoja") && pubVacio()) pubForm.classList.remove("abierto");
 }, 120));
-$("pub-flotante").addEventListener("click", abrirHoja);
-$("pub-cerrar").addEventListener("click", cerrarHoja);
-document.addEventListener("keydown", e => { if (e.key === "Escape" && pubForm.classList.contains("hoja")) cerrarHoja(); });
-document.addEventListener("pointerdown", e => { if (pubForm.classList.contains("hoja") && !pubForm.contains(e.target) && e.target !== $("pub-flotante") && !$("pub-flotante").contains(e.target)) cerrarHoja(); });
+pubFlotante.addEventListener("click", abrirHoja);
+["pub-cerrar","nx-posts-cerrar"].forEach(id => $(id).addEventListener("click", () => cerrarHoja()));
+document.addEventListener("keydown", e => { if (e.key === "Escape" && hojaActiva) cerrarHoja(); });
+document.addEventListener("pointerdown", e => { if (hojaActiva && !hojaActiva.contains(e.target) && !pubFlotante.contains(e.target)) cerrarHoja(); });
 // el botón flotante aparece cuando el compositor ya no se ve
-new IntersectionObserver(([en]) => { $("pub-flotante").hidden = en.isIntersecting && !pubForm.classList.contains("hoja"); }, { rootMargin: "-60px 0px 0px 0px" }).observe(pubForm);
+const observarCompositor = new IntersectionObserver(actualizarPublicarFlotante, { rootMargin:"-60px 0px 0px 0px" });
+[pubForm,pubPermanente].forEach(form => observarCompositor.observe(form));
+let revisarFlotante = 0;
+window.addEventListener("scroll", () => {
+  if (vista !== "comunidad" || revisarFlotante) return;
+  revisarFlotante = requestAnimationFrame(() => {
+    revisarFlotante = 0;
+    actualizarPublicarFlotante();
+  });
+}, { passive:true });
+new MutationObserver(() => {
+  if (pubPermanente.hidden && hojaActiva === pubPermanente) cerrarHoja(false);
+  actualizarPublicarFlotante();
+}).observe(pubPermanente, { attributes:true, attributeFilter:["hidden"] });
 $("pub").addEventListener("submit", async e => {
   e.preventDefault();
   const texto = $("p-texto").value.trim(), link = $("p-link").value.trim();
@@ -5588,7 +5624,7 @@ const NOTA_FX = {
   ligero: "Controles sólidos, sin desenfoque ni luz de fondo: es la opción que menos batería usa.",
   equilibrado: "Cristal con desenfoque moderado y luz ambiental.",
   completo: "Todo el material Liquid, incluida la refracción del borde en los navegadores que la admiten.",
-  medida: "Ajustado a tu medida.",
+  medida: "Personalizado. Combina los efectos que prefieras.",
 };
 const DIRECCIONES = [
   ["liquid", "Nexo Liquid", "Cristal, refracción y luz graduable"],

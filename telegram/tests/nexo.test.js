@@ -9,6 +9,7 @@ import web from "../api/web.js";
 import img from "../api/img.js";
 import automation from "../api/automatizacion.js";
 import { accessibleAccent, contrast } from "../app/theme.js";
+import { normalizar as normalizarExperiencia } from "../app/experiencia.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const TOKEN = "a".repeat(64);
@@ -607,8 +608,17 @@ test("Fase 5 permite crear, comentar, responder, editar y archivar una publicaci
     await page.fill("#l-pass", "prueba123");
     await page.click("#l-btn");
     await page.click('[data-v2="comunidad"]');
+    await page.locator("#nx-posts-form").waitFor();
+    await page.evaluate(() => {
+      document.getElementById("v-comunidad").style.minHeight = "1900px";
+      window.scrollTo({ top:1000, behavior:"instant" });
+    });
+    await page.click("#pub-flotante");
+    await page.locator("#nx-posts-form.hoja").waitFor();
+    assert.equal(await page.locator("#pub").isHidden(), true);
     await page.fill("#nx-posts-texto", "<img> Análisis privado");
     await page.click("#nx-posts-enviar");
+    await page.locator("#nx-posts-form.hoja").waitFor({ state:"detached" });
     const card = page.locator("#nx-posts-lista article");
     await card.waitFor();
     assert.match(await card.textContent(), /<img> Análisis privado/);
@@ -803,4 +813,14 @@ test("las experiencias se aplican al instante, se restauran y conservan efectos 
   } finally {
     await Promise.all(contexts.map(context => context.close()));
   }
+});
+
+test("una preferencia Liquid v1 conserva sus interruptores personalizados", () => {
+  const local = normalizarExperiencia({ v:1, experiencia:"liquid", origen:"usuario", nivel:"completo",
+    fx:{ desenfoque:false }, ambiente:"inmersiva" });
+  assert.equal(local.v,2);
+  assert.equal(local.nivel,"medida");
+  assert.equal(local.fx.desenfoque,false);
+  assert.equal(local.ambiente,"inmersiva");
+  assert.equal(local.sincronizarEfectos,null);
 });

@@ -159,6 +159,7 @@ export function mountPermanentPosts(root, api, socialActions = {}) {
       });
       if (current !== generation) return;
       resetEditor();
+      socialActions.onPublished?.();
       await load();
     } catch (error) {
       if (current === generation) message(error.message);

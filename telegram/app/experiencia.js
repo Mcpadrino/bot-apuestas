@@ -17,7 +17,9 @@ function nivelInicial() {
 
 export function normalizar(x) {
   const d = x && typeof x === "object" && [undefined, 1, 2].includes(x.v) ? x : {};
-  const nivel = NIVEL_VALIDO(d.nivel) ? d.nivel : null;
+  let nivel = NIVEL_VALIDO(d.nivel) ? d.nivel : null;
+  if (d.v === 1 && nivel && nivel !== "medida"
+      && FX.some(k => typeof d.fx?.[k] === "boolean" && d.fx[k] !== NIVELES[nivel][k])) nivel = "medida";
   const base = NIVELES[nivel === "medida" || !nivel ? "completo" : nivel];
   const fx = {};
   FX.forEach(k => { fx[k] = nivel === "medida" && typeof d.fx?.[k] === "boolean" ? d.fx[k] : base[k]; });

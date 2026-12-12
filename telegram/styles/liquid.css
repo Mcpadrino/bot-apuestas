@@ -808,15 +808,15 @@ body.pf-ajeno #nx-social-resumen .reacciones button:nth-child(2) { background: v
 #pub:not(.abierto) textarea { min-height: 44px; height: 44px; resize: none; padding-block: 12px; overflow: hidden; }
 .pub-hoja-cab { display: none; }
 /* Superficie completa: nace del botón flotante (--hoja-ox/oy) y ocupa la parte baja de la pantalla, sobre el teclado */
-#pub.hoja { position: fixed; z-index: 70; left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px));
+:is(#pub,#nx-posts-form).hoja { position: fixed; z-index: 70; left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px));
   bottom: max(8px, env(safe-area-inset-bottom, 0px)); max-width: 640px; margin-inline: auto; padding: 14px 14px 12px; border-radius: var(--lq-r-panel);
   background: var(--lq-reflejo), linear-gradient(var(--lq-velo, transparent) 0 0), var(--lq-profundo);
   box-shadow: var(--lq-interior), var(--lq-contacto-alto), 0 0 0 100vmax rgb(0 0 0 / .42); }
-#pub.hoja .pub-hoja-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
-#pub.hoja .pub-hoja-cab b { font: 700 var(--t-md)/1.2 var(--font-body); }
-#pub.hoja textarea { min-height: 28svh; }
+:is(#pub,#nx-posts-form).hoja .pub-hoja-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+:is(#pub,#nx-posts-form).hoja .pub-hoja-cab b { font: 700 var(--t-md)/1.2 var(--font-body); }
+:is(#pub,#nx-posts-form).hoja textarea { min-height: 28svh; }
 @media (prefers-reduced-motion: no-preference) {
-  #pub.hoja { animation: lqHoja 380ms var(--lq-suave); transform-origin: calc(var(--hoja-ox, 90vw) - 8px) 100%; }
+  :is(#pub,#nx-posts-form).hoja { animation: lqHoja 380ms var(--lq-suave); transform-origin: calc(var(--hoja-ox, 90vw) - 8px) 100%; }
   @keyframes lqHoja { from { opacity: 0; transform: scale(.32, .12) translateY(30%); border-radius: 999px; } }
 }
 body.pub-hoja #v2-nav { opacity: 0; pointer-events: none; transform: translateX(-50%) translateY(16px) scale(.96); }

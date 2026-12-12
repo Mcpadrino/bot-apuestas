@@ -98,7 +98,7 @@
 }
 [data-experiencia="atmosphere"] .ini-portada { background: linear-gradient(155deg, var(--nx-ambiente-club), var(--nx-ambiente-fondo)); }
 [data-experiencia="atmosphere"] .ini-portada { min-height: min(70svh, 520px); }
-[data-experiencia="atmosphere"] .ini-franja, [data-experiencia="atmosphere"] .nx-franja {
+[data-experiencia="atmosphere"] .nx-franja {
   box-shadow: 0 15px 34px -25px var(--nx-ambiente-club);
 }
 [data-experiencia="atmosphere"] .ini-portada::after {
