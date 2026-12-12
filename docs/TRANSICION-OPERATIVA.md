@@ -26,7 +26,9 @@ Se ejecutó y verificó el corte inicial con `63b6c17`. Los tres permisos aproba
 
 Los pasos de medios y avisos se aprobaron exclusivamente para `luis`. Se aplicó el SQL revisado de `f3a1e16` en una única transacción, con pruebas bajo un punto de restauración. Al confirmar, las tablas nuevas de medios y confirmaciones estaban vacías y las huellas de Bitácora y de los cambios iniciales de Nexo seguían iguales. Publicaciones y comentarios siguen pendientes de activación.
 
-## Nexo Social pendiente de autorización
+## Activación de Nexo Social
+
+Se aplicaron en orden las migraciones aditivas de publicaciones, comentarios y Social. Tras comprobar la identidad vinculada, quedaron 19 capacidades activas, todas de `luis` e incluida la moderación aprobada por separado. El registro público permanece cerrado. La activación de Fase 7 usa sus propias variables de Preview y conserva los despliegues anteriores.
 
 1. Conservar `NEXO_FASE5_PERSONAL`, `NEXO_FASE5_AVISOS` y los siete permisos ya concedidos. Este despliegue mantiene apagados `NEXO_FASE5_PUBLICACIONES`, `NEXO_FASE5_COMENTARIOS` y `NEXO_FASE5_SOCIAL` sobre datos reales.
 2. En un corte aprobado, comprobar primero el proyecto, el SHA de Vercel, las 12 tareas Cron y el inventario de datos desde el último respaldo. Cargar las migraciones de publicaciones y comentarios anteriores y [la migración social](../supabase/fase5/migrations/20261212064157_nexo_fase5_social.sql) en orden. El tramo social conserva las implementaciones anteriores de publicaciones, comentarios y avisos en el esquema privado y agrega sus controles en las RPC públicas.

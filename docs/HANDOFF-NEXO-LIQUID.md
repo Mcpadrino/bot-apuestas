@@ -1,5 +1,7 @@
 # Handoff para Nexo Liquid
 
+**Estado de Fase 7.** Supabase bot-apuestas tiene aplicados los tramos de publicaciones, comentarios y Social. Los 19 permisos vigentes corresponden exclusivamente a `luis`. El nuevo Preview incorpora el compositor flotante para publicaciones permanentes cuando la cuenta tiene permiso, además de cuatro experiencias sobre el mismo shell. La sincronización visual usa una RPC privada para la cuenta y conserva los efectos locales por defecto. Consultar [Integración y Preview](FASE7-INTEGRACION-LIQUID.md), [Experiencias](NEXO-EXPERIENCIAS.md) y [Preferencias](NEXO-PREFERENCIAS-VISUALES.md).
+
 El primer tramo de Fase 5 separa los permisos, la validación y la persistencia de los cambios personales en `telegram/lib/personal.js` y en el esquema privado de Nexo. `telegram/app/personal-settings.js` calcula el parche del tema. `telegram/app/main.js` coordina la sesión, el formulario existente y los estados de guardado. El shell de Fase 3 mantiene su identidad y los cinco destinos.
 
 ## Contratos para el diseño
