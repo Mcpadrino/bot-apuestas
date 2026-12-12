@@ -1,6 +1,7 @@
-import { findMigrationSession, migrationCommunity } from "../lib/migration-v1.js";
+import { findMigrationSession, migrationCommunity, migrationRpc } from "../lib/migration-v1.js";
 import { webSession } from "../lib/beta-auth.js";
 import { backendEnabled, migrationMode } from "../lib/runtime.js";
+import { socialEnabled } from "../lib/social.js";
 
 const env = (key) => (process.env[key] || "").trim();
 
@@ -34,7 +35,8 @@ export default async function handler(req, res) {
     const migration = migrationMode();
     const usuario = migration ? await findMigrationSession(token) : await rpc("web", "sesion", { token });
     if (!usuario) return res.status(401).end();
-    const dataUrl = migration ? await migrationCommunity("imagen", { usuario, id }) : await rpc("comunidad", "imagen", { usuario, id });
+    const dataUrl = socialEnabled(req) ? await migrationRpc("nexo_fase5_social", "imagen_historica", { token, id_historico:id })
+      : migration ? await migrationCommunity("imagen", { usuario, id }) : await rpc("comunidad", "imagen", { usuario, id });
     const match = typeof dataUrl === "string" && /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
     if (!match || match[2].length > 600000) return res.status(404).end();
     res.setHeader("content-type", match[1]);

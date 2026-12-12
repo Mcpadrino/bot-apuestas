@@ -2,6 +2,7 @@ import { findMigrationSession, isMigrationRead, migrationCommunity, migrationIde
 import { isPersonalOperation, mergePersonal, personalOperation, readPersonal } from "../lib/personal.js";
 import { inboxOperation, useNexoInbox } from "../lib/inbox.js";
 import { isPermanentPostOperation, permanentPostOperation, permanentPostsEnabled } from "../lib/permanent-posts.js";
+import { isSocialOperation, socialEnabled, socialOperation } from "../lib/social.js";
 import { supportedPushEndpoint, pushKeysValid } from "../lib/push-destinations.js";
 import { backendEnabled, betaMode, fase5Mode, migrationMode } from "../lib/runtime.js";
 import { isManagedAuthOperation, managedAuth, sameOriginJSON, webSession, writeSession } from "../lib/beta-auth.js";
@@ -139,6 +140,7 @@ export default async function handler(req, res) {
       if (fase5Mode() && isPersonalOperation(b.op)) return await personalOperation(req, res, b.op, b.datos, session);
       if (useNexoInbox(req, b.op)) return await inboxOperation(res, b.op, b.datos, session);
       if (isPermanentPostOperation(b.op)) return await permanentPostOperation(req, res, b.op, b.datos, session);
+      if (isSocialOperation(b.op)) return await socialOperation(req, res, b.op, b.datos, session);
       if (!isMigrationRead(b.op)) return res.status(409).json({ error: "La consulta histórica conserva los datos de Bitácora. Esta acción se habilitará después de la transición." });
     }
 
@@ -201,7 +203,7 @@ export default async function handler(req, res) {
         for (const post of feed) {
           if (post.apuesta && post.apuesta.monto == null) delete post.apuesta.cobro;
         }
-        return res.status(200).json(feed);
+        return res.status(200).json(socialEnabled(req) ? feed.filter(post => post.mio) : feed);
       }
       case "publicar": {
         const d = b.datos || {};
@@ -235,13 +237,18 @@ export default async function handler(req, res) {
         const profile = await mas("perfil", { usuario });
         const result = fase5Mode() ? mergePersonal(profile, await readPersonal(req, session)) : profile;
         if (result && permanentPostsEnabled(req)) result.publicaciones_permanentes = true;
+        if (result && socialEnabled(req)) result.social = true;
         return res.status(200).json(result);
       }
       // ---------- 👤 perfiles públicos (para farolear) y caritas de historias
-      case "avatares":
-        return res.status(200).json(await rpc("perfiles", "avatares", { usuario }));
+      case "avatares": {
+        const avatars = await rpc("perfiles", "avatares", { usuario });
+        return res.status(200).json(socialEnabled(req)
+          ? Object.fromEntries(Object.entries(avatars || {}).filter(([, avatar]) => avatar.yo)) : avatars);
+      }
       case "perfil_ver": {
         const profile = await rpc("perfiles", "ver", { usuario, uid: txt((b.datos || {}).uid, 20) });
+        if (socialEnabled(req) && !profile?.mio) return res.status(404).json({ error:"Este perfil no está disponible." });
         return res.status(200).json(fase5Mode() && profile?.mio ? mergePersonal(profile, await readPersonal(req, session, true), true) : profile);
       }
       case "perfil_editar": {

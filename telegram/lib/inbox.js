@@ -1,5 +1,6 @@
 import { migrationRpc } from "./migration-v1.js";
 import { config, personalPreviewAuthorized } from "./runtime.js";
+import { socialId } from "./social.js";
 
 const actions = new Set(["bandeja", "bandeja_n", "bandeja_leer", "bandeja_leer_todo"]);
 
@@ -12,7 +13,8 @@ export async function inboxOperation(res, action, data, token) {
   let id;
   if (action === "bandeja_leer") {
     id = Number.isSafeInteger(suppliedId) ? String(suppliedId) : suppliedId;
-    if (typeof id !== "string" || !/^[1-9][0-9]{0,18}$/.test(id) || BigInt(id) > 9223372036854775807n) {
+    const social = typeof id === "string" && id.startsWith("social:") && socialId(id.slice(7));
+    if (!social && (typeof id !== "string" || !/^[1-9][0-9]{0,18}$/.test(id) || BigInt(id) > 9223372036854775807n)) {
       return res.status(400).json({ error: "Selecciona un aviso válido." });
     }
   }

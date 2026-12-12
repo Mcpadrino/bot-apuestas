@@ -248,6 +248,7 @@
   <!-- ===================== COMUNIDAD ===================== -->
   <div id="v-comunidad" class="vista section" hidden>
     <div data-hz class="historias" hidden aria-label="Historias de 24 horas"></div>
+    <button type="button" id="nx-social-buscar-comunidad" hidden>Buscar personas</button>
     <form class="composer" id="pub" aria-label="Nueva publicación">
       <label class="sr-only" for="p-texto">Escribe tu publicación</label>
       <textarea id="p-texto" maxlength="1000" rows="2" placeholder="Comparte un análisis, una noticia o tu lectura del partido"></textarea>
@@ -268,6 +269,13 @@
     </form>
     <section id="publicaciones-nexo" aria-labelledby="nx-posts-title" hidden>
       <h3 class="nx-h cm-h" id="nx-posts-title">Publicaciones permanentes</h3>
+      <label id="nx-posts-filtro" hidden>Ver publicaciones
+        <select id="nx-posts-modo">
+          <option value="cronologico">Cronológicas</option>
+          <option value="seguidos">Personas que sigo</option>
+          <option value="guardados">Guardadas</option>
+        </select>
+      </label>
       <form class="composer" id="nx-posts-form" hidden>
         <label for="nx-posts-texto" class="sr-only">Escribe tu publicación</label>
         <textarea id="nx-posts-texto" maxlength="1000" rows="2" placeholder="Comparte tu análisis del partido"></textarea>
@@ -288,7 +296,7 @@
       <button type="button" id="nx-posts-cargar" hidden>Cargar más</button>
       <button type="button" id="nx-posts-recargar">Actualizar publicaciones</button>
     </section>
-    <h3 class="nx-h cm-h">Publicaciones recientes</h3>
+    <h3 id="nx-feed-historico-titulo" class="nx-h cm-h">Publicaciones recientes</h3>
     <div class="feed" id="feed"></div>
   </div>
   <div class="hz-visor" id="hz-visor" hidden role="dialog" aria-modal="true" aria-label="Historia">
@@ -586,13 +594,50 @@
     </nav>
   </div>
   <div id="v-perfil" class="vista section" hidden>
-    <section class="pf-tarjeta" aria-labelledby="pf-tj-nom">
+    <section id="nx-perfil-identidad" class="pf-tarjeta" aria-labelledby="pf-tj-nom">
       <span class="avatar pf-tj-av" id="pf-tj-av" aria-hidden="true"></span>
       <div class="pf-tj-txt"><h2 class="pf-tj-nom" id="pf-tj-nom">Mi perfil</h2><p class="pf-tj-eq" id="pf-tj-eq"></p></div>
       <button type="button" id="perfil-abrir" class="primary">Ver y editar mi perfil</button>
       <p class="pf-tj-nota">Tu foto, portada y biografía se editan en tu perfil. Tú decides si los demás ven tus cantidades.</p>
     </section>
-    <h3 class="nx-h">Ajustes</h3>
+    <section id="nx-social" aria-label="Perfil social" hidden>
+      <div id="nx-social-resumen"></div>
+      <details id="nx-social-privacidad" hidden>
+        <summary>Privacidad del perfil social</summary>
+        <form id="nx-social-config" class="composer">
+          <label>Nombre de usuario <input id="nx-social-alias" required pattern="[a-z0-9_]{3,24}" minlength="3" maxlength="24" autocapitalize="none" autocomplete="off"></label>
+          <label><input type="checkbox" id="nx-social-privado" checked> Perfil privado</label>
+          <label><input type="checkbox" id="nx-social-descubrible"> Aparecer en búsquedas</label>
+          <button class="primary" type="submit">Guardar privacidad</button>
+        </form>
+      </details>
+      <label id="nx-social-secciones" hidden>Actividad del perfil
+        <select id="nx-social-modo">
+          <option value="publicaciones">Publicaciones</option>
+          <option value="seguidores">Seguidores</option>
+          <option value="seguidos">Seguidos</option>
+          <option value="solicitudes">Solicitudes recibidas</option>
+          <option value="buscar">Buscar personas</option>
+          <option value="bloqueados">Bloqueados</option>
+        </select>
+      </label>
+      <form id="nx-social-busqueda" class="composer" hidden>
+        <label>Buscar por nombre de usuario <input id="nx-social-consulta" type="search" required minlength="2" maxlength="24" autocapitalize="none"></label>
+        <button type="submit">Buscar</button>
+      </form>
+      <p id="nx-social-estado" role="status" hidden></p>
+      <div class="feed" id="nx-social-lista"></div>
+      <button type="button" id="nx-social-mas" hidden>Cargar más</button>
+      <details id="nx-social-mod" hidden>
+        <summary>Moderación de Nexo</summary>
+        <label>Reportes
+          <select id="nx-social-mod-modo"><option value="pendiente">Pendientes</option><option value="resuelto">Procesados</option></select>
+        </label>
+        <div id="nx-social-mod-lista"></div>
+      </details>
+    </section>
+    <details id="nx-perfil-ajustes" open>
+    <summary class="nx-h">Ajustes</summary>
     <nav class="nx-lista" aria-label="Configuración de perfil">
       <a href="#equipo"><svg class="ico" aria-hidden="true"><use href="#i-escudo"/></svg><span><b>Equipo favorito</b><small>Sus colores, su forma y su próximo partido</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
       <a href="#diseno"><svg class="ico" aria-hidden="true"><use href="#i-paleta"/></svg><span><b>Personalización</b><small>Estilo, modo claro u oscuro, colores y menú</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
@@ -600,7 +645,22 @@
     </nav>
     <button type="button" id="nexo-cambiar" hidden>Cambiar contraseña</button>
     <button type="button" id="perfil-salir" class="nx-salir"><svg class="ico" aria-hidden="true"><use href="#i-salir"/></svg>Cerrar sesión</button>
+    </details>
   </div>
+
+  <dialog id="nx-social-reporte" class="nx-account-dialog" aria-labelledby="nx-social-reporte-titulo">
+    <form class="login">
+      <h2 id="nx-social-reporte-titulo">Enviar reporte</h2>
+      <label>Motivo <select name="motivo" required>
+        <option value="">Selecciona un motivo</option><option value="acoso">Acoso</option>
+        <option value="spam">Spam</option><option value="contenido">Contenido inapropiado</option><option value="otro">Otro</option>
+      </select></label>
+      <label>Detalle (opcional) <textarea name="detalle" rows="3" maxlength="500"></textarea></label>
+      <p role="status" class="hint" hidden></p>
+      <button class="primary" type="submit">Enviar reporte</button>
+      <button type="button" data-cerrar>Cerrar</button>
+    </form>
+  </dialog>
 
   <div id="v-melate" class="vista section" hidden>
     <div class="mt-hero ml-hero">

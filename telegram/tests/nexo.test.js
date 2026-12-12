@@ -630,3 +630,108 @@ test("Fase 5 permite crear, comentar, responder, editar y archivar una publicaci
     await context.close();
   }
 });
+
+test("Nexo Social conecta el perfil, solicitudes, búsqueda, guardados, reportes y bloqueo", async () => {
+  const context = await browser.newContext({ ...devices["Pixel 7"], viewport:{ width:390, height:844 } });
+  const own = { id:"abcd0000-1000-4000-b000-000000000001", alias:"mi_perfil", nombre:"Mi perfil", privado:true, puede_ver:true };
+  const other = { id:"abcd0000-1000-4000-b000-000000000002", alias:"otra_cuenta", nombre:"Otra cuenta", privado:true, puede_ver:false };
+  const post = { id:"abcd0000-1000-4000-b000-000000000003", autor:other.nombre, autor_id:other.id, texto:"Análisis público",
+    visibilidad:"comunidad", creada:new Date().toISOString(), version:1 };
+  const permisos = ["social_perfil","social_seguir","social_solicitudes","social_guardar","social_bloquear","social_reportar","social_moderar"];
+  let follow, saved = false, blocked = false, incoming = true, reported, moderation;
+  try {
+    await context.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
+    const page = await context.newPage();
+    page.on("dialog", dialog => dialog.accept());
+    await page.route("**/api/web", async route => {
+      const { op, datos } = route.request().postDataJSON();
+      if (op === "nexo_config") return route.fulfill({ json:{ correo:true, disponible:true, solo_consulta:true } });
+      if (op === "perfil") return route.fulfill({ json:{ nombre:own.nombre, publicaciones_permanentes:true, social:true } });
+      if (op === "social_perfil_leer") {
+        const mio = !datos.id;
+        return route.fulfill({ json:{ mio, perfil:mio ? own : { ...other, seguimiento:follow }, permisos } });
+      }
+      if (op === "social_perfil_guardar") return route.fulfill({ json:{ ok:true } });
+      if (op === "social_personas") {
+        const matches = datos.modo === "buscar" ? (datos.consulta === "ot" && !blocked)
+          : datos.modo === "bloqueados" ? blocked : datos.modo === "solicitudes" && incoming;
+        return route.fulfill({ json:{ lista:matches ? [other] : [], siguiente:null } });
+      }
+      if (op === "social_seguimiento") {
+        follow = datos.modo === "seguir" ? "pendiente" : "retirado";
+        return route.fulfill({ json:{ ok:true } });
+      }
+      if (op === "social_responder") {
+        assert.equal(datos.modo,"aceptar");
+        incoming = false;
+        return route.fulfill({ json:{ ok:true } });
+      }
+      if (op === "social_bloqueo") {
+        blocked = datos.modo === "bloquear";
+        return route.fulfill({ json:{ ok:true } });
+      }
+      if (op === "publicaciones_nexo") return route.fulfill({ json:{
+        lista:!blocked && datos.modo !== "perfil" && (datos.modo !== "guardados" || saved) ? [{ ...post, guardado:saved }] : [],
+        permisos, siguiente:null, comentarios:true,
+      } });
+      if (op === "social_guardado") {
+        saved = datos.modo === "guardar";
+        return route.fulfill({ json:{ ok:true } });
+      }
+      if (op === "social_reporte") {
+        reported = datos;
+        return route.fulfill({ json:{ ok:true } });
+      }
+      if (op === "social_moderacion") return route.fulfill({ json:{
+        lista:moderation ? [] : [{ id:post.id, tipo:"publicacion", motivo:"spam", estado:"pendiente", muestra:"Análisis público" }],
+      } });
+      if (op === "social_moderar") {
+        moderation = datos.modo;
+        return route.fulfill({ json:{ ok:true } });
+      }
+      return route.continue();
+    });
+    await page.goto(url);
+    await page.locator("#l-user[type=email]").waitFor();
+    await page.fill("#l-user", "fixture@example.test");
+    await page.fill("#l-pass", "prueba123");
+    await page.click("#l-btn");
+    await page.click('[data-v2="comunidad"]');
+    const card = page.locator("#nx-posts-lista article");
+    await card.getByRole("button", { name:"Guardar publicación" }).click();
+    await page.selectOption("#nx-posts-modo","guardados");
+    await card.getByRole("button", { name:"Quitar de guardadas" }).waitFor();
+    assert.equal(saved,true);
+    await card.getByRole("button", { name:"Reportar publicación" }).click();
+    const dialog = page.locator("#nx-social-reporte");
+    await dialog.locator("[name=motivo]").selectOption("spam");
+    await dialog.getByRole("button", { name:"Enviar reporte" }).click();
+    await dialog.getByText("Reporte enviado.").waitFor();
+    assert.deepEqual(reported,{ id:post.id, tipo:"publicacion", motivo:"spam", detalle:"" });
+    await dialog.getByRole("button", { name:"Cerrar" }).click();
+    await page.click("#nx-social-buscar-comunidad");
+    await page.fill("#nx-social-consulta","ot");
+    await page.locator("#nx-social-busqueda").getByRole("button", { name:"Buscar", exact:true }).click();
+    await page.locator("#nx-social-lista").getByRole("button", { name:"Ver perfil" }).click();
+    await page.getByRole("button", { name:"Solicitar seguimiento" }).click();
+    await page.getByRole("button", { name:"Cancelar solicitud" }).waitFor();
+    await page.getByRole("button", { name:"Mi perfil", exact:true }).click();
+    await page.selectOption("#nx-social-modo", "solicitudes");
+    await page.getByRole("button", { name:"Aceptar", exact:true }).click();
+    await page.locator("#nx-social-lista .empty").waitFor();
+    assert.equal(incoming,false);
+    await page.getByText("Moderación de Nexo", { exact:true }).click();
+    await page.locator("#nx-social-mod-lista").getByRole("button", { name:"Ocultar", exact:true }).click();
+    await page.getByText("No hay reportes en esta lista.", { exact:true }).waitFor();
+    assert.equal(moderation,"ocultado");
+    await page.click('[data-v2="comunidad"]');
+    await card.getByRole("button", { name:other.nombre }).click();
+    await page.getByRole("button", { name:"Bloquear", exact:true }).click();
+    await page.selectOption("#nx-social-modo", "bloqueados");
+    await page.getByRole("button", { name:"Desbloquear", exact:true }).click();
+    await page.locator("#nx-social-lista .empty").waitFor();
+    assert.equal(blocked,false);
+  } finally {
+    await context.close();
+  }
+});

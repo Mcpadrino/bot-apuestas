@@ -1,4 +1,4 @@
-export function commentThread(api, publicacion, padre = null) {
+export function commentThread(api, publicacion, padre = null, social = {}) {
   const thread = document.createElement("details");
   const caption = document.createElement("summary");
   caption.textContent = padre ? "Respuestas" : "Comentarios";
@@ -33,16 +33,28 @@ export function commentThread(api, publicacion, padre = null) {
     status.hidden = !text;
   }
 
-  function show(comment, canArchive) {
+  function show(comment, { archivar, reportar }) {
     const card = document.createElement("article");
     card.className = "msg";
-    const author = document.createElement("b");
+    const linkAuthor = !comment.mio && comment.autor_id && social.openProfile;
+    const author = document.createElement(linkAuthor ? "button" : "b");
     author.textContent = comment.mio ? "Tú" : comment.autor;
+    if (linkAuthor) {
+      author.type = "button";
+      author.onclick = () => social.openProfile(comment.autor_id);
+    }
     const text = document.createElement("p");
     text.textContent = comment.texto;
     card.append(author, text);
-    if (!padre) card.append(commentThread(api, publicacion, comment.id));
-    if (comment.mio && canArchive) {
+    if (!padre) card.append(commentThread(api, publicacion, comment.id, social));
+    if (!comment.mio && reportar && social.report) {
+      const report = document.createElement("button");
+      report.type = "button";
+      report.textContent = "Reportar comentario";
+      report.onclick = () => social.report("comentario", comment.id);
+      card.append(report);
+    }
+    if (comment.mio && archivar) {
       const archive = document.createElement("button");
       archive.type = "button";
       archive.textContent = "Archivar comentario";
@@ -72,7 +84,7 @@ export function commentThread(api, publicacion, padre = null) {
     try {
       const result = await api("comentarios_nexo", { ...target, cursor:append ? cursor : undefined });
       if (!append) list.replaceChildren();
-      list.append(...result.lista.map(comment => show(comment, result.archivar)));
+      list.append(...result.lista.map(comment => show(comment, result)));
       if (!append && result.lista.length === 0) {
         const empty = document.createElement("p");
         empty.className = "empty";

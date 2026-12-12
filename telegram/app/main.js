@@ -8,9 +8,24 @@ import { hiddenCard, orderedCards, relevantGames } from "./home.js";
 import { accessibleAccent, luminance as luz, mixColor as mezclar } from "./theme.js";
 import { themePatch } from "./personal-settings.js";
 import { mountPermanentPosts } from "./permanent-posts.js";
+import { mountReports, mountSocial } from "./social.js";
 
 const $ = id => document.getElementById(id);
-const permanentPosts = mountPermanentPosts($("publicaciones-nexo"), api);
+const socialReports = mountReports($("nx-social-reporte"), api);
+const social = mountSocial($("nx-social"), {
+  api,
+  goProfile: () => irA("perfil"),
+  report: socialReports.open,
+  invalidateFeed: () => permanentPosts.reset(),
+  setOwnLayout(own) {
+    $("nx-perfil-identidad").hidden = $("nx-perfil-ajustes").hidden = !own;
+  },
+});
+const permanentPosts = mountPermanentPosts($("publicaciones-nexo"), api, {
+  openProfile: social.person,
+  report: socialReports.open,
+});
+$("nx-social-buscar-comunidad").onclick = social.search;
 const fmt = n => (n < 0 ? "-$" : "$") + Math.abs(n).toFixed(2);
 const sign = n => (n > 0 ? "+" : "") + fmt(n);
 const clase = n => "num " + (n > 0 ? "pos" : n < 0 ? "neg" : "");
@@ -74,6 +89,10 @@ function mostrarLogin(msg) {
   window.__dueno = false;
   yo = perfil = null;
   permanentPosts.reset();
+  permanentPosts.configure(false);
+  social.reset();
+  socialReports.reset();
+  $("nx-social-buscar-comunidad").hidden = true;
   avatares = {};
   avataresT = 0; document.querySelectorAll(".vista").forEach(d => d.hidden = true);
   $("hz-global").hidden = true; hzAbierto = false;
@@ -155,6 +174,7 @@ function irA(v) {
   if (vista === "hoy") cargarHoy();
   if (vista === "bot") { cargarSenales(); pintarSuerte(); avisoRacha(); }
   if (vista === "comunidad") cargarFeed();
+  if (vista === "perfil" && perfil?.social) social.enter();
   hzRefrescar();
   if (vista === "lineas") cargarLineas();
   if (vista === "conviene") cargarConviene();
@@ -2316,7 +2336,13 @@ async function cargarPerfil() {
     const generacion = sesionGeneracion;
     const actual = await api("perfil");
     if (generacion !== sesionGeneracion) return;
+    const socialPreviouslyEnabled = perfil?.social;
     perfil = actual;
+    permanentPosts.configure(Boolean(perfil?.social));
+    $("nx-social-buscar-comunidad").hidden = !perfil?.social;
+    $("nx-feed-historico-titulo").textContent = perfil?.social ? "Mis publicaciones de Bitácora" : "Publicaciones recientes";
+    if (perfil?.social && !socialPreviouslyEnabled) $("nx-perfil-ajustes").open = false;
+    if (vista === "perfil" && perfil?.social) social.enter();
     if (vista === "comunidad" && perfil?.publicaciones_permanentes) permanentPosts.open();
     temaSincronizado = { ...TEMA_BASE, ...perfil?.tema };
     if (perfil?.tema || Array.isArray(perfil?.capacidades_personales)) {
@@ -6250,6 +6276,7 @@ async function bjCargar() {
     it.onclick = () => {
       if (!a.leido && puedeMarcar) api("bandeja_leer", { id: a.id }).then(bjContar).catch(() => {});
       bjCerrar();
+      if (perfil?.social && a.social_tipo === "solicitud") { void social.requests(); return; }
       if (/[?&](historia|ml)=/.test(a.url || "")) { bjDesdeUrl(a.url); return; }
       const h = String(a.url || "").split("#")[1];
       if (h) irA(h);

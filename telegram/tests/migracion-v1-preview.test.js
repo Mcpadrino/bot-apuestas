@@ -46,13 +46,13 @@ before(() => {
       return Response.json({apuestas:[{id:1,logo:null,cartera:"bot"}]});
     }
     if (fn === "nexo_v1_comunidad" && data.p_accion === "imagen") return Response.json("data:image/png;base64,AA==");
-    if (fn === "nexo_v1_comunidad" && data.p_accion === "feed") return Response.json([]);
+    if (fn === "nexo_v1_comunidad" && data.p_accion === "feed") return Response.json([{mio:true}, {mio:false}]);
     if (fn === "nexo_fase5_avisos") {
       assert.equal(data.p_respaldo, proof);
       assert.equal(data.p_datos.token, token);
       assert.equal(data.p_datos.usuario, undefined);
       if (data.p_accion === "bandeja_leer") {
-        assert.equal(data.p_datos.id, "9223372036854775807");
+        assert.match(data.p_datos.id, /^(9223372036854775807|social:[a-f0-9-]{36})$/);
         return Response.json({ ok:true });
       }
       return Response.json({}, { status:403 });
@@ -74,6 +74,15 @@ before(() => {
       assert.equal(data.p_datos.token, token);
       assert.equal(data.p_datos.auth_id, undefined);
       return Response.json({ id:data.p_datos.id });
+    }
+    if (fn === "nexo_fase5_social") {
+      assert.equal(data.p_respaldo, proof);
+      assert.equal(data.p_datos.token, token);
+      assert.equal(data.p_datos.auth_id, undefined);
+      assert.equal(data.p_datos.usuario, undefined);
+      if (data.p_accion === "imagen_historica") return Response.json(null);
+      if (data.p_accion === "social_personas") return Response.json({ lista:[], siguiente:null });
+      return Response.json({}, { status:403 });
     }
     if (fn === "nexo_fase5_personal") {
       assert.equal(data.p_respaldo, proof);
@@ -101,9 +110,40 @@ before(() => {
     if (fn === "perfiles" && data.p_accion === "ver") {
       return Response.json({ mio: data.p_datos.uid === "own", nombre:"Perfil histórico", perfil:{ bio:"Histórica" } });
     }
+    if (fn === "perfiles" && data.p_accion === "avatares") return Response.json({ own:{yo:true}, other:{yo:false} });
     if (fn === "melate" && data.p_accion === "progol_ver") return Response.json([]);
     throw new Error("Operación inesperada en la prueba.");
   };
+});
+
+test("Nexo Social exige flags aprobados y limita las rutas históricas al propietario cuando se activa", async () => {
+  const branch = process.env.VERCEL_GIT_COMMIT_REF;
+  process.env.VERCEL_GIT_COMMIT_REF = FASE5_BRANCH;
+  process.env.NEXO_FASE5_PERSONAL = "1";
+  const id = "e6af6d90-422d-4453-bddd-1c951d526b55";
+  try {
+    assert.equal((await request(web, { op:"social_perfil_leer" })).status,409);
+    process.env.NEXO_FASE5_SOCIAL = "1";
+    assert.equal((await request(web, { op:"social_perfil_leer" })).status,409);
+    process.env.NEXO_FASE5_PUBLICACIONES = "1";
+    assert.equal((await request(web, { op:"social_perfil_leer", session:"" })).status,401);
+    assert.equal((await request(web, { op:"social_perfil_leer", host:"otro.vercel.app" })).status,503);
+    assert.equal((await request(web, { op:"social_moderar", datos:{ id, modo:"ocultado" } })).status,403);
+    assert.equal((await request(web, { op:"social_perfil_guardar", datos:{ consulta:"Hola<script>", privado:true, descubrible:false } })).status,400);
+    assert.equal((await request(web, { op:"social_personas", datos:{ modo:"buscar", consulta:"al", usuario:"otro", auth_id:"otro" } })).status,200);
+    assert.equal((await request(web, { op:"publicaciones_nexo", datos:{ modo:"perfil", perfil:"inválido" } })).status,400);
+    assert.equal((await request(web, { op:"perfil" })).body.social,true);
+    assert.deepEqual((await request(web, { op:"avatares" })).body,{ own:{yo:true} });
+    assert.deepEqual((await request(web, { op:"feed" })).body,[{mio:true}]);
+    assert.equal((await request(web, { op:"perfil_ver", datos:{ uid:"other" } })).status,404);
+    assert.equal((await request(img, { query:{ id:"1" } })).status,404);
+    process.env.NEXO_FASE5_AVISOS = "1";
+    assert.equal((await request(web, { op:"bandeja_leer", datos:{ id:"social:" + id } })).status,200);
+    assert.equal((await request(web, { op:"bandeja_leer", datos:{ id:"social:no" } })).status,400);
+  } finally {
+    for (const key of ["NEXO_FASE5_PERSONAL","NEXO_FASE5_SOCIAL","NEXO_FASE5_PUBLICACIONES","NEXO_FASE5_AVISOS"]) delete process.env[key];
+    process.env.VERCEL_GIT_COMMIT_REF = branch;
+  }
 });
 after(() => { globalThis.fetch = originalFetch; });
 

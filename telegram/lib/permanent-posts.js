@@ -1,5 +1,6 @@
 import { migrationRpc } from "./migration-v1.js";
 import { config, personalPreviewAuthorized } from "./runtime.js";
+import { socialEnabled, socialId } from "./social.js";
 
 const feed = "publicaciones_nexo";
 const create = "publicar_permanente";
@@ -30,9 +31,16 @@ function cleanLink(value) {
   } catch { return null; }
 }
 
-function postData(action, data = {}) {
+function postData(action, data = {}, social = false) {
   if (!object(data)) return null;
-  if (action === feed) return readCursor(data.cursor);
+  if (action === feed) {
+    const pagination = readCursor(data.cursor);
+    if (!pagination) return null;
+    if (!social || data.modo == null) return pagination;
+    const { modo, perfil } = data;
+    if (!["cronologico","seguidos","guardados","perfil"].includes(modo) || (modo === "perfil" && !socialId(perfil))) return null;
+    return { ...pagination, modo, perfil:modo === "perfil" ? perfil : undefined };
+  }
   const { id, version, texto, enlace, visibilidad } = data;
   if (!uuid(id)) return null;
   if (action !== create && (!Number.isInteger(version) || version < 1 || version > 999999999)) return null;
@@ -62,7 +70,7 @@ export async function permanentPostOperation(req, res, action, data, token) {
   if (!permanentPostsEnabled(req)) return res.status(409).json({ error:"Las publicaciones permanentes aún no están habilitadas." });
   const isComment = commentActions.has(action);
   if (isComment && !commentsEnabled(req)) return res.status(409).json({ error:"Los comentarios aún no están habilitados." });
-  const change = isComment ? commentData(action, data) : postData(action, data);
+  const change = isComment ? commentData(action, data) : postData(action, data, socialEnabled(req));
   if (!change) return res.status(400).json({ error:"Revisa los datos de la publicación." });
   try {
     const fn = isComment ? "nexo_fase5_comentarios" : "nexo_fase5_publicaciones";

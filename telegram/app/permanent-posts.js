@@ -1,11 +1,13 @@
 import { commentThread } from "./post-comments.js";
 
-export function mountPermanentPosts(root, api) {
+export function mountPermanentPosts(root, api, socialActions = {}) {
   const find = part => root.querySelector("#nx-posts-" + part);
   const form = find("form"), field = find("texto"), link = find("enlace"), scope = find("visibilidad");
   const list = find("lista"), more = find("cargar"), refresh = find("recargar");
   const send = find("enviar"), cancel = find("cancelar"), status = find("estado");
+  const filters = find("filtro"), mode = find("modo");
   let cursor, editing, requestKey, permissions, busy, refreshPending, generation = 0;
+  let social = false;
   const date = new Intl.DateTimeFormat("es-MX", { dateStyle:"medium", timeStyle:"short" });
 
   function message(text = "") {
@@ -41,7 +43,9 @@ export function mountPermanentPosts(root, api) {
     const author = node("div", "", "quien-pub");
     const time = node("time", date.format(new Date(post.creada)));
     time.dateTime = post.creada;
-    author.append(node("b", post.mio ? "Tú" : post.autor), time);
+    const name = social && post.autor_id && !post.mio
+      ? action(post.autor, () => socialActions.openProfile(post.autor_id)) : node("b", post.mio ? "Tú" : post.autor);
+    author.append(name, time);
     if (post.visibilidad === "privada") author.append(node("small", "Solo tú"));
     head.append(author);
     article.append(head);
@@ -79,8 +83,28 @@ export function mountPermanentPosts(root, api) {
         button.disabled = false;
       }
     }));
+    if (social && permissions.includes("social_guardar")) controls.append(action(post.guardado ? "Quitar de guardadas" : "Guardar publicación", async event => {
+      const control = event.currentTarget, current = generation;
+      control.disabled = true;
+      try {
+        await api("social_guardado", { id:post.id, modo:post.guardado ? "quitar" : "guardar" });
+        if (current !== generation) return;
+        if (mode.value === "guardados") await load();
+        else {
+          post.guardado = !post.guardado;
+          control.textContent = post.guardado ? "Quitar de guardadas" : "Guardar publicación";
+        }
+      } catch (error) {
+        if (current === generation) message(error.message);
+      } finally {
+        control.disabled = false;
+      }
+    }));
+    if (social && !post.mio && permissions.includes("social_reportar")) {
+      controls.append(action("Reportar publicación", () => socialActions.report("publicacion", post.id)));
+    }
     if (controls.childElementCount) article.append(controls);
-    if (comments) article.append(commentThread(api, post.id));
+    if (comments) article.append(commentThread(api, post.id, null, social ? socialActions : {}));
     return article;
   }
 
@@ -94,13 +118,17 @@ export function mountPermanentPosts(root, api) {
     busy = more.disabled = refresh.disabled = true;
     message("Cargando publicaciones…");
     try {
-      const data = await api("publicaciones_nexo", append ? { cursor } : {});
+      const data = await api("publicaciones_nexo", { cursor:append ? cursor : undefined, modo:social ? mode.value : undefined });
       if (current !== generation) return;
       permissions = data.permisos;
       cursor = data.siguiente;
       form.hidden = !editing && !permissions.includes("publicar_permanente");
       if (!append) list.replaceChildren();
-      if (!append && !data.lista.length) list.append(node("p", "Todavía no hay publicaciones permanentes.", "empty"));
+      if (!append && !data.lista.length) {
+        const empty = social && mode.value === "guardados" ? "Todavía no guardas publicaciones visibles."
+          : "Todavía no hay publicaciones en esta lista.";
+        list.append(node("p", empty, "empty"));
+      }
       list.append(...data.lista.map(post => card(post, data.comentarios)));
       more.hidden = !cursor;
       message();
@@ -143,7 +171,12 @@ export function mountPermanentPosts(root, api) {
   form.onsubmit = save;
   more.onclick = () => load(true);
   refresh.onclick = () => load();
+  mode.onchange = () => load();
   return {
+    configure(active) {
+      social = active;
+      filters.hidden = !active;
+    },
     open() {
       if (!root.hidden) return;
       root.hidden = false;
@@ -152,6 +185,7 @@ export function mountPermanentPosts(root, api) {
     reset() {
       generation++;
       root.hidden = true;
+      mode.value = "cronologico";
       cursor = permissions = null;
       refreshPending = false;
       busy = send.disabled = more.disabled = refresh.disabled = false;
