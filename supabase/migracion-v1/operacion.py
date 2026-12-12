@@ -119,6 +119,7 @@ def inventory(connection, schemas=SCHEMAS, exclude_new=False):
 
 
 def structure(connection):
+    connection.execute("set local search_path to public, extensions")
     return connection.execute("""
       select jsonb_build_object(
         'acl_tablas',(select coalesce(jsonb_agg(jsonb_build_array(
@@ -140,6 +141,15 @@ def structure(connection):
           array(select g::text from unnest(coalesce(n.nspacl,acldefault('n',n.nspowner))) as g order by g::text))
           order by n.nspname),'[]'::jsonb) from pg_namespace n where n.nspname in ('public','privado'))
       )""").fetchone()[0]
+
+
+def canonical_structure(snapshot):
+    # ACLs describe sets of grants. Regional collations can sort the PUBLIC grant differently.
+    for kind, acl_index in (("acl_tablas", 5), ("funciones", 7), ("schema", 2)):
+        for entry in snapshot[kind]:
+            entry[acl_index].sort()
+    return {kind: sorted(entries, key=lambda entry: json.dumps(entry, sort_keys=True))
+            for kind, entries in snapshot.items()}
 
 
 def configuration(connection):
@@ -240,17 +250,34 @@ def verify(path, binaries):
            dump_env(settings), binaries, path / "pg_restore.log")
     with psycopg.connect(**settings) as target:
         restore_cron_metadata(target, json_from(path / "automatizaciones.json"))
+    verify_contents(path, settings, files)
+
+
+def verify_contents(path, settings, files):
     with psycopg.connect(**settings) as target:
         target.execute("set transaction isolation level repeatable read read only")
+        if target.execute("select current_setting('cron.launch_active_jobs', true)").fetchone()[0] != "off":
+            raise ValueError("La comprobación requiere Cron apagado en la copia restaurada.")
         restored = inventory(target)
         acl = structure(target)
+        config = configuration(target)
     original = json_from(path / "snapshot.json")
-    missing = set(original) - set(restored)
-    changed = {table for table in original.keys() & restored.keys() if original[table] != restored[table]}
-    if missing or changed:
+    if original != restored:
         raise ValueError("La restauración no reprodujo todos los conteos y huellas de la fuente.")
-    if acl != json_from(path / "estructura.json"):
+    if canonical_structure(acl) != canonical_structure(json_from(path / "estructura.json")):
         raise ValueError("La restauración no reprodujo las funciones, políticas o permisos originales.")
+    source_config = json_from(path / "configuracion.json")
+    for base in (config["base"], source_config["base"]):
+        if base["acl"] is not None:
+            base["acl"].sort()
+    if config["extensiones"] != source_config["extensiones"] or config["base"] != source_config["base"]:
+        raise ValueError("La restauración requiere las mismas extensiones, configuración regional y permisos de base.")
+    for snapshot in (config, source_config):
+        for setting in snapshot["ajustes"]:
+            setting["configuracion"].sort()
+        snapshot["ajustes"].sort(key=lambda setting: (setting["ambito"], setting["rol"] or ""))
+    if config["ajustes"] != source_config["ajustes"]:
+        raise ValueError("La restauración no reprodujo los ajustes originales de la base y sus roles.")
     json_to(path / "restauracion-verificada.json", {"files":files, "manifest_sha":sha(path / "manifest.json"),
                                                  "verified_at":datetime.now(timezone.utc), "tables":len(original)})
     print(f"Restauración comprobada. Coinciden los conteos y huellas de {len(original)} tablas.")

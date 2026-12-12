@@ -8,8 +8,8 @@ La rama `nexo/migracion-bitacora-v1` parte de Fase 4. El destino aprobado es el 
 | --- | --- |
 | Verificar destino, versión y código de V1 | Completo mediante consulta de catálogo y metadatos de Vercel |
 | Inventario | Completo mediante consultas de solo lectura. Se comprobaron datos de laboratorio, archivo deportivo, registros, movimientos, publicaciones, fotos y cuentas, así como relaciones huérfanas |
-| Respaldo real y verificación de restauración | Pendiente de conexión PostgreSQL para `pg_dump` y de un servidor local compatible aislado. El inventario y las pruebas de laboratorio no sustituyen una restauración real. |
-| Migración, activación y reversión | Preparadas y probadas sobre PostgreSQL local. Sin ejecutar en Bitácora |
+| Respaldo real y verificación de restauración | Respaldo generado con `pg_dump` y restaurado en PostgreSQL 17.11 aislado. Coinciden las huellas y conteos de 77 tablas, las funciones, los permisos y la configuración de PostgreSQL. |
+| Migración, activación y reversión | Migración aditiva ensayada en la copia restaurada y aplicada en Bitácora con la compuerta deshabilitada. La vinculación de cuenta y la activación quedan pendientes. |
 | Preview histórico | El código exige tanto la restauración verificada como la autorización por rama, commit y alias. El acceso real permanece cerrado hasta completar esos pasos. |
 
 La revisión encontró tablas privadas históricas sin RLS. Se comprobó que `anon` y `authenticated` carecen de USAGE en el esquema y de lectura sobre esas tablas. La migración pone RLS y revocaciones explícitas en las tablas nuevas. Las funciones nuevas usan rutas de búsqueda vacías y la ejecución por PostgREST se limita al rol servidor. No se cambian permisos ni cuerpos de las funciones históricas en esta etapa.
@@ -50,4 +50,4 @@ Mantener el modo aislado de Fase 4 separado. No configurar estos valores en Prod
 2. Para recuperación, configurar Site URL con el alias de rama aprobado y usar el enlace de la plantilla de Fase 4 `{{ .SiteURL }}/#auth=restablecer&amp;codigo={{ .TokenHash }}`. Mantener el registro público cerrado. Las contraseñas no se introducen en Git, SQL, herramientas de chat ni logs.
 3. Publicar el Preview exacto con las variables anteriores, vincular la identidad y habilitar la consulta siguiendo [Restauración](RESTAURACION-BITACORA-V1.md). Entrar desde el teléfono con el correo y la contraseña nueva. Comparar apuestas recientes, movimientos, pronósticos y archivos de Melate y Progol contra V1.
 
-La prueba de recuperación por correo, conexión real y comparación desde el móvil permanecen pendientes mientras no exista un respaldo restaurado.
+La prueba de recuperación por correo y la comparación desde el teléfono requieren que la identidad del propietario esté vinculada y que el Preview autorizado tenga su secreto dedicado.
