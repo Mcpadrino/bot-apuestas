@@ -53,6 +53,9 @@
         <button type="button" id="bj-leer" hidden>Marcar todo leído</button>
         <button type="button" class="nx-icon-btn" id="bj-ajustes" aria-label="Elegir qué avisos recibo"><svg class="ico" aria-hidden="true"><use href="#i-ajustes"/></svg></button>
         <button type="button" class="nx-icon-btn" id="bj-cerrar" aria-label="Cerrar"><svg class="ico" aria-hidden="true"><use href="#i-cerrar"/></svg></button></div>
+      <div class="bj-filtros" id="bj-filtros" role="group" aria-label="Filtrar avisos" hidden>
+        <button type="button" data-f="todos" aria-pressed="true">Todos <span></span></button><button type="button" data-f="nuevos" aria-pressed="false">Sin leer <span></span></button><button type="button" data-f="comunidad" aria-pressed="false">Comunidad <span></span></button><button type="button" data-f="bitacora" aria-pressed="false">Bitácora <span></span></button><button type="button" data-f="sorteos" aria-pressed="false">Sorteos <span></span></button><button type="button" data-f="sistema" aria-pressed="false">Nexo <span></span></button>
+      </div>
       <div class="bj-lista" id="bj-lista"></div>
       <p class="bj-vacio" id="bj-estado" role="status" hidden></p>
     </div>
@@ -586,6 +589,13 @@
   </div>
   <div id="v-laboratorio" class="vista section" hidden>
     <header class="lab-hero">
+      <svg class="lab-esquema" viewBox="0 0 320 200" aria-hidden="true" focusable="false" preserveAspectRatio="xMaxYMid slice">
+        <g class="lab-ejes"><path d="M40 170 H300 M40 170 V20"/><path d="M40 170 h0 M92 170 v4 M144 170 v4 M196 170 v4 M248 170 v4 M300 170 v4 M36 140 h4 M36 110 h4 M36 80 h4 M36 50 h4 M36 20 h4"/></g>
+        <path class="lab-ideal" d="M40 170 L300 20"/>
+        <path class="lab-banda" d="M40 170 C110 132 150 98 196 78 C236 60 270 40 300 30 L300 52 C268 62 236 86 196 104 C150 124 104 150 40 170 Z"/>
+        <path class="lab-curva" d="M40 170 C110 140 150 110 196 91 C238 73 270 50 300 41"/>
+        <g class="lab-puntos"><circle cx="92" cy="152" r="3.5"/><circle cx="144" cy="121" r="3.5"/><circle cx="196" cy="94" r="3.5"/><circle cx="248" cy="62" r="3.5"/></g>
+      </svg>
       <span class="nx-plate lab">Laboratorio</span>
       <h2 class="lab-tit">Datos puestos a prueba</h2>
       <p>Compara pronósticos y resultados históricos. Los modelos estiman probabilidades y pueden fallar. En un sorteo justo, los patrones pasados no cambian la probabilidad del próximo resultado.</p>

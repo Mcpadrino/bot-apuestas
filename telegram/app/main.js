@@ -10,7 +10,7 @@ import { themePatch } from "./personal-settings.js";
 import { mountPermanentPosts } from "./permanent-posts.js";
 import { mountReports, mountSocial } from "./social.js";
 import { mountLiquid, transition } from "./liquid.js";
-import { AMBIENTES, FX, NIVELES, ajustarConPerfil, aplicarExperiencia, decidirExperiencia, elegirExperiencia, guardar as guardarExperiencia, leer as leerExperiencia } from "./experiencia.js";
+import { AMBIENTES, FX, NIVELES, animacionesActivas, ajustarConPerfil, aplicarExperiencia, decidirExperiencia, elegirExperiencia, guardar as guardarExperiencia, leer as leerExperiencia } from "./experiencia.js";
 
 const $ = id => document.getElementById(id);
 const socialReports = mountReports($("nx-social-reporte"), api);
@@ -144,6 +144,8 @@ async function cargar() {
       cuotaOrig: x.cuota_original != null ? Number(x.cuota_original) : null }));
     listo = true; estado("");
     setTimeout(revisarCompartido, 300); hzRefrescar(true);
+    // bienvenida: si se viene de la pantalla de acceso, la app entra con un movimiento breve (no retrasa nada)
+    if (!$("v-login").hidden) { document.body.classList.add("nx-bienvenida"); setTimeout(() => document.body.classList.remove("nx-bienvenida"), 900); }
     $("v-login").hidden = true; $("quien").hidden = false; $("abrir-menu").hidden = false;
     $("marca").hidden = true; $("sec-actual").hidden = false;
     $("menu-nombre").textContent = r.nombre || "—";
@@ -2104,7 +2106,7 @@ function hzRefrescar(forzar) { if (!listo) return; if (forzar || Date.now() - hz
   document.addEventListener("visibilitychange", () => { if (!document.hidden) hzRefrescar(); });
 })();
 let ultimoToque = null;
-document.addEventListener("pointerdown", e => { ultimoToque = { x: e.clientX, y: e.clientY, t: Date.now() }; }, { capture: true, passive: true });
+document.addEventListener("pointerdown", e => { ultimoToque = { x: e.clientX, y: e.clientY, t: Date.now(), el: e.target }; }, { capture: true, passive: true });
 function verHistoria(gi, i = null) {
   hzG = gi; const g = hzGrupos[gi]; if (!g) return cerrarHistoria();
   if (i == null) { const v = hzVistas(); i = Math.max(0, g.l.findIndex(p => !v.includes(p.id))); }
@@ -5910,7 +5912,22 @@ async function cargarTablas() {
 
 // ---------------------------------------------------------------- ficha del partido y página de equipo (ventana)
 let fichaTimer = null;
-function abrirModalFicha(tit) { $("fc-tit").textContent = tit; $("fc-area").innerHTML = ""; $("fc-area").append(el("p", "hint", "Cargando…")); $("ficha").hidden = false; document.body.style.overflow = "hidden"; }
+function abrirModalFicha(tit) {
+  $("fc-tit").textContent = tit; $("fc-area").innerHTML = ""; $("fc-area").append(el("p", "hint", "Cargando…"));
+  const ficha = $("ficha"), estabaOculta = ficha.hidden;
+  ficha.hidden = false; document.body.style.overflow = "hidden";
+  if (estabaOculta) expandirDesdeMarcador(ficha);
+}
+// Transición conectada: la ficha se abre desde el marcador compacto que se tocó (recorte que crece; sin mover el texto)
+function expandirDesdeMarcador(panel) {
+  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches || !animacionesActivas() || !panel.animate;
+  const origen = ultimoToque && Date.now() - ultimoToque.t < 1500 && ultimoToque.el?.closest?.(".juego, .nx-score, .ini-mod [role=listitem], [role=listitem]");
+  if (quieto || !origen) return;
+  const r = origen.getBoundingClientRect(), p = panel.getBoundingClientRect();
+  if (!r.width || !p.width) return;
+  const desde = `inset(${Math.max(0, r.top - p.top)}px ${Math.max(0, p.right - r.right)}px ${Math.max(0, p.bottom - r.bottom)}px ${Math.max(0, r.left - p.left)}px round 18px)`;
+  panel.animate([{ clipPath: desde, opacity: .7 }, { clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.2,.9,.2,1)" });
+}
 $("fc-x").addEventListener("click", () => { clearTimeout(fichaTimer); $("ficha").hidden = true; document.body.style.overflow = ""; });
 async function abrirFicha(ruta, id, sub = "resumen") {
   if (!ruta || !id) return;
@@ -6471,18 +6488,45 @@ async function bjCargar() {
   const boton = $("bj-leer");
   boton.hidden = bjHistorica() && !permisos.includes("bandeja_leer_todo");
   boton.disabled = !d.no_leidas && !d.lista.some(aviso => !aviso.leido);
+  bjDatos = { d, puedeMarcar };
+  bjPintar();
+}
+// Filtros de la bandeja: agrupan por tipo de aviso en el navegador; no borran ni ocultan nada del historial.
+const BJ_GRUPOS = { comunidad: ["comunidad", "historias", "retos", "quiniela"], bitacora: ["resultados", "senales", "movimientos", "resumen"], sorteos: ["melate", "progol"] };
+const bjGrupo = tipo => Object.keys(BJ_GRUPOS).find(g => BJ_GRUPOS[g].includes(tipo)) || "sistema";
+let bjDatos = null, bjFiltro = "todos";
+function bjPintarFiltros() {
+  const caja = $("bj-filtros"), lista = bjDatos?.d.lista || [];
+  const n = { todos: lista.length, nuevos: lista.filter(a => !a.leido).length };
+  lista.forEach(a => { const g = bjGrupo(a.tipo); n[g] = (n[g] || 0) + 1; });
+  caja.hidden = lista.length < 2;
+  caja.querySelectorAll("[data-f]").forEach(b => {
+    const f = b.dataset.f;
+    b.hidden = f !== "todos" && f !== "nuevos" && !n[f];
+    b.setAttribute("aria-pressed", String(bjFiltro === f));
+    b.querySelector("span").textContent = n[f] ? String(n[f]) : "";
+    b.onclick = () => { bjFiltro = f; bjPintar(); };
+  });
+}
+function bjPintar() {
+  if (!bjDatos) return;
+  const { d, puedeMarcar } = bjDatos;
+  bjPintarFiltros();
   const L = $("bj-lista");
   L.innerHTML = "";
   if (!d.lista.length) { L.append(el("p", "bj-vacio", "Aquí se guardan tus avisos: señales, resultados, Melate, Progol, comunidad y tu resumen. Elige cuáles quieres en ⚙️.")); return; }
+  const lista = d.lista.filter(a => bjFiltro === "todos" || (bjFiltro === "nuevos" ? !a.leido : bjGrupo(a.tipo) === bjFiltro));
+  if (!lista.length) { L.append(el("p", "bj-vacio", bjFiltro === "nuevos" ? "Estás al día: no tienes avisos sin leer." : "No hay avisos de este tipo.")); return; }
   let dia = "";
-  d.lista.forEach(a => {
+  lista.forEach(a => {
     const dd = BJ_DIA(a.creado);
     if (dd !== dia) { dia = dd; L.append(el("div", "bj-dia", dd)); }
-    const it = el("button", "bj-item" + (a.leido ? "" : " nuevo")); it.type = "button";
+    const it = el("button", "bj-item" + (a.leido ? "" : " nuevo")); it.type = "button"; it.dataset.grupo = bjGrupo(a.tipo);
     const ic = el("img", "ic"); ic.src = `/iconos/${a.tipo}.png`; ic.alt = ""; ic.onerror = () => { ic.src = "/iconos/app.png"; };
     const tx = el("div"); tx.append(el("b", "", a.titulo));
     if (a.cuerpo) tx.append(el("p", "", a.cuerpo));
     tx.append(el("small", "", bjHora(a.creado)));
+    if (!a.leido) tx.prepend(el("span", "sr-only", "Sin leer. "));
     it.append(ic, tx);
     if (a.img) { const u = bjTarjeta(a.img); if (u) { const im = el("img", "tj"); im.loading = "lazy"; im.alt = ""; im.src = u; it.append(im); } }
     it.onclick = () => {

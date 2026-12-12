@@ -49,6 +49,7 @@ const social = async page => page.route("**/api/web", async route => {
 const PROPIA = { experiencia: "propia", origen: "usuario", nivel: "completo" };
 const ESCENAS = [
   ["login", "normal", { sesion: false }],
+  ["login-teclado", "normal", { sesion: false, accion: async p => { await p.click("#l-user"); await p.waitForTimeout(450); } }],
   ["login-marcadores", "normal", { sesion: false, accion: async p => { await p.click("#partidos-publicos summary"); await p.waitForTimeout(500); } }],
   ["inicio", "normal", { hash: "inicio" }],
   ["inicio-equipo", "equipo", { hash: "inicio", completa: true }],
