@@ -44,9 +44,10 @@ function Invoke-Vercel([string] $Method, [string] $Path, [hashtable] $Body) {
 function Confirm-Deployment($Deployment) {
     $shaPublicado = $Deployment.gitSource.sha ?? $Deployment.meta.githubCommitSha
     $ramaPublicada = $Deployment.gitSource.ref ?? $Deployment.meta.githubCommitRef
-    if ($Deployment.projectId -cne $project -or $Deployment.target -notin @($null, 'preview') -or
+    $projectId = $Deployment.projectId ?? $Deployment.project.id
+    if ($projectId -cne $project -or $Deployment.target -notin @($null, 'preview') -or
         $shaPublicado -cne $Sha -or $ramaPublicada -cne $branch) {
-        throw 'Vercel devolvió un despliegue fuera del proyecto, equipo, rama, entorno o SHA aprobados.'
+        throw 'Vercel devolvió un despliegue fuera del proyecto, rama, entorno o SHA aprobados.'
     }
 }
 
