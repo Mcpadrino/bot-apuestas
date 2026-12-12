@@ -896,6 +896,23 @@
     <p class="hint" style="margin:0">Libreta y Estampas siempre se ven en claro; Estadio, en oscuro. Los estilos listos y colores de abajo cambian el estilo Nexo.</p>
     <h2>Estilos listos</h2>
     <div class="presets" id="ds-presets"></div>
+    <h2>Efectos visuales</h2>
+    <div class="seg seg3" id="ds-fx" role="group" aria-label="Nivel de efectos visuales">
+      <button type="button" data-fx="ligero">Ligero</button><button type="button" data-fx="equilibrado">Equilibrado</button><button type="button" data-fx="completo">Completo</button>
+    </div>
+    <div class="ds-interruptores" id="ds-fx-ajustes">
+      <label class="interruptor"><input type="checkbox" role="switch" data-fx-k="transparencia"><span><b>Transparencias</b><small>Controles de cristal sobre el contenido</small></span></label>
+      <label class="interruptor"><input type="checkbox" role="switch" data-fx-k="desenfoque"><span><b>Desenfoque</b><small>Difumina lo que pasa detrás del cristal</small></span></label>
+      <label class="interruptor"><input type="checkbox" role="switch" data-fx-k="animaciones"><span><b>Animaciones no esenciales</b><small>Transiciones entre pantallas y efectos de movimiento</small></span></label>
+      <label class="interruptor"><input type="checkbox" role="switch" data-fx-k="iluminacion"><span><b>Iluminación ambiental</b><small>Luz suave de fondo con los colores de tu equipo</small></span></label>
+    </div>
+    <p class="hint" id="ds-fx-nota" style="margin:0"></p>
+    <h2>Luz de tu equipo</h2>
+    <div class="seg seg4" id="ds-ambiente" role="group" aria-label="Intensidad de la luz de tu equipo">
+      <button type="button" data-amb="off">Desactivada</button><button type="button" data-amb="sutil">Sutil</button><button type="button" data-amb="equilibrada">Equilibrada</button><button type="button" data-amb="inmersiva">Inmersiva</button>
+    </div>
+    <p class="hint" id="ds-ambiente-nota" style="margin:0"></p>
+    <p class="hint ds-local" style="margin:0">Estilo Nexo Liquid, efectos y luz se guardan en este dispositivo; todavía no se sincronizan con tu cuenta.</p>
     <h2>Color principal</h2>
     <div class="swatches" id="ds-colores"></div>
     <h2>Modo</h2>

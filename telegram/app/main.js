@@ -10,6 +10,7 @@ import { themePatch } from "./personal-settings.js";
 import { mountPermanentPosts } from "./permanent-posts.js";
 import { mountReports, mountSocial } from "./social.js";
 import { mountLiquid, transition } from "./liquid.js";
+import { AMBIENTES, FX, NIVELES, ajustarConPerfil, aplicarExperiencia, decidirExperiencia, elegirExperiencia, guardar as guardarExperiencia, leer as leerExperiencia } from "./experiencia.js";
 
 const $ = id => document.getElementById(id);
 const socialReports = mountReports($("nx-social-reporte"), api);
@@ -2347,6 +2348,7 @@ async function cargarPerfil() {
     if (vista === "perfil" && perfil?.social) social.enter();
     if (vista === "comunidad" && perfil?.publicaciones_permanentes) permanentPosts.open();
     temaSincronizado = { ...TEMA_BASE, ...perfil?.tema };
+    ajustarConPerfil(perfil?.tema);
     if (perfil?.tema || Array.isArray(perfil?.capacidades_personales)) {
       tema = { ...temaSincronizado };
       try { localStorage.setItem("mi-tema", JSON.stringify(tema)); } catch (e) {}
@@ -5276,7 +5278,10 @@ $("tarjeta-btn").addEventListener("click", async () => {
 const TEMA_BASE = { estilo: "clasico", preset: "original", acento: null, modo: "auto", fondo: { tipo: "ninguno" }, fuerza: 35, letra: "normal", esquinas: "redondas",
   favs: [], ocultos: [], inicio: null, inicioOcultas: [] };
 let tema = { ...TEMA_BASE };
-try { tema = { ...TEMA_BASE, ...(JSON.parse(localStorage.getItem("mi-tema")) || {}) }; } catch (e) {}
+let hayTemaLocal = false;
+try { const guardado = JSON.parse(localStorage.getItem("mi-tema")); hayTemaLocal = Boolean(guardado); tema = { ...TEMA_BASE, ...(guardado || {}) }; } catch (e) {}
+// Nexo Liquid es la experiencia de partida para quien no tenía diseño guardado (ver app/experiencia.js)
+decidirExperiencia({ hayTemaLocal });
 const COLORES = ["#39c08c", "#0d7a57", "#1e88e5", "#5b6cff", "#8e44ad", "#e0567a", "#e53935", "#ff7a00", "#f2c200", "#00bcd4", "#795548", "#607d8b"];
 // Estilos listos. Las claves guardadas en cuentas existentes se conservan; editorial y minimal son nuevas.
 // pv = colores de la vista previa (fondo, superficie, texto, acento).
@@ -5330,6 +5335,7 @@ function aplicarDiseno() {
   if (estilo === "clasico") delete raiz.dataset.estilo; else { raiz.dataset.estilo = estilo; raiz.dataset.theme = estilo === "estadio" ? "dark" : "light"; }
   // color principal (si eligió uno, gana sobre el del equipo favorito)
   aplicarTema();
+  aplicarExperiencia({ tema, intensidad: perfil?.equipo_fav?.intensidad, oscuro: oscuro() });
   if (estilo !== "clasico") {
     ["--accent", "--accent-ink", "--win"].forEach(v => raiz.style.removeProperty(v));
     document.querySelector('meta[name="theme-color"]').content = ESTILOS[estilo].barra;
@@ -5391,16 +5397,64 @@ async function elegirFondo(tipo) {
   if (tipo !== "club") tema.fondo = tipo === "galeria" ? (tema.fondo.tipo === "galeria" ? tema.fondo : { tipo: "galeria" }) : { tipo };
   aplicarDiseno(); guardarTema(); pintarDiseno();
 }
+// Efectos visuales y luz del equipo (solo en este dispositivo: ver app/experiencia.js)
+const NOTA_FX = {
+  ligero: "Controles sólidos, sin desenfoque ni luz de fondo: es la opción que menos batería usa.",
+  equilibrado: "Cristal con desenfoque moderado y luz ambiental.",
+  completo: "Todo el material Liquid, incluida la refracción del borde en los navegadores que la admiten.",
+  medida: "Ajustado a tu medida.",
+};
+function pintarExperiencia() {
+  const x = leerExperiencia();
+  document.querySelectorAll("#ds-fx [data-fx]").forEach(b => {
+    b.setAttribute("aria-pressed", String(x.nivel === b.dataset.fx));
+    b.onclick = () => { guardarExperiencia({ nivel: b.dataset.fx, fx: NIVELES[b.dataset.fx] }); aplicarDiseno(); pintarExperiencia(); };
+  });
+  document.querySelectorAll("#ds-fx-ajustes [data-fx-k]").forEach(i => {
+    const k = i.dataset.fxK;
+    i.checked = Boolean(x.fx[k]);
+    i.disabled = k === "desenfoque" && !x.fx.transparencia;
+    i.onchange = () => { guardarExperiencia({ nivel: "medida", fx: { [k]: i.checked } }); aplicarDiseno(); pintarExperiencia(); };
+  });
+  $("ds-fx-nota").textContent = NOTA_FX[x.nivel] || "";
+  const actual = document.documentElement.dataset.ambiente;
+  document.querySelectorAll("#ds-ambiente [data-amb]").forEach(b => {
+    b.setAttribute("aria-pressed", String(actual === b.dataset.amb));
+    b.onclick = () => {
+      const cambio = { ambiente: b.dataset.amb };
+      // elegir una intensidad con la iluminación apagada la vuelve a encender
+      if (b.dataset.amb !== "off" && !x.fx.iluminacion) Object.assign(cambio, { nivel: "medida", fx: { iluminacion: true } });
+      guardarExperiencia(cambio); aplicarDiseno(); pintarExperiencia();
+    };
+  });
+  $("ds-ambiente-nota").textContent = perfil?.equipo_fav
+    ? "La luz de tu equipo tiñe el fondo y los controles de cristal; nunca los textos ni el contenido."
+    : "Sin equipo favorito, la luz usa los colores de Nexo. Elige tu equipo en Mi equipo.";
+}
 async function pintarDiseno() {
   // estilo de la app
   document.querySelectorAll("#ds-estilos [data-estilo]").forEach(b => {
     b.setAttribute("aria-pressed", String((tema.estilo || "clasico") === b.dataset.estilo));
-    b.onclick = () => { tema.estilo = b.dataset.estilo; aplicarDiseno(); guardarTema(); pintarDiseno(); };
+    b.onclick = () => { tema.estilo = b.dataset.estilo; elegirExperiencia("propia"); aplicarDiseno(); guardarTema(); pintarDiseno(); };
   });
+  pintarExperiencia();
   // estilos listos
   const pr = $("ds-presets"); pr.innerHTML = "";
+  const liquidActivo = leerExperiencia().experiencia === "liquid";
+  // Nexo Liquid: estilo principal. Se guarda en este dispositivo; el tema sincronizado queda en valores que el servidor ya acepta.
+  const lq = el("button", "preset preset-liquid"); lq.type = "button"; lq.setAttribute("aria-pressed", String(liquidActivo));
+  const lqPv = el("span", "pv pv-liquid"); lqPv.setAttribute("aria-hidden", "true");
+  lqPv.append(el("i", "pv-barra"), el("i", "pv-ficha"), el("i", "pv-linea"), el("i", "pv-linea corta"), el("i", "pv-boton"));
+  const lqTx = el("span", "pv-txt"); lqTx.append(el("b", "", "Nexo Liquid"), el("small", "", "Cristal, profundidad y la luz de tu equipo"));
+  lq.append(lqPv, lqTx);
+  lq.onclick = () => {
+    elegirExperiencia("liquid");
+    tema = { ...tema, estilo: "clasico", preset: "original", acento: null, modo: "auto", fondo: { tipo: "ninguno" } };
+    aplicarDiseno(); guardarTema(); pintarDiseno();
+  };
+  pr.append(lq);
   Object.entries(PRESETS).forEach(([k, p]) => {
-    const b = el("button", "preset"); b.type = "button"; b.setAttribute("aria-pressed", String(tema.preset === k));
+    const b = el("button", "preset"); b.type = "button"; b.setAttribute("aria-pressed", String(!liquidActivo && tema.preset === k));
     // vista previa real en miniatura: barra, ficha de marcador y líneas de texto con los colores del estilo
     const [bg, sup, fg, acc] = p.pv, pv = el("span", "pv" + (p.foto ? " pv-foto" : "")); pv.setAttribute("aria-hidden", "true");
     pv.style.cssText = `--pv-bg:${bg};--pv-sup:${sup};--pv-fg:${fg};--pv-acc:${acc}`;
@@ -5408,6 +5462,7 @@ async function pintarDiseno() {
     const tx = el("span", "pv-txt"); tx.append(el("b", "", p.n), el("small", "", p.d));
     b.append(pv, tx);
     b.onclick = async () => {
+      elegirExperiencia("propia");
       tema = { ...tema, preset: k, acento: p.acento, modo: p.modo, fuerza: p.fuerza || 35 };
       if (p.fondo.tipo === "club") { await elegirFondo("club"); tema.preset = k; } else tema.fondo = { ...p.fondo };
       aplicarDiseno(); guardarTema(); pintarDiseno();

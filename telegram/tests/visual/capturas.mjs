@@ -46,6 +46,7 @@ const social = async page => page.route("**/api/web", async route => {
   return route.continue();
 });
 
+const PROPIA = { experiencia: "propia", origen: "usuario", nivel: "completo" };
 const ESCENAS = [
   ["login", "normal", { sesion: false }],
   ["login-marcadores", "normal", { sesion: false, accion: async p => { await p.click("#partidos-publicos summary"); await p.waitForTimeout(500); } }],
@@ -83,14 +84,21 @@ const ESCENAS = [
   // temas
   ["tema-claro", "normal", { hash: "inicio", tema: { modo: "claro" } }],
   ["tema-oscuro", "normal", { hash: "inicio", tema: { modo: "oscuro" } }],
-  ["tema-equipo", "equipo", { hash: "inicio", tema: { modo: "oscuro", preset: "equipo", fondo: { tipo: "escudo" } } }],
-  ["tema-libreta", "normal", { hash: "inicio", tema: { estilo: "libreta" } }],
-  ["tema-estadio", "normal", { hash: "inicio", tema: { estilo: "estadio" } }],
-  ["tema-estampas", "normal", { hash: "inicio", tema: { estilo: "estampas" } }],
-  ["tema-editorial", "normal", { hash: "inicio", tema: { preset: "editorial", acento: "#2156E0", modo: "claro", fondo: { tipo: "ninguno" } } }],
-  ["tema-minimal", "normal", { hash: "inicio", tema: { preset: "minimal", acento: "#5B6B82", modo: "claro", fondo: { tipo: "ninguno" } } }],
-  ["tema-neon", "normal", { hash: "inicio", tema: { preset: "neon", acento: "#39ff14", modo: "oscuro", fondo: { tipo: "degradado" }, fuerza: 45 } }],
-  ["tema-degradado", "normal", { hash: "comunidad", tema: { modo: "oscuro", acento: "#ff7a00", fondo: { tipo: "degradado" }, fuerza: 45 } }],
+  ["tema-equipo", "equipo", { hash: "inicio", tema: { modo: "oscuro", preset: "equipo", fondo: { tipo: "escudo" } }, experiencia: PROPIA }],
+  ["tema-libreta", "normal", { hash: "inicio", tema: { estilo: "libreta" }, experiencia: PROPIA }],
+  ["tema-estadio", "normal", { hash: "inicio", tema: { estilo: "estadio" }, experiencia: PROPIA }],
+  ["tema-estampas", "normal", { hash: "inicio", tema: { estilo: "estampas" }, experiencia: PROPIA }],
+  ["tema-editorial", "normal", { hash: "inicio", tema: { preset: "editorial", acento: "#2156E0", modo: "claro", fondo: { tipo: "ninguno" } }, experiencia: PROPIA }],
+  ["tema-minimal", "normal", { hash: "inicio", tema: { preset: "minimal", acento: "#5B6B82", modo: "claro", fondo: { tipo: "ninguno" } }, experiencia: PROPIA }],
+  ["tema-neon", "normal", { hash: "inicio", tema: { preset: "neon", acento: "#39ff14", modo: "oscuro", fondo: { tipo: "degradado" }, fuerza: 45 }, experiencia: PROPIA }],
+  ["tema-degradado", "normal", { hash: "comunidad", tema: { modo: "oscuro", acento: "#ff7a00", fondo: { tipo: "degradado" }, fuerza: 45 }, experiencia: PROPIA }],
+  // efectos y luz del equipo (preferencias locales de app/experiencia.js)
+  ["fx-ligero", "equipo", { hash: "inicio", experiencia: { experiencia: "liquid", origen: "usuario", nivel: "ligero", fx: { transparencia: false, desenfoque: false, animaciones: false, iluminacion: false } } }],
+  ["fx-sin-desenfoque", "equipo", { hash: "inicio", accion: async p => { await p.evaluate(() => scrollTo(0, 520)); await p.waitForTimeout(400); },
+    experiencia: { experiencia: "liquid", origen: "usuario", nivel: "medida", fx: { transparencia: true, desenfoque: false, animaciones: true, iluminacion: true } } }],
+  ["amb-off", "equipo", { hash: "inicio", experiencia: { experiencia: "liquid", origen: "usuario", nivel: "completo", ambiente: "off" } }],
+  ["amb-inmersiva", "equipo", { hash: "inicio", experiencia: { experiencia: "liquid", origen: "usuario", nivel: "completo", ambiente: "inmersiva" } }],
+  ["amb-inmersiva-claro", "equipo", { hash: "inicio", tema: { modo: "claro" }, experiencia: { experiencia: "liquid", origen: "usuario", nivel: "completo", ambiente: "inmersiva" } }],
   ["tema-claro-comunidad", "normal", { hash: "comunidad", tema: { modo: "claro" } }],
   // Comparación (antes · propuestas · después): mismos datos, tamaño y estado. Equipo favorito de prueba «Halcones».
   ["cmp-inicio", "equipo", { hash: "inicio", completa: true }],
@@ -130,14 +138,15 @@ for (const ancho of anchos) {
       });
     }, direccion);
     page.on("pageerror", e => errores.push(`${nombre}@${ancho}: ${e.message}`));
-    await page.addInitScript(([tok, sesion, t]) => {
+    await page.addInitScript(([tok, sesion, t, exp]) => {
       try {
         if (sesion) localStorage.setItem("bitacora-token", tok);
         localStorage.setItem("inst-no", "1");
         localStorage.setItem("tour-visto", "1");
         if (t) localStorage.setItem("mi-tema", JSON.stringify(t));
+        if (exp) localStorage.setItem("nexo-experiencia", JSON.stringify(exp));
       } catch {}
-    }, [TOKEN, o.sesion !== false, o.tema || null]);
+    }, [TOKEN, o.sesion !== false, o.tema || null, o.experiencia === undefined ? { experiencia: "liquid", origen: "usuario", nivel: "completo" } : o.experiencia]);
     await page.goto(srv.url + "/#" + (o.hash || ""));
     await page.waitForTimeout(1200);
     // cerrar recordatorios ajenos a la escena (tour, momio)

@@ -122,7 +122,7 @@ export function mountMenu({ menu = $("menu"), items = $("menu-items"), input = $
 // y el contenido se funde. Sin soporte, con movimiento reducido o bajo automatización, el cambio es inmediato,
 // así las pruebas siguen viendo el DOM nuevo en el mismo turno.
 export function transition(update) {
-  if (!document.startViewTransition || reduceMotion() || navigator.webdriver) { update(); return; }
+  if (!document.startViewTransition || reduceMotion() || navigator.webdriver || document.documentElement.classList.contains("fx-sin-anim")) { update(); return; }
   document.startViewTransition(update);
 }
 
