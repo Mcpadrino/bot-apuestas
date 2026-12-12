@@ -9,10 +9,13 @@ import { accessibleAccent, luminance as luz, mixColor as mezclar } from "./theme
 import { themePatch } from "./personal-settings.js";
 import { mountPermanentPosts } from "./permanent-posts.js";
 import { mountReports, mountSocial } from "./social.js";
+import { mountBitacora } from "./bitacora-personal.js";
+import { mountStories } from "./historias-nexo.js";
 import { mountLiquid, transition } from "./liquid.js";
 import { AMBIENTES, FX, NIVELES, animacionesActivas, ajustarConPerfil, aplicarExperiencia, cargarExperienciaCuenta, decidirExperiencia, elegirExperiencia, guardar as guardarExperiencia, leer as leerExperiencia, paraCuenta as experienciaParaCuenta, tonoForzado } from "./experiencia.js";
 
 const $ = id => document.getElementById(id);
+const bitacora = mountBitacora($("bp-panel"), api);
 const socialReports = mountReports($("nx-social-reporte"), api);
 const social = mountSocial($("nx-social"), {
   api,
@@ -31,6 +34,7 @@ const permanentPosts = mountPermanentPosts($("publicaciones-nexo"), api, {
   openProfile: social.person,
   report: socialReports.open,
 });
+const ownStories = mountStories($("nx-historias-nexo"), api, social.person);
 $("nx-social-buscar-comunidad").onclick = social.search;
 const fmt = n => (n < 0 ? "-$" : "$") + Math.abs(n).toFixed(2);
 const sign = n => (n > 0 ? "+" : "") + fmt(n);
@@ -113,6 +117,8 @@ function salirLocal() {
   token = null;
   setSession(null);
   resetPostImages();
+  bitacora.reset();
+  ownStories.reset();
   listo = false;
   document.querySelectorAll('[role="dialog"]').forEach(dialog => { dialog.hidden = true; });
   document.body.style.overflow = "";
@@ -187,8 +193,9 @@ function irA(v) {
     window.scrollTo({ top: 0 });
   }
   if (vista === "hoy") cargarHoy();
+  if (vista === "normal") bitacora.enter();
   if (vista === "bot") { cargarSenales(); pintarSuerte(); avisoRacha(); }
-  if (vista === "comunidad") cargarFeed();
+  if (vista === "comunidad") { cargarFeed(); ownStories.enter(); }
   if (vista === "perfil" && perfil?.social) social.enter();
   if (vista === "configuracion") pintarConfiguracion();
   hzRefrescar();
@@ -5773,6 +5780,7 @@ async function pintarDiseno() {
   // menú
   const mm = $("ds-menu"); mm.innerHTML = "";
   Object.entries(SECCIONES).forEach(([v, [ico, n]]) => {
+    if (resolveRoute(v, SECCIONES, yo?.dueno) !== v) return;
     const fijo = ["inicio", "diseno"].includes(v), oculto = (tema.ocultos || []).includes(v), fav = (tema.favs || []).includes(v);
     const r = el("div", "menu-ed" + (oculto ? " off" : "")); r.append(el("span", "", `${ico} ${n}`));
     const bf = el("button", "", "⭐"); bf.type = "button"; bf.setAttribute("aria-pressed", String(fav)); bf.setAttribute("aria-label", "Favorito: " + n);
@@ -7305,4 +7313,7 @@ cargar();
 bindBetaAccess(message => {
   salirLocal();
   mostrarLogin(message);
+}).then(() => {
+  if (listo && vista === "normal") bitacora.enter();
+  if (listo && vista === "comunidad") ownStories.enter();
 }).catch(() => {});

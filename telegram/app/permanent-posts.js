@@ -58,6 +58,22 @@ export function mountPermanentPosts(root, api, socialActions = {}) {
       article.append(url);
     }
     const controls = node("div", "", "reacciones");
+    if (post.reaccion?.habilitada) {
+      const counter = action(`Me gusta · ${post.reaccion.total}`, async event => {
+        const button = event.currentTarget, current = generation;
+        button.disabled = true;
+        try {
+          await api("interacciones",{ accion:"reaccionar", id:post.id, activa:!post.reaccion.mia });
+          if (current === generation) await load();
+        } catch (error) {
+          if (current === generation) message(error.message);
+        } finally { button.disabled = false; }
+      });
+      counter.setAttribute("aria-pressed",String(post.reaccion.mia));
+      controls.append(counter);
+    } else if (post.reaccion?.total) {
+      controls.append(node("span", `Me gusta · ${post.reaccion.total}`));
+    }
     if (post.mio && permissions.includes("editar_publicacion")) controls.append(action("Editar", () => {
       editing = post;
       form.hidden = false;

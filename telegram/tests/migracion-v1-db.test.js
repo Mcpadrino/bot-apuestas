@@ -334,6 +334,39 @@ test("consulta aditiva conserva registros y permisos, vincula una identidad y re
   assert.equal((await social("social_perfil_leer", otherToken, { id:firstProfile.id })).perfil.puede_ver, false);
   await social("social_seguimiento", token, { id:otherProfile.id, modo:"seguir" });
   assert.ok((await inbox("bandeja", otherToken)).lista.some(x => x.titulo==="Tienes un nuevo seguidor"));
+  await db.exec(await readFile(new URL("fase8/migrations/20261212210818_nexo_fase8_interacciones.sql",root),"utf8"));
+  const interaction = (action, session, extras = {}) => get(
+    "select public.nexo_fase8_interacciones($1,$2,$3) as value",
+    [action, JSON.stringify({ token:session, ...extras }), snapshotSha]);
+  await assert.rejects(interaction("historias",token), /no autorizada/);
+  assert.equal(await get("select has_function_privilege('anon','public.nexo_fase8_interacciones(text,jsonb,text)','EXECUTE') as value"),false);
+  await db.query(`insert into privado.nexo_fase8_interaccion_permisos
+    select actor,p,true from unnest(array[$1::uuid,$2::uuid]) actor
+    cross join unnest(array['leer','publicar','archivar','reaccionar']) p`,[account,second]);
+  const privateStory = { id:randomUUID(),texto:"Historia privada",visibilidad:"privada" };
+  const followedStory = { id:randomUUID(),texto:"Historia para seguidores",visibilidad:"seguidores" };
+  await interaction("publicar",otherToken,privateStory);
+  assert.deepEqual(await interaction("publicar",otherToken,followedStory),{id:followedStory.id});
+  assert.deepEqual(await interaction("publicar",otherToken,followedStory),{id:followedStory.id});
+  assert.deepEqual((await interaction("historias",token)).historias.map(h=>h.id),[followedStory.id]);
+  assert.equal(await interaction("archivar",token,{id:followedStory.id}),null);
+  await db.query("update privado.nexo_fase8_historias set creada=now()-interval '25 hours' where id=$1",[followedStory.id]);
+  assert.deepEqual((await interaction("historias",token)).historias,[]);
+  assert.equal(await interaction("reaccionar",otherToken,{id:communityPost.id,activa:true}),null);
+  await db.query("update privado.social_seguimientos set actualizado=now()-interval '2 minutes' where seguidor=$1 and seguido=$2",[second,account]);
+  await social("social_seguimiento", otherToken, { id:firstProfile.id, modo:"seguir" });
+  await social("social_responder", token, { id:otherProfile.id, modo:"aceptar" });
+  await interaction("reaccionar",otherToken,{id:communityPost.id,activa:true});
+  await interaction("reaccionar",otherToken,{id:communityPost.id,activa:true});
+  assert.deepEqual((await interaction("reacciones",otherToken,{ids:[communityPost.id]})).reacciones[communityPost.id],{total:1,mia:true});
+  await interaction("reaccionar",otherToken,{id:communityPost.id,activa:false});
+  assert.equal((await interaction("reacciones",token,{ids:[communityPost.id]})).reacciones[communityPost.id].total,0);
+  await social("social_bloqueo", otherToken, { id:firstProfile.id, modo:"bloquear" });
+  assert.deepEqual((await interaction("reacciones",otherToken,{ids:[communityPost.id]})).reacciones,{});
+  await social("social_bloqueo", otherToken, { id:firstProfile.id, modo:"desbloquear" });
+  await db.exec(await readFile(new URL("fase8/desactivar-interacciones.sql",root),"utf8"));
+  await assert.rejects(interaction("historias",token), /no autorizada/);
+  assert.equal(await get("select count(*)::int as value from privado.nexo_fase8_historias"),2);
   const socialPermissionsBefore = (await personal("leer", token)).capacidades.filter(x => !x.startsWith("social_") &&
     !["publicar_permanente","editar_publicacion","archivar_publicacion","comentar","archivar_comentario"].includes(x));
   await db.exec(await readFile(new URL("fase5/desactivar-social.sql", root), "utf8"));
@@ -357,6 +390,56 @@ test("consulta aditiva conserva registros y permisos, vincula una identidad y re
   await assert.rejects(visual("guardar", otherToken, selection), /no autorizada/);
   assert.deepEqual((await personal("leer", token)).personal, beforeVisual);
   assert.deepEqual(await preserved(), before);
+
+  await db.exec(await readFile(new URL("fase8/migrations/20261212210149_nexo_fase8_bitacora.sql", root), "utf8"));
+  const journal = (action, session, record = {}) => get(
+    "select public.nexo_fase8_bitacora($1,$2,$3) as value",
+    [action, JSON.stringify({ token:session, ...record }), snapshotSha]);
+  assert.equal(await get("select has_function_privilege('authenticated','public.nexo_fase8_bitacora(text,jsonb,text)','EXECUTE') as value"), false);
+  assert.equal(await get("select has_table_privilege('service_role','privado.nexo_fase8_bitacora','SELECT') as value"), false);
+  const priorPermissions = await get("select count(*)::int as value from privado.nexo_fase5_permisos where activo");
+  const bet = { id:randomUUID(), fecha:"2026-12-01", concepto:"Regreso de prueba", monto:50, cuota:2 };
+  await assert.rejects(journal("listar",token), /no autorizada/);
+  await db.query(`insert into privado.nexo_fase8_bitacora_permisos
+    select $1::uuid,p,true from unnest(array['leer','crear','editar','resultados','archivar','movimientos']) p
+    union all select $2::uuid,'leer',true`, [account,second]);
+  const created = await journal("crear", token, { ...bet, titular:second });
+  assert.equal(created.resultado,"pendiente");
+  assert.equal(created.titular,undefined);
+  assert.deepEqual(await journal("crear",token,bet),created);
+  assert.deepEqual(await journal("crear",token,{...bet,monto:51}),{conflicto:true});
+  assert.deepEqual((await journal("listar",otherToken)).registros,[]);
+  await assert.rejects(journal("crear",otherToken,bet), /no autorizada/);
+  await db.query("insert into privado.nexo_fase8_bitacora_permisos values ($1,'editar',true)",[second]);
+  assert.equal(await journal("editar",otherToken,{...bet,version:1}),null);
+  await assert.rejects(journal("editar",token,{...bet,version:1,monto:51.001}), /inválido/);
+  const edited = await journal("editar",token,{...bet,version:1,monto:55});
+  assert.equal(edited.version,2);
+  assert.deepEqual(await journal("resultado",token,{id:bet.id,version:1,resultado:"ganada"}),{conflicto:true});
+  const settled = await journal("resultado",token,{id:bet.id,version:2,resultado:"ganada"});
+  assert.equal(settled.resultado,"ganada");
+  await journal("movimiento",token,{...bet,id:randomUUID(),tipo:"retiro",monto:100});
+  const listing = await journal("listar",token);
+  assert.deepEqual(listing.resumen,{ ganadas:1, perdidas:0, nulas:0, pendientes:0, neto:55, movimientos:-100 });
+  const archived = await journal("archivar",token,{id:bet.id,version:3,archivado:true});
+  assert.equal(archived.archivado,true);
+  assert.deepEqual(await journal("editar",token,{...bet,version:4}),{conflicto:true});
+  assert.equal((await journal("listar",token,{archivado:true})).registros[0].id,bet.id);
+  await journal("archivar",token,{id:bet.id,version:4,archivado:false});
+  await db.query(`insert into privado.nexo_fase8_bitacora (titular,id,tipo,fecha,concepto,monto)
+    select $1,gen_random_uuid(),'deposito',current_date,'Fixture de paginación',1 from generate_series(1,30)`,[account]);
+  const firstPage = await journal("listar",token);
+  const lastPage = await journal("listar",token,{cursor:firstPage.cursor});
+  assert.equal(firstPage.registros.length,30);
+  assert.equal(lastPage.registros.length,2);
+  assert.equal(new Set([...firstPage.registros,...lastPage.registros].map(x => x.id)).size,32);
+  assert.equal(lastPage.cursor,null);
+  await db.exec(await readFile(new URL("fase8/desactivar-bitacora.sql",root),"utf8"));
+  await assert.rejects(journal("listar",token), /no autorizada/);
+  assert.equal(await get("select count(*)::int as value from privado.nexo_fase8_bitacora"),32);
+  assert.equal(await get("select count(*)::int as value from privado.nexo_fase5_permisos where activo"),priorPermissions);
+  assert.deepEqual(await preserved(),before);
+
   assert.deepEqual(await personal("tema", token, { modo:"auto" }), { ok:true });
   await db.exec(await readFile(new URL("fase5/desactivar.sql", root), "utf8"));
   await assert.rejects(personal("tema", token, { modo:"auto" }), /deshabilitada/);

@@ -1,4 +1,5 @@
 import { migrationRpc } from "./migration-v1.js";
+import { attachReactions } from "./interacciones.js";
 import { config, personalPreviewAuthorized } from "./runtime.js";
 import { socialEnabled, socialId } from "./social.js";
 
@@ -78,6 +79,7 @@ export async function permanentPostOperation(req, res, action, data, token) {
     if (result?.conflicto) return res.status(409).json({ error:"La publicación cambió o ya no está disponible. Actualiza la lista." });
     if (result?.limite) return res.status(429).json({ error:"Espera un minuto antes de volver a publicar." });
     if (action === feed && commentsEnabled(req)) result.comentarios = true;
+    if (action === feed) await attachReactions(req, result, token);
     return res.status(200).json(result);
   } catch (error) {
     if ([401, 403].includes(error.status)) return res.status(403).json({ error:"No tienes permiso para esa acción." });

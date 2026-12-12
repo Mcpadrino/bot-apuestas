@@ -91,6 +91,19 @@ before(() => {
       assert.equal(data.p_datos.auth_id, undefined);
       return Response.json({ experiencia_visual:data.p_datos.experiencia ?? null });
     }
+    if (fn === "nexo_fase8_bitacora") {
+      assert.equal(data.p_respaldo, proof);
+      assert.equal(data.p_datos.token, token);
+      assert.equal(data.p_datos.titular, undefined);
+      assert.equal(data.p_datos.usuario, undefined);
+      if (data.p_accion === "crear") return Response.json({ id:data.p_datos.id, version:1 });
+      return Response.json({ conflicto:true });
+    }
+    if (fn === "nexo_fase8_interacciones") {
+      assert.equal(data.p_datos.token, token);
+      assert.equal(data.p_datos.autor, undefined);
+      return Response.json({ id:data.p_datos.id });
+    }
     if (fn === "nexo_fase5_personal") {
       assert.equal(data.p_respaldo, proof);
       assert.equal(data.p_datos.token, token);
@@ -207,6 +220,55 @@ test("el Comparador histórico lee señales sin guardar cotizaciones ni enviar a
   }
   assert.ok(events.slice(start).every(([fn, op]) => (fn === "nexo_v1_identidad" && op === "resolver")
     || (fn === "mas" && op === "lineas2") || op === "avisos_get"));
+});
+
+test("Bitácora personal exige despliegue Beta autorizado, sesión, activación y datos válidos", async () => {
+  const override = { VERCEL_GIT_COMMIT_REF:BETA_BRANCH, VERCEL_BRANCH_URL:BETA_HOST, NEXO_V1_HOST:BETA_HOST };
+  const saved = Object.fromEntries([...Object.keys(override),"NEXO_FASE8_BITACORA"].map(k => [k,process.env[k]]));
+  Object.assign(process.env, override);
+  try {
+    const id = "37ded3e8-44d8-49db-ba0c-e71015a69f8e";
+    const send = (datos, options) => request(web,{ op:"bitacora_personal", host:BETA_HOST, datos, ...options });
+    const record = { accion:"crear", id, concepto:"Registro", fecha:"2026-12-12", monto:55, cuota:2, titular:"otra-cuenta" };
+    assert.equal((await send(record)).status,409);
+    assert.equal((await request(web,{op:"nexo_config",host:BETA_HOST})).body.bitacora_personal,undefined);
+    process.env.NEXO_FASE8_BITACORA = "1";
+    assert.equal((await request(web,{op:"nexo_config",host:BETA_HOST})).body.bitacora_personal,true);
+    assert.equal((await send(record,{session:""})).status,401);
+    assert.equal((await send(record,{host:alias})).status,503);
+    assert.equal((await send({...record,monto:10.009})).status,400);
+    assert.equal((await send({...record,cuota:null})).status,400);
+    assert.equal((await send({...record,accion:"archivar",version:1,archivado:"false"})).status,400);
+    assert.deepEqual((await send(record)).body,{id,version:1});
+    assert.equal((await send({accion:"resultado",id,version:1,resultado:"nula"})).status,409);
+  } finally {
+    for (const [k,v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});
+
+test("historias y reacciones requieren su propia bandera y no aceptan un autor del cliente", async () => {
+  const override = { VERCEL_GIT_COMMIT_REF:BETA_BRANCH, VERCEL_BRANCH_URL:BETA_HOST, NEXO_V1_HOST:BETA_HOST,
+    NEXO_FASE5_PERSONAL:"1", NEXO_FASE5_PUBLICACIONES:"1", NEXO_FASE5_SOCIAL:"1" };
+  const saved = Object.fromEntries([...Object.keys(override),"NEXO_FASE8_INTERACCIONES"].map(k => [k,process.env[k]]));
+  Object.assign(process.env,override);
+  try {
+    const id = "37ded3e8-44d8-49db-ba0c-e71015a69f8e";
+    const send = (datos, options) => request(web,{ op:"interacciones", host:BETA_HOST, datos, ...options });
+    assert.equal((await send({accion:"reaccionar",id,activa:true})).status,409);
+    process.env.NEXO_FASE8_INTERACCIONES = "1";
+    assert.equal((await send({accion:"reaccionar",id,activa:true},{session:""})).status,401);
+    assert.equal((await send({accion:"reaccionar",id,activa:"sí"})).status,400);
+    assert.equal((await send({accion:"publicar",id,texto:"Historia",visibilidad:"comunidad"})).status,400);
+    assert.deepEqual((await send({accion:"publicar",id,texto:"Historia",visibilidad:"privada",autor:"otro"})).body,{id});
+  } finally {
+    for (const [k,v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
 });
 
 test("Beta exige su alias fijo y preserva el acceso a preferencias por permiso individual", async () => {
