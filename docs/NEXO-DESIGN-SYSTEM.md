@@ -1,5 +1,7 @@
 # Nexo · Sistema de diseño (fase 3)
 
+> **Fase 6:** la capa Nexo Liquid (materiales, cápsula de navegación, cabecera integrada, menú ambiental y portadas) se documenta en [`NEXO-LIQUID.md`](NEXO-LIQUID.md) y se aplica encima de este sistema. Marca, tipografía, color semántico y personalización siguen definidos aquí.
+
 **Deporte. Datos. Comunidad.**
 
 Nexo es una red social deportiva independiente. No es una casa de apuestas. La interfaz tiene que leerse como la portada de un periódico deportivo con marcadores vivos y una conversación entre amigos, no como un casino ni como una plantilla SaaS.
