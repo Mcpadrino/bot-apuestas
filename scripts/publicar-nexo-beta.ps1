@@ -58,7 +58,7 @@ if (!$pr.merged -or $pr.base.ref -cne $branch -or $pr.base.repo.id -ne $repoId -
     throw 'El SHA debe ser el resultado exacto de un pull request revisado e integrado en nexo/beta por una persona.'
 }
 
-$rules = @(Get-GitHub "/rules/branches/$ref")
+$rules = Get-GitHub "/rules/branches/$ref"
 $checksRule = @($rules | Where-Object type -EQ 'required_status_checks')
 $requiredCheck = @($checksRule.parameters.required_status_checks | Where-Object {
     $_.context -ceq $checkName -and $_.integration_id -eq 15368
