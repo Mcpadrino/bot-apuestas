@@ -4,7 +4,7 @@ import web from "../api/web.js";
 import img from "../api/img.js";
 import lottery from "../api/melate.js";
 import automation from "../api/automatizacion.js";
-import { BITACORA_V1_REF, FASE5_BRANCH, MIGRATION_BRANCH, migrationPreviewAuthorized } from "../lib/runtime.js";
+import { BITACORA_V1_REF, FASE5_BRANCH, FASE7_BRANCH, MIGRATION_BRANCH, migrationPreviewAuthorized, personalPreviewAuthorized } from "../lib/runtime.js";
 import { themePatch } from "../app/personal-settings.js";
 
 const sha = "a".repeat(40);
@@ -176,6 +176,30 @@ test("la consulta sobre V1 exige la rama, commit, alias, destino y respaldo defi
   const before = events.length;
   assert.equal((await request(web,{op:"todas",host:"otra-preview.vercel.app"})).status,503);
   assert.equal(events.length,before);
+});
+
+test("Liquid admite solo la rama de integración con alias, commit y credenciales aprobados", async () => {
+  const branch = process.env.VERCEL_GIT_COMMIT_REF;
+  const secret = process.env.NEXO_V1_SERVICE_KEY;
+  process.env.NEXO_FASE5_PERSONAL = "1";
+  try {
+    for (const ref of ["nexo/fase6-liquid", FASE7_BRANCH + "-otro", "main"]) {
+      process.env.VERCEL_GIT_COMMIT_REF = ref;
+      assert.equal(personalPreviewAuthorized({headers:{host:alias}}), false);
+      assert.equal((await request(web,{op:"nexo_config"})).body.disponible, false);
+    }
+    process.env.VERCEL_GIT_COMMIT_REF = FASE7_BRANCH;
+    assert.equal(personalPreviewAuthorized({headers:{host:alias}}), true);
+    assert.equal((await request(web,{op:"nexo_config"})).body.disponible, true);
+    assert.equal((await request(web,{op:"registro"})).status, 403);
+    assert.equal((await request(web,{op:"perfil",host:"otro.vercel.app"})).status, 503);
+    delete process.env.NEXO_V1_SERVICE_KEY;
+    assert.equal((await request(web,{op:"nexo_config"})).body.disponible, false);
+  } finally {
+    process.env.VERCEL_GIT_COMMIT_REF = branch;
+    process.env.NEXO_V1_SERVICE_KEY = secret;
+    delete process.env.NEXO_FASE5_PERSONAL;
+  }
 });
 
 test("la clave secreta dedicada se envía solo en apikey", async () => {

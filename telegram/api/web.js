@@ -4,7 +4,7 @@ import { inboxOperation, useNexoInbox } from "../lib/inbox.js";
 import { isPermanentPostOperation, permanentPostOperation, permanentPostsEnabled } from "../lib/permanent-posts.js";
 import { isSocialOperation, socialEnabled, socialOperation } from "../lib/social.js";
 import { supportedPushEndpoint, pushKeysValid } from "../lib/push-destinations.js";
-import { backendEnabled, betaMode, fase5Mode, migrationMode } from "../lib/runtime.js";
+import { backendEnabled, betaMode, personalMode, migrationMode } from "../lib/runtime.js";
 import { isManagedAuthOperation, managedAuth, sameOriginJSON, webSession, writeSession } from "../lib/beta-auth.js";
 // API de la página web. Cada quien entra con su usuario y contraseña (los crea desde el bot
 // de Telegram) y solo puede ver y cambiar sus propias apuestas.
@@ -137,7 +137,7 @@ export default async function handler(req, res) {
         return res.status(200).json(await migrationIdentity("aceptar_terminos", { usuario }));
       }
       if (b.op === "terminos") return res.status(200).json(await migrationIdentity("terminos", { usuario }));
-      if (fase5Mode() && isPersonalOperation(b.op)) return await personalOperation(req, res, b.op, b.datos, session);
+      if (personalMode() && isPersonalOperation(b.op)) return await personalOperation(req, res, b.op, b.datos, session);
       if (useNexoInbox(req, b.op)) return await inboxOperation(res, b.op, b.datos, session);
       if (isPermanentPostOperation(b.op)) return await permanentPostOperation(req, res, b.op, b.datos, session);
       if (isSocialOperation(b.op)) return await socialOperation(req, res, b.op, b.datos, session);
@@ -235,7 +235,7 @@ export default async function handler(req, res) {
       }
       case "perfil": {
         const profile = await mas("perfil", { usuario });
-        const result = fase5Mode() ? mergePersonal(profile, await readPersonal(req, session)) : profile;
+        const result = personalMode() ? mergePersonal(profile, await readPersonal(req, session)) : profile;
         if (result && permanentPostsEnabled(req)) result.publicaciones_permanentes = true;
         if (result && socialEnabled(req)) result.social = true;
         return res.status(200).json(result);
@@ -249,7 +249,7 @@ export default async function handler(req, res) {
       case "perfil_ver": {
         const profile = await rpc("perfiles", "ver", { usuario, uid: txt((b.datos || {}).uid, 20) });
         if (socialEnabled(req) && !profile?.mio) return res.status(404).json({ error:"Este perfil no está disponible." });
-        return res.status(200).json(fase5Mode() && profile?.mio ? mergePersonal(profile, await readPersonal(req, session, true), true) : profile);
+        return res.status(200).json(personalMode() && profile?.mio ? mergePersonal(profile, await readPersonal(req, session, true), true) : profile);
       }
       case "perfil_editar": {
         const d = (b.datos || {}).perfil || {};
