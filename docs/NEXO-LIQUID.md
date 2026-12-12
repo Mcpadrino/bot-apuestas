@@ -2,6 +2,8 @@
 
 Concepto interno: **NEXO LIQUID**. Marca visible: **NEXO**. Eslogan: *Deporte. Datos. Comunidad.*
 
+Documentos de la segunda parte de la fase: [Sistema de diseño](NEXO-LIQUID-DESIGN-SYSTEM.md) (materiales por estilo, efectos, luz del equipo, componentes y movimiento), [Dirección creativa](NEXO-LIQUID-CREATIVE-DIRECTION.md), [Rendimiento](NEXO-LIQUID-PERFORMANCE.md) y [Handoff a Codex](HANDOFF-LIQUID-CODEX.md).
+
 Esta fase rediseña la presentación del shell y de las pantallas principales. No cambia la API, los permisos, la base de datos, la sesión ni los contratos de `social.js`, `permanent-posts.js` y `post-comments.js`. Todos los IDs, atributos `data-*` y nombres accesibles que usan las pruebas y los módulos de Codex siguen en su sitio.
 
 ## Principio
@@ -18,7 +20,8 @@ Los controles flotan sobre el contenido. La aplicación **no** es toda de crista
 - `telegram/styles/liquid.css`: tokens de materiales y composición. Se carga después de `nexo.css`.
 - `telegram/app/liquid.js`: comportamiento del shell (cabecera que se compacta, indicador líquido, búsqueda del menú, refracción). Solo observa el estado que `main.js` ya publica; no toca datos ni sesión.
 - `telegram/index.html`: capa `#nx-ambiente`, filtro SVG `#lq-refraccion`, titular `#nx-titular`, botón `#buscar-abrir`, portada `#ini-portada` y menú reagrupado.
-- `telegram/sw.js`: los dos archivos nuevos están en el precaché del shell (`nexo-shell-09`).
+- `telegram/sw.js`: `liquid.js`, `experiencia.js` y `liquid.css` están en el precaché del shell (`nexo-shell-10`).
+- `telegram/app/experiencia.js`: experiencia Nexo Liquid, material por estilo, niveles de efectos y luz del equipo (solo en el dispositivo).
 
 ## Sistema de materiales
 
@@ -53,7 +56,7 @@ Alternativas:
 
 ## Atmósfera y Mi equipo
 
-`#nx-ambiente` es una capa fija con tres focos de luz desenfocados. Sin equipo usa la marca (menta y azul); con equipo usa `--h1`, `--h2` y el acento accesible que ya calcula `aplicarTema()`. La intensidad sale de la opción existente **Poco / Mucho** de Mi equipo (`body.con-equipo` / `body.equipo-mucho`), sin campos nuevos sincronizados. Si hay foto de fondo (`body.con-fondo`), la atmósfera baja para no competir.
+`#nx-ambiente` es una capa fija con tres focos de luz desenfocados. Sin equipo usa la marca (menta y azul); con equipo usa `--h1`, `--h2` y el acento accesible que ya calcula `aplicarTema()`. La intensidad se elige en cuatro niveles (Desactivada, Sutil, Equilibrada, Inmersiva) guardados en el dispositivo; si no se elige, sale de la opción existente **Poco / Mucho** de Mi equipo, sin campos nuevos sincronizados (ver [Sistema de diseño](NEXO-LIQUID-DESIGN-SYSTEM.md#5-luz-de-tu-equipo)). Si hay foto de fondo (`body.con-fondo`), la atmósfera baja para no competir.
 
 El color del club ilumina fondos: la portada del Inicio, la banda de Mi equipo, la identidad del Perfil y el menú. **No** tiñe textos ni botones. Los colores semánticos (`--win`, `--loss`, `--live`, `--warn`) no cambian.
 
@@ -69,9 +72,10 @@ El color del club ilumina fondos: la portada del Inicio, la banda de Mi equipo, 
 - **Inicio**: portada a sangre detrás de la cabecera. Usa la foto de la nota principal **real** (`notaPortada`: primera noticia con enlace e imagen HTTPS) con su titular y fuente. Esa nota no se repite en el módulo Noticias. Sin foto, o con Noticias oculto, queda la atmósfera del equipo con su escudo como textura. Los marcadores son una banda sólida continua. Los encabezados de módulo son tipográficos, sin adornos. Reordenar, ocultar y personalizar módulos funciona igual.
 - **Mi equipo**: banda con la luz del club, escudo grande como textura, forma reciente y próximo partido sobre cristal oscuro.
 - **Comunidad**: los compositores (`#pub`, `#nx-posts-form`, comentarios) son cristal flotante. Publicaciones y comentarios son contenido sólido separado por aire.
-- **Perfil**: la identidad (`#nx-perfil-identidad`) es una portada social a sangre, con la luz del equipo, avatar grande y acceso a la edición. Debajo van la vista social (`#nx-social`) y los ajustes (`#nx-perfil-ajustes`) como filas limpias. Se mantiene una entrada a los datos propios y otra a los ajustes.
+- **Perfil**: la pestaña abre directamente el perfil social. La identidad (`#nx-perfil-identidad`) es una portada protagonista con avatar, nombre, equipo y cifras autorizadas (sin dinero), seguida de pestañas de actividad y la vista social (`#nx-social`). Los ajustes (`#nx-perfil-ajustes`) viven en la pantalla propia `#configuracion`, a la que lleva el engranaje `#pf-config-abrir`.
 
 ## Pruebas y revisión visual
 
 - `npm test` en `telegram/`.
 - `node tests/visual/capturas.mjs <salida> --anchos=320,384,390,430,768,1440` con datos de prueba claramente identificados. No contacta servicios externos.
+- `node tests/visual/accesibilidad.mjs` y `node tests/visual/rendimiento.mjs` (medición emulada).

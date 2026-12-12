@@ -28,11 +28,11 @@ Volver a ejecutar `npm test` desde `telegram/` y `python -m unittest laboratorio
 
 La capa de presentación Liquid está implementada; el detalle está en `NEXO-LIQUID.md`. Puntos que afectan a quien siga:
 
-- Estilos nuevos en `telegram/styles/liquid.css`, cargados tras `nexo.css`. Comportamiento del shell en `telegram/app/liquid.js`, que solo observa el estado publicado por `main.js` (`#sec-nombre`, `--nav-i`, atributos `hidden` y `aria-hidden` del menú). Ambos están en el precaché del Service Worker (`nexo-shell-09`).
-- Se conservan todos los IDs y contratos de esta lista. `#nx-perfil-identidad`, `#nx-social` y `#nx-perfil-ajustes` siguen en `#v-perfil` en ese orden; la identidad ahora es una portada social.
+- Estilos nuevos en `telegram/styles/liquid.css`, cargados tras `nexo.css`. Comportamiento del shell en `telegram/app/liquid.js`, que solo observa el estado publicado por `main.js` (`#sec-nombre`, `--nav-i`, atributos `hidden` y `aria-hidden` del menú). Ambos están en el precaché del Service Worker (ahora `nexo-shell-10`, con `experiencia.js`).
+- Se conservan todos los IDs y contratos de esta lista. `#nx-perfil-identidad` y `#nx-social` siguen en `#v-perfil`; `#nx-perfil-ajustes` pasó a la pantalla `#v-configuracion` (detalle y resto de cambios en [HANDOFF-LIQUID-CODEX.md](HANDOFF-LIQUID-CODEX.md)).
 - El menú (`#menu-items`) mantiene las filas como hijos directos para `pintarMenuFavs` y «Tu menú». Los destinos de la barra llevan la clase `.en-nav` y se ocultan con CSS; vuelven a mostrarse en Favoritos y al buscar. Hay grupos nuevos (`#grupo-admin` incluido) y la fila `#menu-actualizar`.
 - La cabecera añade `#buscar-abrir` (abre el menú con `#menu-buscar` enfocado) y el titular `#nx-titular` (decorativo, `aria-hidden`). `#refrescar` sigue en el DOM con su handler; en pantallas táctiles se oculta visualmente hasta recibir foco y el gesto de jalar lo activa.
 - `pintarPortada()` en `main.js` lleva la foto de la primera noticia con enlace e imagen HTTPS a `#ini-portada`; esa nota se excluye del módulo Noticias. Con Noticias oculto no hay foto.
 - `cargarPerfil()` repinta la tarjeta de identidad al llegar el perfil cuando la vista es Perfil.
-- Un campo de tema sincronizado nuevo no fue necesario: la intensidad de la atmósfera usa la opción existente Poco / Mucho de Mi equipo.
+- No se añadió ningún campo de tema sincronizado. Las preferencias nuevas (experiencia Liquid, efectos, luz en 4 niveles) son locales; su sincronización queda propuesta en [HANDOFF-LIQUID-CODEX.md](HANDOFF-LIQUID-CODEX.md).
 - Las transiciones entre destinos usan la View Transitions API solo con movimiento permitido y fuera de automatización (`navigator.webdriver`), para que las pruebas vean el DOM nuevo en el mismo turno.
