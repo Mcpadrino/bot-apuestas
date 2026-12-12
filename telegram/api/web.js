@@ -1,4 +1,6 @@
 import { findMigrationSession, isMigrationRead, migrationCommunity, migrationIdentity } from "../lib/migration-v1.js";
+import { bitacoraEnabled, bitacoraOperation } from "../lib/bitacora-personal.js";
+import { interactionsEnabled, interactionsOperation } from "../lib/interacciones.js";
 import { isPersonalOperation, mergePersonal, personalOperation, readPersonal } from "../lib/personal.js";
 import { inboxOperation, useNexoInbox } from "../lib/inbox.js";
 import { isPermanentPostOperation, permanentPostOperation, permanentPostsEnabled } from "../lib/permanent-posts.js";
@@ -80,7 +82,9 @@ export default async function handler(req, res) {
   const enabled = backendEnabled(req);
   if (b.op === "nexo_config" && migration) {
     const disponible = enabled && await migrationIdentity("estado", {}).catch(() => false);
-    return res.status(200).json({ correo: true, disponible, solo_consulta: true });
+    return res.status(200).json({ correo: true, disponible, solo_consulta: true,
+      ...(disponible && bitacoraEnabled(req) ? { bitacora_personal:true } : {}),
+      ...(disponible && interactionsEnabled(req) ? { interacciones:true } : {}) });
   }
   if (b.op === "nexo_config") {
     return res.status(200).json({ correo: managed, disponible: enabled });
@@ -132,6 +136,8 @@ export default async function handler(req, res) {
     const session = webSession(req, txt(b.token, 100));
     const usuario = await findSession(session);
     if (!usuario) return res.status(401).json({ error: "Tu sesión venció. Vuelve a iniciar sesión." });
+    if (b.op === "bitacora_personal") return await bitacoraOperation(req, res, b.datos, session);
+    if (b.op === "interacciones") return await interactionsOperation(req, res, b.datos, session);
 
     if (migration) {
       if (b.op === "aceptar_terminos") {

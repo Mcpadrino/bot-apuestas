@@ -652,6 +652,7 @@ test("Nexo Social conecta el perfil, solicitudes, búsqueda, guardados, reportes
     visibilidad:"comunidad", creada:new Date().toISOString(), version:1 };
   const permisos = ["social_perfil","social_seguir","social_solicitudes","social_guardar","social_bloquear","social_reportar","social_moderar"];
   let follow, saved = false, blocked = false, incoming = true, reported, moderation;
+  let story, liked = false;
   const profilesSaved = [];
   try {
     await context.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
@@ -659,8 +660,15 @@ test("Nexo Social conecta el perfil, solicitudes, búsqueda, guardados, reportes
     page.on("dialog", dialog => dialog.accept());
     await page.route("**/api/web", async route => {
       const { op, datos } = route.request().postDataJSON();
-      if (op === "nexo_config") return route.fulfill({ json:{ correo:true, disponible:true, solo_consulta:true } });
+      if (op === "nexo_config") return route.fulfill({ json:{ correo:true, disponible:true, solo_consulta:true, interacciones:true } });
       if (op === "perfil") return route.fulfill({ json:{ nombre:own.nombre, publicaciones_permanentes:true, social:true } });
+      if (op === "interacciones") {
+        if (datos.accion === "historias") return route.fulfill({ json:{ permisos:["publicar","archivar"], historias:story ? [story] : [] } });
+        if (datos.accion === "publicar") story = { ...datos, mia:true, creada:new Date().toISOString() };
+        if (datos.accion === "archivar") story = null;
+        if (datos.accion === "reaccionar") liked = datos.activa;
+        return route.fulfill({ json:{ id:datos.id } });
+      }
       if (op === "social_perfil_leer") {
         const mio = !datos.id;
         return route.fulfill({ json:{ mio, perfil:mio ? own : { ...other, seguimiento:follow }, permisos } });
@@ -690,7 +698,8 @@ test("Nexo Social conecta el perfil, solicitudes, búsqueda, guardados, reportes
         return route.fulfill({ json:{ ok:true } });
       }
       if (op === "publicaciones_nexo") return route.fulfill({ json:{
-        lista:!blocked && datos.modo !== "perfil" && (datos.modo !== "guardados" || saved) ? [{ ...post, guardado:saved }] : [],
+        lista:!blocked && datos.modo !== "perfil" && (datos.modo !== "guardados" || saved)
+          ? [{ ...post, guardado:saved, reaccion:{ habilitada:true, mia:liked, total:liked ? 1 : 0 } }] : [],
         permisos, siguiente:null, comentarios:true,
       } });
       if (op === "social_guardado") {
@@ -717,6 +726,17 @@ test("Nexo Social conecta el perfil, solicitudes, búsqueda, guardados, reportes
     await page.click("#l-btn");
     await page.click('[data-v2="comunidad"]');
     const card = page.locator("#nx-posts-lista article");
+    await card.getByRole("button",{name:"Me gusta · 0"}).click();
+    await card.getByRole("button",{name:"Me gusta · 1",pressed:true}).waitFor();
+    await card.getByRole("button",{name:"Me gusta · 1"}).click();
+    await card.getByRole("button",{name:"Me gusta · 0",pressed:false}).waitFor();
+    const stories = page.locator("#nx-historias-nexo");
+    await stories.locator("textarea").fill("<b>Historia nueva</b>");
+    await stories.getByRole("button",{name:"Publicar historia"}).click();
+    await stories.getByText("<b>Historia nueva</b>",{exact:true}).waitFor();
+    assert.equal(story.visibilidad,"privada");
+    await stories.getByRole("button",{name:"Archivar historia"}).click();
+    await stories.getByText("No hay historias vigentes.").waitFor();
     await card.getByRole("button", { name:"Guardar publicación" }).click();
     await page.selectOption("#nx-posts-modo","guardados");
     await card.getByRole("button", { name:"Quitar de guardadas" }).waitFor();
@@ -776,6 +796,72 @@ test("Nexo Social conecta el perfil, solicitudes, búsqueda, guardados, reportes
   } finally {
     await context.close();
   }
+});
+
+test("la Bitácora personal guarda, edita, cierra, archiva y descarga registros solo cuando está habilitada", async () => {
+  const context = await browser.newContext({ ...devices["Pixel 7"] });
+  const records = [];
+  try {
+    await context.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
+    const page = await context.newPage();
+    await page.route("**/api/web", async route => {
+      const { op, datos } = route.request().postDataJSON();
+      if (op === "nexo_config") return route.fulfill({ json:{ correo:true, disponible:true, solo_consulta:true, bitacora_personal:true } });
+      if (op !== "bitacora_personal") return route.continue();
+      if (datos.accion === "listar") return route.fulfill({ json:{
+        registros:records.filter(row => row.archivado === datos.archivado), cursor:null,
+        resumen:{ neto:0, ganadas:0, perdidas:0, nulas:0, pendientes:0, movimientos:0 },
+        permisos:["leer","crear","editar","resultados","archivar","movimientos"],
+      } });
+      if (["crear","movimiento"].includes(datos.accion)) {
+        records.push({ ...datos, tipo:datos.accion === "crear" ? "apuesta" : datos.tipo,
+          resultado:datos.accion === "crear" ? "pendiente" : null, archivado:false, version:1 });
+        return route.fulfill({ json:records.at(-1) });
+      }
+      const row = records.find(record => record.id === datos.id);
+      assert.equal(datos.version,row.version);
+      Object.assign(row,datos,{version:row.version+1});
+      return route.fulfill({ json:row });
+    });
+    await page.goto(url);
+    await page.locator("#l-user[type=email]").waitFor();
+    await page.fill("#l-user","fixture@example.test");
+    await page.fill("#l-pass","prueba123");
+    await page.click("#l-btn");
+    await page.click('[data-v2="resultados"]');
+    await page.locator("#v-resultados").getByRole("link", { name:"Mis apuestas" }).click();
+    const panel = page.locator("#bp-panel");
+    await panel.getByRole("button",{name:"Nuevo registro"}).click();
+    await page.fill("#bp-concepto","Registro inicial");
+    await page.fill("#bp-monto","30");
+    await page.fill("#bp-cuota","2.1");
+    await page.click("#bp-guardar");
+    const card = panel.locator("article").filter({ hasText:"Registro inicial" });
+    await card.getByRole("button",{name:"Editar"}).click();
+    await page.fill("#bp-concepto","Registro editado");
+    await page.click("#bp-guardar");
+    const edited = panel.locator("article").filter({ hasText:"Registro editado" });
+    await edited.getByRole("combobox").selectOption("ganada");
+    await edited.getByRole("button",{name:"Guardar resultado"}).click();
+    await edited.locator("p").filter({hasText:"Ganada"}).waitFor();
+    await edited.getByRole("button",{name:"Archivar",exact:true}).click();
+    await panel.getByText("Registro archivado.").waitFor();
+    await page.selectOption("#bp-archivo","archivados");
+    await edited.getByRole("button",{name:"Restaurar"}).click();
+    await panel.getByText("Registro restaurado.").waitFor();
+    await page.selectOption("#bp-archivo","activos");
+    await edited.waitFor();
+    await panel.getByRole("button",{name:"Nuevo registro"}).click();
+    await page.selectOption("#bp-tipo","retiro");
+    await page.fill("#bp-concepto","Retiro de prueba");
+    await page.fill("#bp-monto","10");
+    await page.click("#bp-guardar");
+    await panel.getByText("Retiro de prueba").waitFor();
+    const [download] = await Promise.all([page.waitForEvent("download"),page.click("#bp-exportar")]);
+    const csv = await readFile(await download.path(),"utf8");
+    assert.match(csv,/Registro editado/);
+    assert.match(csv,/Retiro de prueba/);
+  } finally { await context.close(); }
 });
 
 test("las experiencias se aplican al instante, se restauran y conservan efectos por dispositivo", async () => {

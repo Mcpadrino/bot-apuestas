@@ -13,6 +13,8 @@ export async function bindBetaAccess(onChanged) {
   try { status = await webRequest("nexo_config"); }
   catch { return; }
   if (!status?.correo) return;
+  if (status.bitacora_personal) document.documentElement.dataset.bitacoraPersonal = "1";
+  if (status.interacciones) document.documentElement.dataset.interacciones = "1";
 
   for (const id of ["l-user", "r-user"]) {
     const input = byId(id);

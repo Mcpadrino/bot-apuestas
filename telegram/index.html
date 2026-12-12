@@ -208,12 +208,34 @@
       <details class="movs-n" id="n-movs-wrap" hidden><summary>Retiros y depósitos</summary><div class="list" id="movs-n"></div></details>
       <p class="verdict">Este saldo y su rendimiento corresponden a tus registros personales.</p>
     </section>
+    <section id="bp-panel" class="section" aria-labelledby="bp-titulo" hidden>
+      <h2 id="bp-titulo">Registros personales de Nexo</h2>
+      <p class="hint">Anota apuestas y movimientos que ya ocurrieron. El historial de Bitácora V1 se consulta por separado.</p>
+      <p id="bp-resumen"></p>
+      <p id="bp-estado" class="hint" role="status"></p>
+      <button id="bp-recargar" type="button">Actualizar registros</button>
+      <div id="bp-herramientas" class="reacciones" hidden>
+        <button id="bp-nuevo" type="button" class="primary">Nuevo registro</button>
+        <label>Ver <select id="bp-archivo"><option value="activos">Activos</option><option value="archivados">Archivados</option></select></label>
+        <button id="bp-exportar" type="button">Exportar registros (CSV)</button>
+      </div>
+      <form id="bp-form" class="composer" hidden>
+        <label>Tipo <select id="bp-tipo"><option value="apuesta">Apuesta registrada</option><option value="deposito">Depósito</option><option value="retiro">Retiro</option></select></label>
+        <label>Fecha <input id="bp-fecha" type="date" min="1900-01-01" max="2200-01-01" required></label>
+        <label>Concepto <input id="bp-concepto" type="text" maxlength="160" required></label>
+        <label>Monto (MXN) <input id="bp-monto" type="number" min=".01" max="99999999" step=".01" inputmode="decimal" required></label>
+        <label>Momio decimal <input id="bp-cuota" type="number" min="1.001" max="1000" step=".001" inputmode="decimal"></label>
+        <div class="reacciones"><button id="bp-guardar" class="primary" type="submit">Guardar</button><button id="bp-cancelar" type="button">Cancelar</button></div>
+      </form>
+      <div id="bp-lista" class="list"></div>
+      <button id="bp-mas" type="button" hidden>Ver más registros</button>
+    </section>
   </div>
 
   <!-- Formulario y pendientes (compartidos por Banca bot y Apuesta normal) -->
   <div id="v-reg" class="section" hidden>
     <div class="divisor-mis" id="mis-apuestas"><span>Mis apuestas</span></div>
-    <p class="hint nx-consulta-aviso">Puedes consultar tus registros y movimientos históricos. El alta, el cierre y los cambios de movimientos todavía no están disponibles.</p>
+    <p class="hint nx-consulta-aviso">Esta lista muestra registros históricos de Bitácora V1 en modo de consulta.</p>
     <section class="section bitacora-escritura">
       <h2 id="f-titulo">Nueva apuesta</h2>
       <form id="f">
@@ -278,6 +300,16 @@
         <button class="primary" type="submit" id="p-btn">Publicar</button>
       </div>
     </form>
+    <section id="nx-historias-nexo" class="section" aria-labelledby="nx-historias-titulo" hidden>
+      <h3 id="nx-historias-titulo" class="nx-h">Historias de Nexo</h3>
+      <form class="composer" hidden>
+        <label>Historia de 24 horas <textarea required maxlength="300" rows="2"></textarea></label>
+        <label>Quién puede verla <select><option value="privada">Solo yo</option><option value="seguidores">Mis seguidores aprobados</option></select></label>
+        <button type="submit" class="primary">Publicar historia</button>
+      </form>
+      <p class="hint" role="status"></p>
+      <div id="nx-historias-lista" class="list"></div>
+    </section>
     <section id="publicaciones-nexo" aria-labelledby="nx-posts-title" hidden>
       <h3 class="nx-h cm-h" id="nx-posts-title">Publicaciones permanentes</h3>
       <label id="nx-posts-filtro" hidden>Ver publicaciones
