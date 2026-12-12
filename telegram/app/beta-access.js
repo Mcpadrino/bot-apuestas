@@ -31,7 +31,6 @@ export async function bindBetaAccess(onChanged) {
     document.documentElement.dataset.consultaV1 = "1";
     byId("reg-det").hidden = true;
     byId("nexo-beta-sin-config").textContent = "El acceso a tus registros históricos se habilitará después de verificar el respaldo.";
-    byId("aviso-consulta-v1").hidden = !status.disponible;
   }
   byId("acceso-telegram").hidden = true;
   byId("nexo-recuperar").hidden = !status.disponible;

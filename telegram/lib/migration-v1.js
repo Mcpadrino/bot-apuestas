@@ -2,7 +2,7 @@ import { config, migrationMode } from "./runtime.js";
 
 const READS = new Set([
   "todas", "movimientos", "feed", "perfil", "avatares", "perfil_ver",
-  "senales", "lineas", "guru", "archivo", "analisis", "yo", "avisos_get",
+  "senales", "lineas", "guru", "archivo", "analisis", "conviene", "checar", "yo", "avisos_get",
   "bandeja", "bandeja_n", "terminos", "push_mis",
 ]);
 

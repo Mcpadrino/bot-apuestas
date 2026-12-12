@@ -134,7 +134,7 @@ async function cargar() {
     $("cfg-banca").value = +(bancaInicial - Number(movs.neto || 0)).toFixed(2);
     pintarMovs();
     $("q-nombre").textContent = "";
-    $("b-saludo").textContent = r.nombre ? `Hola, ${r.nombre} · banca del bot` : "Banca del bot";
+    $("b-saludo").textContent = r.nombre ? `Hola, ${r.nombre} · seguimiento de señales` : "Seguimiento de señales";
     apuestas = (r.apuestas || []).map(x => ({
       id: String(x.id), partido: String(x.partido || ""), seleccion: String(x.seleccion || ""), casa: String(x.casa || ""),
       cuota: Number(x.cuota) || 2, prob: x.prob ? Number(x.prob) : null, monto: Number(x.monto) || 0,
@@ -166,9 +166,11 @@ async function hacer(op, datos, errorTxt) {
 
 // ---------------------------------------------------------------- vistas
 const SECCIONES = {
-  inicio: ["🏠", "Inicio"], laboratorio: ["🧪", "Laboratorio"], perfil: ["👤", "Perfil"], tablas: ["📊", "Tablas"], diseno: ["🎨", "Mi diseño"], bot: ["🤖", "Banca del bot"], conviene: ["✅", "¿Conviene?"], mate: ["🧮", "La matemática"], melate: ["🎱", "Melate"], progol: ["⚽", "Progol"], duelo: ["🥊", "Gurú vs Pinnacle"], archivo: ["🗄️", "Partidos pasados"], normal: ["🎲", "Normales"], resultados: ["📜", "Bitácora"], hoy: ["📺", "Deportes"],
-  lineas: ["📈", "Líneas"], guru: ["🔮", "Gurú"], lol: ["🐉", "LoL Worlds"], comunidad: ["💬", "Comunidad"], quiniela: ["🏆", "Quiniela"], retos: ["⚔️", "Retos"],
-  practica: ["🎮", "Práctica"], juegos: ["🕹️", "Minijuegos"], equipo: ["⭐", "Mi equipo"], opiniones: ["📝", "Opiniones"], avisos: ["🔔", "Mis avisos"], configuracion: ["⚙️", "Configuración"], admin: ["🛠️", "Administrador"] };
+  inicio: ["🏠", "Inicio"], laboratorio: ["🧪", "Laboratorio"], perfil: ["👤", "Perfil"], tablas: ["📊", "Clasificaciones"], diseno: ["🎨", "Personalización"],
+  bot: ["🤖", "Seguimiento de señales"], conviene: ["✅", "Comparador"], mate: ["🧮", "Análisis de rendimiento"], normal: ["🎲", "Mis apuestas"], resultados: ["📜", "Historial y estadísticas"],
+  hoy: ["📺", "Marcadores"], melate: ["🎱", "Melate"], progol: ["⚽", "Progol"], duelo: ["🥊", "Modelo vs. mercado"], archivo: ["🗄️", "Partidos pasados"],
+  lineas: ["📈", "Movimiento de líneas"], guru: ["🔮", "Modelos predictivos"], lol: ["🐉", "LoL Worlds"], comunidad: ["💬", "Comunidad"], quiniela: ["🏆", "Quiniela"], retos: ["⚔️", "Retos"],
+  practica: ["🎮", "Práctica"], juegos: ["🕹️", "Minijuegos"], equipo: ["⭐", "Mi equipo"], opiniones: ["📝", "Opiniones"], avisos: ["🔔", "Notificaciones"], configuracion: ["⚙️", "Configuración"], admin: ["🛠️", "Administrador"] };
 function irA(v) {
   vista = resolveRoute(v, SECCIONES, yo?.dueno);
   if (vista !== "comunidad") cerrarHoja(false);
@@ -225,7 +227,6 @@ const DESTINOS = { inicio: ["inicio", "Inicio"], hoy: ["deportes", "Deportes"], 
 const SEC_ICONO = { configuracion: "ajustes", laboratorio: "laboratorio", melate: "esfera", progol: "balon", guru: "grafica", duelo: "barras", archivo: "calendario", tablas: "tabla",
   equipo: "escudo", diseno: "paleta", avisos: "campana", admin: "administrador", mate: "grafica", bot: "bitacora", normal: "bitacora", conviene: "check",
   lineas: "grafica", quiniela: "quiniela", retos: "reto", practica: "boleto", opiniones: "comunidad", lol: "trofeo", juegos: "trofeo" };
-const NOMBRE_NEXO = { hoy: "Deportes", resultados: "Bitácora", bot: "Registro guiado", normal: "Registro libre", mate: "Estadísticas", diseno: "Personalización", avisos: "Notificaciones", tablas: "Clasificaciones", configuracion: "Configuración" };
 function iconoSvg(nombre, cls = "ico") {
   const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), use = document.createElementNS(ns, "use");
   svg.setAttribute("class", cls); svg.setAttribute("aria-hidden", "true"); use.setAttribute("href", "#i-" + nombre); svg.append(use); return svg;
@@ -310,7 +311,7 @@ function pintarShell() {
   const destino = mainRoute(vista) || "inicio";
   document.body.dataset.vista = vista; document.body.dataset.destino = destino;
   $("sec-ico").replaceChildren(iconoSvg(SEC_ICONO[vista] || DESTINOS[destino][0]));
-  $("sec-nombre").textContent = NOMBRE_NEXO[vista] || SECCIONES[vista][1];
+  $("sec-nombre").textContent = SECCIONES[vista][1];
   const padre = vista !== destino ? DESTINOS[destino][1] : "";
   $("sec-padre").textContent = padre; $("sec-padre").hidden = !padre;
   const orden = Object.keys(DESTINOS);
@@ -508,8 +509,8 @@ function pintarPendientes(lista) {
   const cont = $("pend"); cont.innerHTML = "";
   if (!lista.length) {
     cont.append(el("p", "empty", vista === "normal"
-      ? "Sin apuestas normales abiertas. También puedes registrarlas en Telegram con la palabra parlay o libre."
-      : "Sin apuestas del bot abiertas. Al terminar el partido marca Ganó, Perdió o Nula."));
+      ? "No tienes registros personales pendientes."
+      : "No hay registros pendientes de las señales."));
     return;
   }
   lista.forEach(b => {
@@ -520,10 +521,10 @@ function pintarPendientes(lista) {
     txt.append(el("div", "sel", b.seleccion), el("div", "meta", meta(b)));
     botonClub(b, txt);
     izq.append(escudo(b), txt);
-    if (b.marcador) txt.append(el("div", "marcador", "🏁 " + b.marcador + " · confírmalo abajo"));
+    if (b.marcador) txt.append(el("div", "marcador", "🏁 " + b.marcador));
     der.append(el("div", "num", fmt(b.monto)), el("div", "meta", "cobra " + fmt(b.monto * b.cuota)));
     top.append(izq, der); card.append(top);
-    const act = el("div", "actions");
+    const act = el("div", "actions bitacora-escritura");
     if (cobrando === b.id) {
       const inp = el("input"); inp.inputMode = "decimal"; inp.placeholder = "¿Cuánto te pagaron? $"; inp.className = "co-inp";
       const ok = el("button", "primary", "Guardar"); ok.type = "button";
@@ -1747,11 +1748,13 @@ $("perfil-abrir").addEventListener("click", () => abrirMiPerfil({ editar: true }
 $("cf-editar").addEventListener("click", () => abrirMiPerfil({ editar: true }));
 $("cf-cantidades").addEventListener("click", () => abrirMiPerfil({ editar: true }));
 $("cf-bloqueados").addEventListener("click", () => social.person(undefined, "bloqueados"));
-$("cf-privacidad").addEventListener("click", () => {
-  irA("perfil");
+$("cf-privacidad").addEventListener("click", async () => {
+  await social.person();
   const det = $("nx-social-privacidad");
-  const abrir = () => { if (det.hidden) return false; det.open = true; det.scrollIntoView({ block: "center" }); det.querySelector("input")?.focus({ preventScroll: true }); return true; };
-  if (!abrir()) setTimeout(abrir, 600);
+  if (vista !== "perfil" || det.hidden) return;
+  det.open = true;
+  det.scrollIntoView({ block: "center" });
+  det.querySelector("input")?.focus({ preventScroll: true });
 });
 // Pestañas de actividad: controles reales que manejan el selector del módulo social (que sigue siendo la fuente de verdad)
 (() => {
@@ -3216,7 +3219,7 @@ let movs = { neto: 0, libre: { depositado: 0, retirado: 0 }, lista: [] }, movTip
 function filaMov(m) {
   const r = el("div", "mov"), t = el("div");
   t.append(el("b", "", m.tipo === "retiro" ? "💸 Retiro" : "➕ Depósito"), el("div", "meta", `${fecha(Date.parse(m.creada))}${m.nota ? " · " + m.nota : ""}`));
-  const x = el("button", "", "Anular"); x.type = "button";
+  const x = el("button", "bitacora-escritura", "Anular"); x.type = "button";
   x.onclick = async () => {
     if (x.dataset.ok !== "1") { x.dataset.ok = "1"; x.textContent = "¿Seguro?"; return; }
     await hacer("mov_anular", { id: m.id }, "No se pudo anular.");
@@ -3305,9 +3308,9 @@ async function checar(texto) {
       const o = r.ops[0], c = el("div", "ck-card " + o.nivel);
       c.append(el("div", "tit", o.titulo), el("div", "sel", `${o.seleccion} · ${DEP(o.deporte)} ${o.partido}`));
       const kp = el("div", "kp");
-      [["Te dan", aAmericano(r.cuota)], ["Lo justo", aAmericano(o.justa)], ["Probabilidad", (o.prob * 100).toFixed(1) + "%"]]
+      [["Momio ingresado", aAmericano(r.cuota)], ["Momio del modelo", aAmericano(o.justa)], ["Probabilidad estimada", (o.prob * 100).toFixed(1) + "%"]]
         .forEach(([a, b]) => { const d = el("div"); d.append(el("span", "", a), el("b", "", b)); kp.append(d); });
-      c.append(kp, el("div", "", o.detalle), el("small", "", o.necesitas + (r.casa ? ` · Guardado en ¿Conviene? (${r.casa}).` : "")));
+      c.append(kp, el("div", "", o.detalle), el("small", "", o.necesitas + (r.casa ? ` · Guardado en el Comparador (${r.casa}).` : "")));
       if (o.nivel === "barata") {
         const ap = el("button", "", "Lo aposté →"); ap.type = "button"; ap.style.cssText = "justify-self:start;background:#fff;color:#0b5c3e;border:0";
         ap.onclick = () => llenarApuesta(o.partido, o.seleccion, o.prob, r.cuota, r.casa);
@@ -5982,7 +5985,7 @@ const RENDER_INI = {
     irBtn(h, "Entrar", "laboratorio");
     c.append(el("p", "ini-lab-txt", "Modelos, simulaciones y sorteos puestos a prueba con datos reales. Probabilidades, no certezas."));
     const g = el("div", "ini-lab");
-    [["melate", "esfera", "Melate a prueba", "Teorías contra el azar"], ["progol", "balon", "Progol a prueba", "Probabilidad por partido"],
+    [["melate", "esfera", "Melate", "Teorías contra el azar"], ["progol", "balon", "Progol", "Probabilidad estimada por partido"],
      ["guru", "grafica", "Modelos", "Dixon-Coles · Elo · xG"], ["duelo", "barras", "Evaluación", "Modelo frente a mercado"]].forEach(([v, ic, t, s]) => {
       const a = el("a", "ini-lab-it"); a.href = "#" + v; a.append(iconoSvg(ic)); const tx = el("span"); tx.append(el("b", "", t), el("small", "", s)); a.append(tx); g.append(a);
     });

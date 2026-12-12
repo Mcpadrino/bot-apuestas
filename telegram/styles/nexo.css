@@ -624,16 +624,30 @@ body.equipo-mucho .nx-top::after { content: ""; position: absolute; left: 0; rig
 
 #nx-social { margin-block: var(--sp-3, 12px); }
 #nx-social-resumen, #nx-social-privacidad, #nx-social-mod, #nx-perfil-ajustes { margin-block: var(--sp-3, 12px); }
-#nx-social-config label, #nx-social-busqueda label, #nx-social-secciones, #nx-posts-filtro { display: block; margin-block: 8px; }
+#nx-social-config label:not(.interruptor), #nx-social-busqueda label, #nx-social-secciones, #nx-posts-filtro { display: block; margin-block: 8px; }
 #nx-social-config input, #nx-social-busqueda input, #nx-social select, #nx-posts-filtro select { max-width: 100%; }
+#nx-social-config .interruptor input { min-height: 0; padding: 0; }
 #nx-social .reacciones { flex-wrap: wrap; }
 #nx-social-mod-lista .msg, #nx-social-lista .msg { overflow-wrap: anywhere; }
 #nx-social-reporte .login textarea { width: 100%; }
 #nx-social [hidden], #nx-social[hidden], #nx-perfil-ajustes[hidden], #nx-posts-filtro[hidden], #nx-perfil-identidad[hidden] { display: none; }
 
 /* In historical consultation the existing sections display their records without the composers. */
+.nx-consulta-aviso { display: none; }
+:root[data-consulta-v1="1"] .nx-consulta-aviso { display: block; }
+#av-preferencias { display: contents; }
+:root[data-consulta-v1="1"] #av-preferencias { display: none; }
 :root[data-consulta-v1="1"] #pub,
-:root[data-consulta-v1="1"] #v-reg form,
+:root[data-consulta-v1="1"] .bitacora-escritura,
+:root[data-consulta-v1="1"] #v-bot .mov-btns,
+:root[data-consulta-v1="1"] #v-bot #mov-form,
+:root[data-consulta-v1="1"] #n-mov-btns,
+:root[data-consulta-v1="1"] #ck-casa,
+:root[data-consulta-v1="1"] #v-conviene .cap-sec,
+:root[data-consulta-v1="1"] #cv-senales .explica,
+:root[data-consulta-v1="1"] #cv-senales .filters,
+:root[data-consulta-v1="1"] #cv-lista .cv-casas,
+:root[data-consulta-v1="1"] #cv-lista .cv-acc,
 :root[data-consulta-v1="1"] #pf-editar:not([data-personal-edit]),
 :root[data-consulta-v1="1"] #pf-cam-portada:not([data-personal-edit]),
 :root[data-consulta-v1="1"] #pf-cam-av:not([data-personal-edit]),
@@ -641,4 +655,5 @@ body.equipo-mucho .nx-top::after { content: ""; position: absolute; left: 0; rig
 :root[data-consulta-v1="1"] .hz-burb.mas,
 :root[data-consulta-v1="1"] #av-cel-activar,
 :root[data-consulta-v1="1"] #av-cel-quitar,
+:root[data-consulta-v1="1"] #cf-cantidades,
 :root[data-consulta-v1="1"] #av-cel-probar { display: none; }

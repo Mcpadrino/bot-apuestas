@@ -652,6 +652,7 @@ test("Nexo Social conecta el perfil, solicitudes, búsqueda, guardados, reportes
     visibilidad:"comunidad", creada:new Date().toISOString(), version:1 };
   const permisos = ["social_perfil","social_seguir","social_solicitudes","social_guardar","social_bloquear","social_reportar","social_moderar"];
   let follow, saved = false, blocked = false, incoming = true, reported, moderation;
+  const profilesSaved = [];
   try {
     await context.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
     const page = await context.newPage();
@@ -664,7 +665,12 @@ test("Nexo Social conecta el perfil, solicitudes, búsqueda, guardados, reportes
         const mio = !datos.id;
         return route.fulfill({ json:{ mio, perfil:mio ? own : { ...other, seguimiento:follow }, permisos } });
       }
-      if (op === "social_perfil_guardar") return route.fulfill({ json:{ ok:true } });
+      if (op === "social_perfil_guardar") {
+        profilesSaved.push(datos);
+        if (datos.consulta === "ocupado") return route.fulfill({ status:409, json:{ error:"Ese nombre de usuario ya está ocupado." } });
+        own.alias = datos.consulta;
+        return route.fulfill({ json:{ ok:true } });
+      }
       if (op === "social_personas") {
         const matches = datos.modo === "buscar" ? (datos.consulta === "ot" && !blocked)
           : datos.modo === "bloqueados" ? blocked : datos.modo === "solicitudes" && incoming;
@@ -729,6 +735,29 @@ test("Nexo Social conecta el perfil, solicitudes, búsqueda, guardados, reportes
     await page.getByRole("button", { name:"Solicitar seguimiento" }).click();
     await page.getByRole("button", { name:"Cancelar solicitud" }).waitFor();
     await page.getByRole("button", { name:"Mi perfil", exact:true }).click();
+    await page.click("#pf-config-abrir");
+    await page.click("#cf-privacidad");
+    const alias = page.locator("#nx-social-alias");
+    const privacy = page.locator("#nx-social-privado");
+    const saveProfile = page.locator("#nx-social-config [type=submit]");
+    await privacy.waitFor();
+    const switchSize = await privacy.boundingBox();
+    assert.equal(await privacy.getAttribute("role"), "switch");
+    assert.ok(switchSize && switchSize.width <= 60 && switchSize.height <= 40, JSON.stringify(switchSize));
+    await alias.fill("alias-no");
+    await saveProfile.click();
+    await page.locator("#nx-social-alias-estado").filter({ hasText:"Usa de 3 a 24" }).waitFor();
+    assert.equal(profilesSaved.length, 0);
+    await alias.fill("  OCUPADO  ");
+    assert.equal(await page.locator("#nx-social-alias-vista").textContent(), "@ocupado");
+    await saveProfile.click();
+    await page.locator("#nx-social-alias-estado").filter({ hasText:"Ese nombre de usuario ya está ocupado." }).waitFor();
+    assert.equal(await alias.inputValue(), "  OCUPADO  ");
+    await alias.fill("  Nuevo_ALIAS  ");
+    await saveProfile.click();
+    await page.getByText("Privacidad y nombre de usuario guardados.").waitFor();
+    assert.deepEqual(profilesSaved.map(p => p.consulta), ["ocupado", "nuevo_alias"]);
+    assert.equal(await page.locator("#nx-social-resumen").getByText("@nuevo_alias").count(), 1);
     await page.selectOption("#nx-social-modo", "solicitudes");
     await page.getByRole("button", { name:"Aceptar", exact:true }).click();
     await page.locator("#nx-social-lista .empty").waitFor();

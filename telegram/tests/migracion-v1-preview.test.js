@@ -114,6 +114,11 @@ before(() => {
     if (fn === "mas" && data.p_accion === "perfil") {
       return Response.json({ nombre:"Nombre histórico", tema:{ modo:"auto", acento:"#110011" }, equipo_fav:{ k:"1.5" } });
     }
+    if (fn === "mas" && data.p_accion === "lineas2") return Response.json([{
+      evento:"fixture", partido:"Equipo Azul vs Equipo Rojo", seleccion:"Equipo Azul", deporte:"soccer",
+      mercado:"h2h", inicio:new Date(Date.now() + 3600e3).toISOString(), minima:1.9,
+      serie:[[new Date().toISOString(), 0.55]],
+    }]);
     if (fn === "perfiles" && data.p_accion === "ver") {
       return Response.json({ mio: data.p_datos.uid === "own", nombre:"Perfil histórico", perfil:{ bio:"Histórica" } });
     }
@@ -183,6 +188,25 @@ test("la consulta sobre V1 exige la rama, commit, alias, destino y respaldo defi
   const before = events.length;
   assert.equal((await request(web,{op:"todas",host:"otra-preview.vercel.app"})).status,503);
   assert.equal(events.length,before);
+});
+
+test("el Comparador histórico lee señales sin guardar cotizaciones ni enviar avisos", async () => {
+  const start = events.length;
+  assert.equal((await request(web, { op:"conviene", session:"" })).status, 401);
+  assert.equal((await request(web, { op:"checar", host:"otro.vercel.app" })).status, 503);
+  const signal = await request(web, { op:"conviene" });
+  assert.equal(signal.status, 200);
+  assert.equal(signal.body.partidos[0].evento, "fixture");
+  assert.deepEqual(signal.body.cotizaciones, []);
+  const result = await request(web, { op:"checar", datos:{ texto:"Equipo Azul +110", casa:"Caliente" } });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.casa, null);
+  assert.equal(result.body.ops[0].titulo, "Igual o superior al umbral");
+  for (const op of ["cotizar", "votar", "registrar", "cerrar", "mov_crear", "mov_anular", "borrar"]) {
+    assert.equal((await request(web, { op })).status, 409, op);
+  }
+  assert.ok(events.slice(start).every(([fn, op]) => (fn === "nexo_v1_identidad" && op === "resolver")
+    || (fn === "mas" && op === "lineas2") || op === "avisos_get"));
 });
 
 test("Beta exige su alias fijo y preserva el acceso a preferencias por permiso individual", async () => {

@@ -44,7 +44,13 @@ function socialInput(op, data = {}) {
 export async function socialOperation(req, res, op, data, token) {
   if (!socialEnabled(req)) return res.status(409).json({ error:"Las funciones sociales aún no están habilitadas." });
   const input = socialInput(op, data);
-  if (!input) return res.status(400).json({ error:"Revisa los datos de la solicitud." });
+  if (!input) {
+    const error = op === "social_perfil_guardar"
+      && (typeof data?.consulta !== "string" || !/^[a-z0-9_]{3,24}$/.test(data.consulta))
+      ? "El nombre de usuario debe tener de 3 a 24 letras minúsculas sin acentos, números o guiones bajos."
+      : "Revisa los datos de la solicitud.";
+    return res.status(400).json({ error });
+  }
   try {
     const result = await migrationRpc("nexo_fase5_social", op, { ...input, token });
     if (result === null) return res.status(404).json({ error:"Este perfil no está disponible." });
