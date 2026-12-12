@@ -9,6 +9,7 @@ import { accessibleAccent, luminance as luz, mixColor as mezclar } from "./theme
 import { themePatch } from "./personal-settings.js";
 import { mountPermanentPosts } from "./permanent-posts.js";
 import { mountReports, mountSocial } from "./social.js";
+import { mountLiquid } from "./liquid.js";
 
 const $ = id => document.getElementById(id);
 const socialReports = mountReports($("nx-social-reporte"), api);
@@ -699,6 +700,7 @@ $("salir").addEventListener("click", async () => {
 
 // ---------------------------------------------------------------- instalar como app
 registerPwa($("nexo-update"));
+mountLiquid();
 let promptInstalar = null;
 const yaInstalada = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const ocultoInst = () => { try { return localStorage.getItem("inst-no") === "1"; } catch (e) { return false; } };
@@ -2011,7 +2013,7 @@ function hzRefrescar(forzar) { if (!listo) return; if (forzar || Date.now() - hz
     if (jalado > 0) { const k = Math.min(1, jalado / 90); jala.style.transform = `translateY(${-60 + k * 90}px) rotate(${k * 180}deg)`; jala.style.opacity = k; }
   }, { passive: true });
   addEventListener("touchend", () => {
-    if (y0 != null && jalado > 90) { hzAbierto = true; hzActualizarGlobal(); hzRefrescar(true); try { navigator.vibrate && navigator.vibrate(12); } catch (e) {} }
+    if (y0 != null && jalado > 90) { hzAbierto = true; hzActualizarGlobal(); $("refrescar").click(); try { navigator.vibrate && navigator.vibrate(12); } catch (e) {} }
     soltar();
   });
   addEventListener("wheel", e => { if (window.scrollY <= 0 && e.deltaY < -40 && $("hz-global").hidden && listo) { hzAbierto = true; hzActualizarGlobal(); hzRefrescar(true); } }, { passive: true });
@@ -5486,6 +5488,7 @@ async function pintarInicio() {
   $("ini-dia").textContent = ahora.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
   $("ini-fecha").textContent = `${hora < 12 ? "Buenos días" : hora < 19 ? "Buenas tardes" : "Buenas noches"}${perfil && perfil.nombre ? ", " + perfil.nombre : ""}.`;
   const orden = ordenInicio(), ocultas = orden.filter(key => hiddenCard(key, tema));
+  pintarPortada(!ocultas.includes("noticias"));
   orden.forEach((k, i) => {
     if (!editandoInicio && ocultas.includes(k)) return;
     const t = el("section", "tarjeta ini-mod ini-" + k + (k === "banca" ? " hero-ini" : "") + (ocultas.includes(k) ? " oculta" : "")); t.dataset.k = k;
@@ -5508,6 +5511,26 @@ async function pintarInicio() {
       cuerpo.replaceChildren(estadoNexo("alerta", "No se pudo cargar", "La fuente no respondió. Se vuelve a intentar al actualizar.", () => pintarInicio()));
     });
   });
+}
+// Portada del Inicio: la foto de la nota principal real va detrás de la cabecera. Sin nota con foto
+// (o con Noticias oculto) queda la atmósfera del equipo o de la marca; nunca se inventa contenido.
+const notaPortada = noticias => noticias.find(n => okUrl(n.link) && okUrl(n.imagen)) || null;
+let portadaGen = 0;
+async function pintarPortada(conNoticias) {
+  const gen = ++portadaGen, cab = $("ini-portada"), foto = $("ini-foto"), nota = $("ini-portada-nota");
+  let n = null;
+  if (conNoticias) { try { n = notaPortada((await sportsData("/api/noticias", 30 * 60000)).noticias || []); } catch (e) {} }
+  if (gen !== portadaGen) return;
+  cab.classList.toggle("con-foto", Boolean(n));
+  const im = n ? imagen(n.imagen) : null;
+  if (im) { im.loading = "eager"; im.fetchPriority = "high"; im.addEventListener("error", () => cab.classList.remove("con-foto")); }
+  foto.replaceChildren(...(im ? [im] : []));
+  nota.hidden = !n; nota.replaceChildren();
+  if (!n) return;
+  const a = el("a", "", n.titulo); a.href = n.link; a.target = "_blank"; a.rel = "noopener noreferrer";
+  const meta = [n.liga, n.publicada ? hace(Date.parse(n.publicada)) : ""].filter(Boolean).join(" · ");
+  nota.append(el("span", "nx-plate", "Destacada"), a);
+  if (meta) nota.append(el("small", "", meta));
 }
 // Estado vacío o de error con ícono, título y acción opcional de reintento
 function estadoNexo(icono, titulo, texto, reintentar) {
@@ -5602,7 +5625,8 @@ const RENDER_INI = {
   async noticias(c, h) {
     irBtn(h, "Más noticias", "hoy");
     const { noticias = [] } = await sportsData("/api/noticias", 30 * 60000);
-    const articles = noticias.filter(item => okUrl(item.link)).slice(0, 5);
+    const portada = notaPortada(noticias);
+    const articles = noticias.filter(item => okUrl(item.link) && item !== portada).slice(0, 5);
     if (!articles.length) { c.append(estadoNexo("noticias", "Sin noticias recientes", "La portada se llena con las notas de las últimas 24 horas de tus ligas.")); return; }
     articles.forEach((item, n) => {
       // Toda la nota es clicable: el enlace del título se estira sobre la tarjeta (::after)
