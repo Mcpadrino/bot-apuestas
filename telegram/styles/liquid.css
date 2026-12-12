@@ -155,7 +155,7 @@ body[data-vista="inicio"] .nx-top .seccion-actual:not([hidden]) { opacity: 1; tr
 body:is([data-vista="inicio"], [data-vista="perfil"]):not(.nx-desplazado) .nx-top { color: #fff; --logo-nexo: #5BE3B6; }
 body:is([data-vista="inicio"], [data-vista="perfil"]):not(.nx-desplazado) .nx-top .nx-logo { color: #fff; }
 body:is([data-vista="inicio"], [data-vista="perfil"]):not(.nx-desplazado) .nx-top :is(.burger, .quien) {
-  --lq-relleno: rgb(10 14 24 / .28); --lq-borde-alto: rgb(255 255 255 / .5); --lq-borde-bajo: rgb(255 255 255 / .1);
+  --lq-relleno: rgb(8 12 22 / .36); --lq-sat: 1.25; --lq-bright: .92; --lq-borde-alto: rgb(255 255 255 / .5); --lq-borde-bajo: rgb(255 255 255 / .1);
   --lq-reflejo: linear-gradient(180deg, rgb(255 255 255 / .18), transparent 50%); --lq-interior: inset 0 1px 0 rgb(255 255 255 / .22); }
 .nx-top .marca .nx-lema { display: none; }
 @media (min-width: 420px) { .nx-top .marca .nx-lema { display: block; } }
@@ -505,3 +505,47 @@ button.nx-score:hover { background: color-mix(in srgb, var(--fg) 3%, transparent
 .juego:hover { background: color-mix(in srgb, var(--fg) 3%, transparent); }
 .tu-apuesta { border-radius: 12px; }
 #nx-perfil-identidad .pf-tj-txt { display: grid; gap: 6px; margin-top: 4px; }
+
+/* Publicaciones permanentes, perfil social y comentarios (módulos de Codex): mismo lenguaje de contenido */
+.msg .quien-pub > button { justify-self: start; min-height: 32px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--fg); font: 700 var(--t-sm)/1.2 var(--font-body); }
+.msg .quien-pub > button:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.msg .quien-pub > small { color: var(--accent); font-size: var(--t-2xs); font-weight: 600; }
+.msg .reacciones button { min-height: 34px; }
+.msg details > summary { min-height: 40px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--muted); font-size: var(--t-sm); list-style: none; }
+.msg details > summary::-webkit-details-marker { display: none; }
+.msg details > summary::before { content: ""; width: 7px; height: 7px; border-right: 1.75px solid currentColor; border-bottom: 1.75px solid currentColor; transform: rotate(-45deg); transition: transform var(--dur-2) var(--ease-out); }
+.msg details[open] > summary::before { transform: rotate(45deg); }
+.msg details .msg { padding-left: 14px; box-shadow: inset 2px 0 0 color-mix(in srgb, var(--fg) 10%, transparent); }
+.msg details .composer { margin-top: 8px; border-radius: 20px; }
+#publicaciones-nexo, #nx-social { display: grid; gap: 14px; }
+#nx-posts-filtro, #nx-social-secciones { display: grid; gap: 6px; font: 600 var(--t-xs)/1.2 var(--font-body); color: var(--muted); }
+#nx-social-buscar-comunidad { justify-self: start; border: 0; background: var(--lq-reflejo), var(--lq-ligero); box-shadow: var(--lq-interior), var(--lq-contacto); }
+#nx-posts-cargar, #nx-posts-recargar, #nx-social-mas { justify-self: start; border: 0; background: color-mix(in srgb, var(--fg) 6%, transparent); }
+/* resumen social: la identidad continúa debajo de la portada */
+#nx-social-resumen .msg > b { font: 700 var(--t-lg)/1.1 var(--font-head); font-stretch: var(--stretch-head); }
+#nx-social-resumen .msg > p:nth-of-type(2) { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Transición entre destinos (View Transitions API): el shell queda quieto, el contenido se funde y sube */
+.nx-top { view-transition-name: nx-cabecera; }
+#v2-nav { view-transition-name: nx-navegacion; }
+::view-transition-old(root) { animation: 160ms var(--ease-out) both lqSale; }
+::view-transition-new(root) { animation: 320ms var(--lq-suave) both lqEntraVista; }
+@keyframes lqSale { to { opacity: 0; } }
+@keyframes lqEntraVista { from { opacity: 0; transform: translateY(10px) scale(.995); } }
+
+/* Tableta: las portadas siguen a sangre hasta el borde de la pantalla, aunque el contenido quede en columna */
+@media (min-width: 700px) and (max-width: 1023px) {
+  .ini-portada, #nx-perfil-identidad.pf-tarjeta { margin-inline: calc(50% - 50vw); border-radius: 0;
+    padding-inline: calc(50vw - 50% + var(--pad-x)); }
+}
+
+/* La banda de lectura de la cabecera ocupa todo el ancho visible aunque el contenido vaya en columna */
+.nx-top::before { left: calc(50% - (100vw - var(--nav-w)) / 2); right: calc(50% - (100vw - var(--nav-w)) / 2); }
+/* en escritorio 100vw incluye la barra de desplazamiento: se recorta ese sobrante sin crear contenedor de scroll */
+@media (min-width: 1024px) { body { overflow-x: clip; } }
+
+/* Deportes en escritorio: dos columnas de partidos por liga, el encabezado de liga ocupa la fila completa */
+@media (min-width: 1024px) {
+  #hoy { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 36px; align-items: start; }
+  #hoy > .liga-cab, #hoy > .empty { grid-column: 1 / -1; }
+}

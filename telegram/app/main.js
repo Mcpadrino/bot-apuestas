@@ -9,7 +9,7 @@ import { accessibleAccent, luminance as luz, mixColor as mezclar } from "./theme
 import { themePatch } from "./personal-settings.js";
 import { mountPermanentPosts } from "./permanent-posts.js";
 import { mountReports, mountSocial } from "./social.js";
-import { mountLiquid } from "./liquid.js";
+import { mountLiquid, transition } from "./liquid.js";
 
 const $ = id => document.getElementById(id);
 const socialReports = mountReports($("nx-social-reporte"), api);
@@ -286,7 +286,7 @@ let bordeX = null;
 document.addEventListener("touchstart", e => { bordeX = listo && e.touches[0].clientX < 22 ? e.touches[0].clientX : null; }, { passive: true });
 document.addEventListener("touchend", e => { if (bordeX != null && e.changedTouches[0].clientX - bordeX > 70) abrirMenu(); bordeX = null; });
 window.addEventListener("hashchange", () => irA(location.hash.slice(1)));
-document.querySelectorAll("[data-v2]").forEach(b => b.addEventListener("click", () => { irA(b.dataset.v2); }));
+document.querySelectorAll("[data-v2]").forEach(b => b.addEventListener("click", () => { transition(() => irA(b.dataset.v2)); }));
 document.querySelectorAll("[data-f]").forEach(b => b.addEventListener("click", () => {
   filtro = b.dataset.f;
   document.querySelectorAll("[data-f]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
@@ -2354,6 +2354,8 @@ async function cargarPerfil() {
     }
     aplicarDiseno(); pintarEquipo();
     if (vista === "inicio") pintarInicio();
+    // la portada del Perfil se pinta antes de que llegue el perfil: se repinta con nombre y equipo reales
+    if (vista === "perfil") pintarPerfilPagina();
   } catch (e) {}
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", aplicarDiseno);

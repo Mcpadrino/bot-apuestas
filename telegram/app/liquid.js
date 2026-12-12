@@ -118,6 +118,14 @@ export function mountMenu({ menu = $("menu"), items = $("menu-items"), input = $
   return () => obs.disconnect();
 }
 
+// Transición entre destinos con la View Transitions API: la cabecera y la cápsula quedan fijas (view-transition-name)
+// y el contenido se funde. Sin soporte, con movimiento reducido o bajo automatización, el cambio es inmediato,
+// así las pruebas siguen viendo el DOM nuevo en el mismo turno.
+export function transition(update) {
+  if (!document.startViewTransition || reduceMotion() || navigator.webdriver) { update(); return; }
+  document.startViewTransition(update);
+}
+
 export function mountLiquid() {
   enableRefraction();
   mountHeader();
