@@ -181,7 +181,7 @@ def backup(path, binaries, connection_file, certificate=None):
     env = dump_env(settings)
     with psycopg.connect(**settings) as source:
         source.execute("set transaction isolation level repeatable read read only")
-        source.execute("set local lock_timeout to '4 seconds'")
+        source.execute("set local lock_timeout to '4s'")
         if not source.execute("select to_regclass('public.usuarios') is not null").fetchone()[0]:
             raise ValueError("El destino no contiene el esquema esperado de Bitácora.")
         storage = source.execute("select count(*) from storage.objects").fetchone()[0]
@@ -261,7 +261,7 @@ def stage(path, connection_file, certificate=None):
     settings = connection_settings(from_file=connection_file, certificate=certificate)
     with psycopg.connect(**settings) as source:
         source.execute("set transaction isolation level repeatable read")
-        source.execute("set local lock_timeout to '4 seconds'")
+        source.execute("set local lock_timeout to '4s'")
         source.execute("select pg_advisory_xact_lock(24514)")
         before = inventory(source)
         source.execute(MIGRATION.read_text(encoding="utf8"), prepare=False)
