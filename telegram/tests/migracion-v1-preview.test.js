@@ -69,6 +69,12 @@ before(() => {
       }
       return Response.json({}, { status:403 });
     }
+    if (fn === "nexo_fase5_comentarios") {
+      assert.equal(data.p_respaldo, proof);
+      assert.equal(data.p_datos.token, token);
+      assert.equal(data.p_datos.auth_id, undefined);
+      return Response.json({ id:data.p_datos.id });
+    }
     if (fn === "nexo_fase5_personal") {
       assert.equal(data.p_respaldo, proof);
       assert.equal(data.p_datos.token, token);
@@ -256,8 +262,14 @@ test("las publicaciones permanentes conservan la guardia del Preview y validan e
     assert.equal(post.status,200);
     assert.deepEqual(post.body,{ id });
     assert.equal((await request(web, { op:"archivar_publicacion", datos:{id,version:1} })).status,403);
+    assert.equal((await request(web, { op:"comentarios_nexo" })).status,409);
+    process.env.NEXO_FASE5_COMENTARIOS = "1";
+    const comment = { id, publicacion:id, padre:"bb02307c-0ce5-46ab-b8b8-d893ced2ba4c", texto:"Respuesta" };
+    assert.equal((await request(web, { op:"comentar", datos:{ ...comment, padre:"inválido" } })).status,400);
+    assert.equal((await request(web, { op:"comentar", datos:{ ...comment, auth_id:"otra-uuid" } })).status,200);
     assert.equal((await request(web, { op:"publicar" })).status,409);
   } finally {
+    delete process.env.NEXO_FASE5_COMENTARIOS;
     delete process.env.NEXO_FASE5_PUBLICACIONES;
     delete process.env.NEXO_FASE5_PERSONAL;
     process.env.VERCEL_GIT_COMMIT_REF = branch;

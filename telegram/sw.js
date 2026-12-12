@@ -1,8 +1,8 @@
 // Service worker mínimo: permite instalar la app. Guarda solo la página e íconos para que abra
 // rápido; los datos (/api) siempre van a internet para que nunca veas apuestas viejas.
-const CACHE = "nexo-shell-06";
+const CACHE = "nexo-shell-07";
 const BASICOS = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png",
-  "/app/main.js", "/app/api.js", "/app/session.js", "/app/navigation.js", "/app/post-images.js", "/app/permanent-posts.js",
+  "/app/main.js", "/app/api.js", "/app/session.js", "/app/navigation.js", "/app/post-images.js", "/app/permanent-posts.js", "/app/post-comments.js",
   "/app/home.js", "/app/theme.js", "/app/personal-settings.js", "/app/beta-access.js", "/app/pwa-update.js", "/styles/tokens.css", "/styles/global.css", "/styles/nexo.css",
   "/favicon.svg", "/apple-touch-icon.png", "/icon-maskable-192.png", "/icon-maskable-512.png",
   "/fonts/archivo-latin-var.woff2", "/fonts/barlow-condensed-latin-600-normal.woff2",

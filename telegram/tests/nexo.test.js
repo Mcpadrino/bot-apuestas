@@ -557,8 +557,9 @@ test("Fase 5 marca todos los avisos y conserva el historial y el contador si el 
   }
 });
 
-test("Fase 5 permite crear, editar y archivar una publicación privada desde Comunidad", async () => {
+test("Fase 5 permite crear, comentar, responder, editar y archivar una publicación privada desde Comunidad", async () => {
   const context = await browser.newContext({ ...devices["Pixel 7"] });
+  const comments = [];
   let item, archived = false;
   try {
     await context.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
@@ -571,7 +572,15 @@ test("Fase 5 permite crear, editar y archivar una publicación privada desde Com
       if (op === "publicaciones_nexo") return route.fulfill({ json:{
         lista:item && !archived ? [item] : [], siguiente:null,
         permisos:["publicar_permanente", "editar_publicacion", "archivar_publicacion"],
+        comentarios:true,
       } });
+      if (op === "comentarios_nexo") return route.fulfill({ json:{
+        lista:comments.filter(comment => datos.padre === comment.padre), comentar:true, archivar:true, siguiente:null,
+      } });
+      if (op === "comentar") {
+        comments.push({ ...datos, mio:true });
+        return route.fulfill({ json:{ id:datos.id } });
+      }
       if (op === "publicar_permanente") {
         assert.equal(datos.visibilidad, "privada");
         item = { ...datos, version:1, creada:new Date().toISOString(), mio:true };
@@ -601,6 +610,15 @@ test("Fase 5 permite crear, editar y archivar una publicación privada desde Com
     await card.waitFor();
     assert.match(await card.textContent(), /<img> Análisis privado/);
     assert.equal(await card.locator("img").count(), 0);
+    await card.getByText("Comentarios", { exact:true }).click();
+    await card.getByRole("textbox", { name:"Escribe un comentario" }).fill("Un comentario");
+    await card.getByRole("button", { name:"Comentar" }).click();
+    await card.getByText("Un comentario", { exact:true }).waitFor();
+    await card.getByText("Respuestas", { exact:true }).click();
+    await card.getByRole("textbox", { name:"Escribe tu respuesta" }).fill("<b> Una respuesta");
+    await card.getByRole("button", { name:"Responder" }).click();
+    await card.getByText("<b> Una respuesta", { exact:true }).waitFor();
+    assert.equal(comments[1].padre, comments[0].id);
     await card.getByRole("button", { name:"Editar" }).click();
     await page.fill("#nx-posts-texto", "Análisis corregido");
     await page.click("#nx-posts-enviar");

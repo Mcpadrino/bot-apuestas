@@ -1,3 +1,5 @@
+import { commentThread } from "./post-comments.js";
+
 export function mountPermanentPosts(root, api) {
   const find = part => root.querySelector("#nx-posts-" + part);
   const form = find("form"), field = find("texto"), link = find("enlace"), scope = find("visibilidad");
@@ -33,7 +35,7 @@ export function mountPermanentPosts(root, api) {
     return button;
   }
 
-  function card(post) {
+  function card(post, comments) {
     const article = node("article", "", "msg" + (post.mio ? " mio" : ""));
     const head = node("header", "", "cabeza");
     const author = node("div", "", "quien-pub");
@@ -78,6 +80,7 @@ export function mountPermanentPosts(root, api) {
       }
     }));
     if (controls.childElementCount) article.append(controls);
+    if (comments) article.append(commentThread(api, post.id));
     return article;
   }
 
@@ -98,7 +101,7 @@ export function mountPermanentPosts(root, api) {
       form.hidden = !editing && !permissions.includes("publicar_permanente");
       if (!append) list.replaceChildren();
       if (!append && !data.lista.length) list.append(node("p", "Todavía no hay publicaciones permanentes.", "empty"));
-      list.append(...data.lista.map(card));
+      list.append(...data.lista.map(post => card(post, data.comentarios)));
       more.hidden = !cursor;
       message();
     } catch (error) {

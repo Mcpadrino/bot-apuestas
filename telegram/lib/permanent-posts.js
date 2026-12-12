@@ -6,13 +6,21 @@ const create = "publicar_permanente";
 const edit = "editar_publicacion";
 const archive = "archivar_publicacion";
 const actions = new Set([feed, create, edit, archive]);
+const comments = "comentarios_nexo";
+const commentActions = new Set([comments, "comentar", "archivar_comentario"]);
 const uuid = value => typeof value === "string" && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
 const date = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/.test(value)
   && !Number.isNaN(Date.parse(value));
 const object = value => value && typeof value === "object" && !Array.isArray(value);
 
-export const isPermanentPostOperation = action => actions.has(action);
+export const isPermanentPostOperation = action => actions.has(action) || commentActions.has(action);
 export const permanentPostsEnabled = req => config("NEXO_FASE5_PUBLICACIONES") === "1" && personalPreviewAuthorized(req);
+const commentsEnabled = req => permanentPostsEnabled(req) && config("NEXO_FASE5_COMENTARIOS") === "1";
+
+function readCursor(cursor) {
+  if (cursor == null) return {};
+  return object(cursor) && uuid(cursor.id) && date(cursor.creada) ? { cursor:{ id:cursor.id, creada:cursor.creada } } : null;
+}
 
 function cleanLink(value) {
   if (typeof value !== "string" || value.length > 500 || /[\s\\]/u.test(value) || !/^https:\/\/[^/]/i.test(value)) return null;
@@ -24,11 +32,7 @@ function cleanLink(value) {
 
 function postData(action, data = {}) {
   if (!object(data)) return null;
-  if (action === feed) {
-    const cursor = data.cursor;
-    if (cursor == null) return {};
-    return object(cursor) && uuid(cursor.id) && date(cursor.creada) ? { cursor:{ id:cursor.id, creada:cursor.creada } } : null;
-  }
+  if (action === feed) return readCursor(data.cursor);
   const { id, version, texto, enlace, visibilidad } = data;
   if (!uuid(id)) return null;
   if (action !== create && (!Number.isInteger(version) || version < 1 || version > 999999999)) return null;
@@ -39,14 +43,33 @@ function postData(action, data = {}) {
   return { id, version:action === edit ? version : undefined, texto:texto.trim(), enlace:link, visibilidad };
 }
 
+function commentData(action, data) {
+  if (!object(data)) return null;
+  const { publicacion, padre, id, texto } = data;
+  if (!uuid(publicacion) || (padre != null && !uuid(padre))) return null;
+  const thread = { publicacion, padre:padre ?? null };
+  if (action === comments) {
+    const pagination = readCursor(data.cursor);
+    return pagination && { ...thread, ...pagination };
+  }
+  if (!uuid(id)) return null;
+  if (action === "archivar_comentario") return { ...thread, id };
+  if (typeof texto !== "string" || !texto.trim() || Array.from(texto).length > 500) return null;
+  return { ...thread, id, texto:texto.trim() };
+}
+
 export async function permanentPostOperation(req, res, action, data, token) {
   if (!permanentPostsEnabled(req)) return res.status(409).json({ error:"Las publicaciones permanentes aún no están habilitadas." });
-  const change = postData(action, data);
+  const isComment = commentActions.has(action);
+  if (isComment && !commentsEnabled(req)) return res.status(409).json({ error:"Los comentarios aún no están habilitados." });
+  const change = isComment ? commentData(action, data) : postData(action, data);
   if (!change) return res.status(400).json({ error:"Revisa los datos de la publicación." });
   try {
-    const result = await migrationRpc("nexo_fase5_publicaciones", action, { ...change, token });
+    const fn = isComment ? "nexo_fase5_comentarios" : "nexo_fase5_publicaciones";
+    const result = await migrationRpc(fn, action, { ...change, token });
     if (result?.conflicto) return res.status(409).json({ error:"La publicación cambió o ya no está disponible. Actualiza la lista." });
     if (result?.limite) return res.status(429).json({ error:"Espera un minuto antes de volver a publicar." });
+    if (action === feed && commentsEnabled(req)) result.comentarios = true;
     return res.status(200).json(result);
   } catch (error) {
     if ([401, 403].includes(error.status)) return res.status(403).json({ error:"No tienes permiso para esa acción." });

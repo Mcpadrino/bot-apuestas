@@ -24,6 +24,8 @@ const inbox = (action, token, data = {}) =>
   get("select public.nexo_fase5_avisos($1,$2,$3) as value", [action, JSON.stringify({ token, ...data }), snapshotSha]);
 const post = (action, token, data = {}) =>
   get("select public.nexo_fase5_publicaciones($1,$2,$3) as value", [action, JSON.stringify({ token, ...data }), snapshotSha]);
+const comment = (action, token, data = {}) =>
+  get("select public.nexo_fase5_comentarios($1,$2,$3) as value", [action, JSON.stringify({ token, ...data }), snapshotSha]);
 
 const preserved = () => get(`select jsonb_build_object(
   'usuarios',(select jsonb_agg(to_jsonb(x) order by chat_id) from public.usuarios x),
@@ -215,7 +217,33 @@ test("consulta aditiva conserva registros y permisos, vincula una identidad y re
   assert.equal(next.lista.length, 2);
   assert.equal(new Set([...page.lista, ...next.lista].map(item => item.id)).size, 22);
   assert.equal(next.siguiente, null);
-  assert.deepEqual(await post("archivar_publicacion", token, { id:draft.id, version:2 }), { id:draft.id });
+
+  await db.exec(await readFile(new URL("fase5/migrations/20261212062636_nexo_fase5_comentarios.sql", root), "utf8"));
+  assert.equal(await get("select has_function_privilege('authenticated','public.nexo_fase5_comentarios(text,jsonb,text)','EXECUTE') as value"), false);
+  assert.equal(await get("select has_table_privilege('service_role','privado.nexo_fase5_comentarios','SELECT') as value"), false);
+  const rootComment = { publicacion:draft.id, id:randomUUID(), texto:"Comentario" };
+  await assert.rejects(comment("comentar", otherToken, rootComment), /deshabilitada/);
+  await db.query(`insert into privado.nexo_fase5_permisos(auth_id, capacidad, activo)
+    select u, a, true from unnest(array[$1::uuid,$2::uuid]) u cross join
+      unnest(array['comentar','archivar_comentario']) a`, [account, second]);
+  for (let i = 0; i < 2; i++) assert.deepEqual(await comment("comentar", otherToken, { ...rootComment, auth_id:account }), { id:rootComment.id });
+  assert.equal((await comment("comentarios_nexo", token, rootComment)).lista[0].mio, false);
+  assert.deepEqual(await comment("archivar_comentario", token, rootComment), { conflicto:true });
+  const reply = { publicacion:draft.id, id:randomUUID(), padre:rootComment.id, texto:"Respuesta" };
+  assert.deepEqual(await comment("comentar", token, reply), { id:reply.id });
+  const replyPage = await comment("comentarios_nexo", otherToken, reply);
+  assert.deepEqual(replyPage.lista.map(item => [item.texto,item.mio]), [["Respuesta",false]]);
+  await assert.rejects(comment("comentar", token, { ...reply, id:randomUUID(), padre:reply.id }), /Hilo no disponible/);
+  await assert.rejects(comment("comentarios_nexo", token, { ...reply, publicacion:next.lista[0].id }), /Hilo no disponible/);
+  await post("editar_publicacion", token, { ...editData, version:2, visibilidad:"privada" });
+  await assert.rejects(comment("comentarios_nexo", otherToken, reply), /Hilo no disponible/);
+  assert.deepEqual(await comment("archivar_comentario", token, reply), { id:reply.id });
+  assert.deepEqual((await comment("comentarios_nexo", token, reply)).lista, []);
+  await db.exec(await readFile(new URL("fase5/desactivar-comentarios.sql", root), "utf8"));
+  await assert.rejects(comment("comentar", token, { ...rootComment, id:randomUUID() }), /deshabilitada/);
+  assert.equal(await get("select count(*)::int as value from privado.nexo_fase5_comentarios"), 2);
+  assert.deepEqual(await post("archivar_publicacion", token, { id:draft.id, version:3 }), { id:draft.id });
+  await assert.rejects(comment("comentarios_nexo", token, rootComment), /Hilo no disponible/);
   assert.equal((await post("publicaciones_nexo", otherToken)).lista.some(item => item.id === draft.id), false);
   assert.equal(await get("select count(*)::int as value from privado.nexo_fase5_publicaciones where archivada is not null"), 1);
   await db.exec(await readFile(new URL("fase5/desactivar-publicaciones.sql", root), "utf8"));
