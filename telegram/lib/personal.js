@@ -1,8 +1,10 @@
 import { equipoPorClave, sugerencias } from "./espn.js";
 import { migrationRpc } from "./migration-v1.js";
 import { personalPreviewAuthorized } from "./runtime.js";
+import { normalizeProfileImage } from "./profile-image.js";
 
-const actions = new Set(["perfil_texto", "tema", "fav", "sugerir"]);
+const actions = new Set(["perfil_texto", "tema", "fav", "sugerir", "avatar", "portada"]);
+const mediaOperations = new Set(["avatar", "portada"]);
 const unavailable = { capacidades: [], personal: null };
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const text = (value, limit) => typeof value === "string" && Array.from(value).length <= limit;
@@ -63,10 +65,14 @@ function cleanTeam(team, intensidad) {
 
 export const isPersonalOperation = op => actions.has(op);
 
-export async function readPersonal(req, token) {
+export async function readPersonal(req, token, modal = false) {
   if (!personalPreviewAuthorized(req)) return unavailable;
   const result = await migrationRpc("nexo_fase5_personal", "leer", { token }).catch(() => null);
-  return result && Array.isArray(result.capacidades) ? result : unavailable;
+  if (!result || !Array.isArray(result.capacidades)) return unavailable;
+  if (modal && result.capacidades.some(name => mediaOperations.has(name))) {
+    result.medios = await migrationRpc("nexo_fase5_medios", "leer", { token }).catch(() => null);
+  }
+  return result;
 }
 
 export function mergePersonal(base, state, modal = false) {
@@ -76,7 +82,10 @@ export function mergePersonal(base, state, modal = false) {
   const result = { ...base, capacidades_personales: state.capacidades };
   if (nombre) result.nombre = nombre;
   if (modal) {
+    const media = state.medios || {};
     result.perfil = { ...base.perfil, ...text };
+    if (Object.hasOwn(media, "avatar")) result.foto = media.avatar;
+    if (Object.hasOwn(media, "portada")) result.perfil.portada_foto = media.portada;
     if (equipo_fav !== undefined) result.equipo = equipo_fav;
   } else {
     if (Object.keys(tema).length) result.tema = { ...base.tema, ...tema };
@@ -98,6 +107,12 @@ export async function personalOperation(req, res, op, data, token) {
       || Object.entries(change).some(([key, value]) => !Object.hasOwn(preferences, key) || !preferences[key](value))) {
       return res.status(400).json({ error: "Preferencias de diseño inválidas." });
     }
+  } else if (mediaOperations.has(op)) {
+    if (!(await readPersonal(req, token)).capacidades.includes(op)) {
+      return res.status(403).json({ error: "Esta cuenta no tiene permiso para cambiar esa imagen." });
+    }
+    try { change = await normalizeProfileImage(op, data.imagen); }
+    catch { return res.status(400).json({ error: "La imagen está dañada o excede el tamaño permitido." }); }
   } else {
     if (!(await readPersonal(req, token)).capacidades.includes("fav")) {
       return res.status(403).json({ error: "El equipo favorito aún no se puede editar en esta cuenta." });
@@ -116,7 +131,8 @@ export async function personalOperation(req, res, op, data, token) {
     change = team ? cleanTeam(team, data.intensidad) : null;
   }
   try {
-    return res.status(200).json(await migrationRpc("nexo_fase5_personal", op, { token, cambio: change }));
+    const fn = mediaOperations.has(op) ? "nexo_fase5_medios" : "nexo_fase5_personal";
+    return res.status(200).json(await migrationRpc(fn, op, { token, cambio: change }));
   } catch (error) {
     if ([401, 403].includes(error.status)) return res.status(403).json({ error: "Esta cuenta no tiene permiso para ese cambio." });
     if (error.status === 400) return res.status(400).json({ error: "El servidor rechazó esos datos." });

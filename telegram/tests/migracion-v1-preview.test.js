@@ -15,6 +15,7 @@ const cookie = "__Host-nexo=" + token;
 const source = "https://" + BITACORA_V1_REF + ".supabase.co";
 const events = [];
 let personalAllowed = false;
+let mediaAllowed = false;
 const originalFetch = fetch;
 
 before(() => {
@@ -46,12 +47,22 @@ before(() => {
     }
     if (fn === "nexo_v1_comunidad" && data.p_accion === "imagen") return Response.json("data:image/png;base64,AA==");
     if (fn === "nexo_v1_comunidad" && data.p_accion === "feed") return Response.json([]);
+    if (fn === "nexo_fase5_avisos") {
+      assert.equal(data.p_respaldo, proof);
+      assert.equal(data.p_datos.token, token);
+      assert.equal(data.p_datos.usuario, undefined);
+      if (data.p_accion === "bandeja_leer") {
+        assert.equal(data.p_datos.id, "9223372036854775807");
+        return Response.json({ ok:true });
+      }
+      return Response.json({}, { status:403 });
+    }
     if (fn === "nexo_fase5_personal") {
       assert.equal(data.p_respaldo, proof);
       assert.equal(data.p_datos.token, token);
       assert.equal(data.p_datos.usuario, undefined);
       if (data.p_accion === "leer") return Response.json({
-        capacidades: personalAllowed ? ["perfil_texto", "tema", "fav"] : [],
+        capacidades: personalAllowed ? ["perfil_texto", "tema", "fav", ...(mediaAllowed ? ["avatar", "portada"] : [])] : [],
         personal: { perfil:{ nombre:"Mi nombre", bio:"Mi biografía" }, tema:{ acento:null }, equipo_fav:null },
       });
       if (!personalAllowed) return Response.json({}, { status:403 });
@@ -59,6 +70,12 @@ before(() => {
         assert.deepEqual(data.p_datos.cambio, { nombre:"Nombre válido", bio:"", frase:"" });
       }
       return Response.json(data.p_accion === "fav" ? {equipo_fav:null} : {ok:true});
+    }
+    if (fn === "nexo_fase5_medios") {
+      assert.equal(data.p_datos.token, token);
+      assert.equal(data.p_datos.usuario, undefined);
+      assert.ok(mediaAllowed);
+      return Response.json(data.p_accion === "leer" ? { avatar:null } : { ok:true });
     }
     if (fn === "mas" && data.p_accion === "perfil") {
       return Response.json({ nombre:"Nombre histórico", tema:{ modo:"auto", acento:"#110011" }, equipo_fav:{ k:"1.5" } });
@@ -148,6 +165,7 @@ test("Fase 5 limita las escrituras al Preview autorizado y separa cada permiso",
     assert.equal((await request(web,{op:"tema",datos:validTheme,origin:"https://otro.vercel.app"})).status,403);
     assert.equal((await request(web,{op:"tema",datos:validTheme,session:""})).status,401);
     assert.equal((await request(web,{op:"tema",datos:validTheme})).status,403);
+    assert.equal((await request(web,{op:"avatar",datos:{imagen:null}})).status,403);
     const otherProfile = (await request(web,{op:"perfil_ver",datos:{uid:"other"}})).body;
     assert.equal(otherProfile.perfil.bio,"Histórica");
     assert.equal(otherProfile.capacidades_personales,undefined);
@@ -157,6 +175,11 @@ test("Fase 5 limita las escrituras al Preview autorizado y separa cada permiso",
     assert.equal((await request(web,{op:"perfil_texto",datos:{perfil:{nombre:"Nombre válido",bio:"",frase:"",mostrar_dinero:true}}})).status,400);
     assert.equal((await request(web,{op:"perfil_texto",datos:{usuario:"otro",perfil:{nombre:"Nombre válido",bio:"",frase:""}}})).status,200);
     assert.equal((await request(web,{op:"tema",datos:validTheme})).status,200);
+    assert.equal((await request(web,{op:"avatar",datos:{imagen:null}})).status,403);
+    assert.equal((await request(web,{op:"perfil_ver",datos:{uid:"own"}})).body.perfil.bio,"Mi biografía");
+    mediaAllowed = true;
+    assert.equal((await request(web,{op:"avatar",datos:{imagen:"data:image/svg+xml;base64,AA=="}})).status,400);
+    assert.equal((await request(web,{op:"portada",datos:{imagen:null}})).status,200);
     assert.deepEqual((await request(web,{op:"fav",datos:{k:""}})).body,{equipo_fav:null});
     assert.equal((await request(web,{op:"registrar"})).status,409);
     assert.equal((await request(web,{op:"publicar"})).status,409);
@@ -164,10 +187,12 @@ test("Fase 5 limita las escrituras al Preview autorizado y separa cada permiso",
     assert.deepEqual(mine.tema,{modo:"auto",acento:null});
     assert.equal(mine.equipo_fav,null);
     assert.equal((await request(web,{op:"perfil_ver",datos:{uid:"own"}})).body.perfil.bio,"Mi biografía");
+    assert.equal((await request(web,{op:"perfil_ver",datos:{uid:"own"}})).body.foto,null);
   } finally {
     delete process.env.NEXO_FASE5_PERSONAL;
     process.env.VERCEL_GIT_COMMIT_REF = branch;
     personalAllowed = false;
+    mediaAllowed = false;
   }
 });
 
@@ -176,4 +201,26 @@ test("la sincronización guarda solo preferencias modificadas, también si se li
     { modo:"oscuro", acento:"#5b6cff", inicio:["hoy"], futuro:true },
     { modo:"oscuro", acento:null, inicio:null, futuro:false },
   ), { acento:null, inicio:null });
+});
+
+test("los avisos requieren el Preview exacto y la autorización propia de cada escritura", async () => {
+  const branch = process.env.VERCEL_GIT_COMMIT_REF;
+  process.env.VERCEL_GIT_COMMIT_REF = FASE5_BRANCH;
+  process.env.NEXO_FASE5_PERSONAL = "1";
+  try {
+    assert.equal((await request(web, { op:"bandeja_leer_todo" })).status,409);
+    process.env.NEXO_FASE5_AVISOS = "1";
+    assert.equal((await request(web, { op:"bandeja_leer_todo", session:"" })).status,401);
+    assert.equal((await request(web, { op:"bandeja_leer_todo", host:"otro.vercel.app" })).status,503);
+    assert.equal((await request(web, { op:"bandeja_leer_todo" })).status,403);
+    assert.equal((await request(web, { op:"bandeja_leer", datos:{ id:"9223372036854775808" } })).status,400);
+    assert.equal((await request(web, { op:"bandeja_leer", datos:{ id:9007199254740992 } })).status,400);
+    const marked = await request(web, { op:"bandeja_leer", datos:{ id:"9223372036854775807", usuario:"another" } });
+    assert.equal(marked.status,200);
+    assert.match(marked.headers["Cache-Control"] || marked.headers["cache-control"], /no-store/);
+  } finally {
+    delete process.env.NEXO_FASE5_AVISOS;
+    delete process.env.NEXO_FASE5_PERSONAL;
+    process.env.VERCEL_GIT_COMMIT_REF = branch;
+  }
 });

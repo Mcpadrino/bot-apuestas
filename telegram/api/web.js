@@ -1,5 +1,6 @@
 import { findMigrationSession, isMigrationRead, migrationCommunity, migrationIdentity } from "../lib/migration-v1.js";
 import { isPersonalOperation, mergePersonal, personalOperation, readPersonal } from "../lib/personal.js";
+import { inboxOperation, useNexoInbox } from "../lib/inbox.js";
 import { supportedPushEndpoint, pushKeysValid } from "../lib/push-destinations.js";
 import { backendEnabled, betaMode, fase5Mode, migrationMode } from "../lib/runtime.js";
 import { isManagedAuthOperation, managedAuth, sameOriginJSON, webSession, writeSession } from "../lib/beta-auth.js";
@@ -135,6 +136,7 @@ export default async function handler(req, res) {
       }
       if (b.op === "terminos") return res.status(200).json(await migrationIdentity("terminos", { usuario }));
       if (fase5Mode() && isPersonalOperation(b.op)) return await personalOperation(req, res, b.op, b.datos, session);
+      if (useNexoInbox(req, b.op)) return await inboxOperation(res, b.op, b.datos, session);
       if (!isMigrationRead(b.op)) return res.status(409).json({ error: "La consulta histórica conserva los datos de Bitácora. Esta acción se habilitará después de la transición." });
     }
 
@@ -236,7 +238,7 @@ export default async function handler(req, res) {
         return res.status(200).json(await rpc("perfiles", "avatares", { usuario }));
       case "perfil_ver": {
         const profile = await rpc("perfiles", "ver", { usuario, uid: txt((b.datos || {}).uid, 20) });
-        return res.status(200).json(fase5Mode() && profile?.mio ? mergePersonal(profile, await readPersonal(req, session), true) : profile);
+        return res.status(200).json(fase5Mode() && profile?.mio ? mergePersonal(profile, await readPersonal(req, session, true), true) : profile);
       }
       case "perfil_editar": {
         const d = (b.datos || {}).perfil || {};

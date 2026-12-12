@@ -195,11 +195,21 @@ function iconoSvg(nombre, cls = "ico") {
 }
 // Tarjeta de identidad en la página Perfil (datos propios; nada de cantidades)
 async function pintarPerfilPagina() {
+  const generacion = sesionGeneracion;
   const nombre = (perfil && perfil.nombre) || "Mi perfil", eq = perfil && perfil.equipo_fav;
   $("pf-tj-nom").textContent = nombre;
   $("pf-tj-eq").textContent = eq && eq.nombre ? "Le va a " + eq.nombre : "Sin equipo favorito todavía";
   let propio = null;
-  try { const a = await cargarAvatares(); propio = Object.values(a).find(x => x.yo) || null; } catch (e) {}
+  try {
+    const a = await cargarAvatares();
+    const cuenta = Object.entries(a).find(([, persona]) => persona.yo);
+    propio = cuenta?.[1] ?? null;
+    if (cuenta && perfil?.capacidades_personales?.includes("avatar")) {
+      const detalle = await api("perfil_ver", { uid: cuenta[0] });
+      if (detalle?.mio) propio = { ...propio, foto: detalle.foto };
+    }
+  } catch (e) {}
+  if (generacion !== sesionGeneracion) return;
   ponerCara($("pf-tj-av"), propio, nombre);
 }
 function pintarShell() {
@@ -1532,14 +1542,21 @@ function ponerCara(span, a, nombre) {      // foto > emoji > inicial, con su col
   if (a.foto && /^data:image\//.test(a.foto)) span.style.backgroundImage = `url("${a.foto}")`;
   else span.textContent = a.emoji || nombre.trim()[0].toUpperCase();
 }
-let pfDatos = null, pfEdit = null;
+let pfDatos = null, pfEdit = null, pfSolicitud = 0, medioGuardando = false;
 async function abrirPerfil(uid) {
   if (!uid) return;
+  const solicitud = ++pfSolicitud, generacion = sesionGeneracion;
   cargarAvatares();
   const v = $("pf"); v.hidden = false; v.scrollTop = 0; document.body.style.overflow = "hidden";
+  cerrarAcom();
+  for (const id of ["pf-cam-portada", "pf-cam-av", "pf-editar", "pf-medios"]) $(id).hidden = true;
+  $("pf-medios-estado").textContent = "";
   $("pf-editor").hidden = true; $("pf-nombre").textContent = "Cargando…"; ["pf-frase", "pf-bio"].forEach(i => $(i).textContent = "");
   ["pf-chips", "pf-stats", "pf-mejor", "pf-insignias"].forEach(i => $(i).innerHTML = "");
-  try { pfDatos = await api("perfil_ver", { uid }); } catch (e) { pfDatos = null; }
+  let recibido;
+  try { recibido = await api("perfil_ver", { uid }); } catch (e) {}
+  if (solicitud !== pfSolicitud || generacion !== sesionGeneracion) return;
+  pfDatos = recibido;
   if (!pfDatos) { $("pf-nombre").textContent = "No encontré ese perfil."; return; }
   pintarPerfil();
 }
@@ -1553,8 +1570,16 @@ function pintarPerfilCabeza() {
 function pintarPerfil() {
   const d = pfDatos, pr = d.perfil || {}, st = d.stats || {}, eq = d.equipo;
   const edicionPersonal = Array.isArray(d.capacidades_personales);
+  const editarAvatar = d.mio && edicionPersonal && d.capacidades_personales.includes("avatar");
+  const editarPortada = d.mio && edicionPersonal && d.capacidades_personales.includes("portada");
   pintarPerfilCabeza();
-  $("pf-cam-portada").hidden = $("pf-cam-av").hidden = !d.mio || edicionPersonal;
+  $("pf-cam-av").hidden = !d.mio || (edicionPersonal && !editarAvatar);
+  $("pf-cam-portada").hidden = !d.mio || (edicionPersonal && !editarPortada);
+  $("pf-cam-av").toggleAttribute("data-personal-edit", editarAvatar);
+  $("pf-cam-portada").toggleAttribute("data-personal-edit", editarPortada);
+  $("pf-medios").hidden = !editarAvatar && !editarPortada;
+  $("pf-quitar-avatar").hidden = !editarAvatar || !d.foto;
+  $("pf-quitar-portada").hidden = !editarPortada || !pr.portada_foto;
   $("pf-nombre").textContent = d.nombre; $("pf-frase").textContent = pr.frase || ""; $("pf-bio").textContent = pr.bio || "";
   const ch = $("pf-chips"); ch.innerHTML = "";
   if (eq && eq.nombre) { const c = el("span"); if (okUrl(eq.logo)) { const im = el("img"); im.src = eq.logo; im.alt = ""; c.append(im); } c.append("Le va a " + eq.nombre); ch.append(c); }
@@ -1620,7 +1645,7 @@ function verTicket(t) {
 }
 $("pf-ver-x").addEventListener("click", () => { $("pf-ver").hidden = true; });
 $("pf-subir").addEventListener("click", () => abrirNuevaHistoria(null, { donde: "muro" }));
-function cerrarPerfil() { $("pf").hidden = true; document.body.style.overflow = ""; }
+function cerrarPerfil() { pfSolicitud++; cerrarAcom(); $("pf").hidden = true; document.body.style.overflow = ""; }
 $("pf-cerrar").addEventListener("click", cerrarPerfil);
 $("menu-perfil").addEventListener("click", () => { cerrarMenu(); irA("perfil"); });
 $("perfil-abrir").addEventListener("click", async () => {
@@ -1682,15 +1707,23 @@ function fotoPortada(file) {
 }
 // ↔️ acomodar la portada: arrastrar y acercar, como en Facebook; al final se recorta a 1200×450
 let acom = null;
-function acomodarPortada(src) {
+function acomodarPortada(src, seleccion = null) {
   $("pf").classList.add("acomodando");
   const img = new Image();
-  img.onerror = () => { $("pf").classList.remove("acomodando"); estado("Esa imagen no se pudo abrir."); };
+  function liberar() { if (src.startsWith("blob:")) URL.revokeObjectURL(src); }
+  img.onerror = () => {
+    liberar(); $("pf").classList.remove("acomodando");
+    if (seleccion && seleccionActual(seleccion)) $("pf-medios-estado").textContent = "Esa imagen no se pudo abrir.";
+    else if (!seleccion) estado("Esa imagen no se pudo abrir.");
+  };
   img.onload = () => {
+    liberar();
+    if (seleccion && !seleccionActual(seleccion)) return;
     const cv = $("pf-acom-cv"), caja = $("pf-portada"), dpr = Math.min(2, devicePixelRatio || 1);
     $("pf-acom").hidden = false; $("pf").classList.add("acomodando");
     cv.width = Math.round(caja.clientWidth * dpr); cv.height = Math.round(caja.clientHeight * dpr);
-    acom = { img, s0: Math.max(cv.width / img.width, cv.height / img.height), z: 1, x: 0, y: 0 };
+    acom = { img, s0: Math.max(cv.width / img.width, cv.height / img.height), z: 1, x: 0, y: 0, seleccion };
+    $("pf-acom-ok").textContent = seleccion ? "Guardar portada" : "Listo";
     $("pf-acom-zoom").value = 1; dibujarAcom();
   };
   img.src = src;
@@ -1725,12 +1758,18 @@ function cerrarAcom() { $("pf-acom").hidden = true; $("pf").classList.remove("ac
 $("pf-acom-no").addEventListener("click", cerrarAcom);
 $("pf-acom-ok").addEventListener("click", () => {
   if (!acom) return;
+  const { seleccion } = acom;
   const cv = $("pf-acom-cv"), W = cv.width, H = cv.height, { w, h } = limitesAcom(W, H), O = 1200 / W;
-  const o = document.createElement("canvas"); o.width = 1200; o.height = Math.round(H * O);
+  const o = document.createElement("canvas"); o.width = 1200; o.height = seleccion ? 450 : Math.round(H * O);
   const c = o.getContext("2d"); c.fillStyle = "#000"; c.fillRect(0, 0, o.width, o.height);
   c.drawImage(acom.img, ((W - w) / 2 + acom.x) * O, ((H - h) / 2 + acom.y) * O, w * O, h * O);
   let q = .8, d = o.toDataURL("image/jpeg", q); while (d.length > 240000 && q > .3) { q -= .08; d = o.toDataURL("image/jpeg", q); }
-  if (d.length > 255000) { estado("La portada quedó muy pesada, prueba otra foto."); return; }
+  if (d.length > (seleccion ? 253359 : 255000)) { estado("La portada quedó muy pesada, prueba otra foto."); return; }
+  if (seleccion) {
+    cerrarAcom();
+    void guardarMedioPersonal("portada", () => d, seleccion);
+    return;
+  }
   pfEdit.portada_foto = d; cerrarAcom(); pintarEditor();
   estado("Así quedó tu portada. Toca Guardar abajo para que la vean todos."); setTimeout(() => estado(""), 4000);
 });
@@ -1750,10 +1789,58 @@ async function atajoFoto(input, campo, fn) {
 }
 $("pf-in-portada").addEventListener("change", () => {
   const f = $("pf-in-portada").files[0]; if (!f) return;
+  if (Array.isArray(pfDatos?.capacidades_personales)) {
+    const seleccion = seleccionarMedio("portada");
+    if (seleccion) { $("pf").scrollTop = 0; acomodarPortada(URL.createObjectURL(f), seleccion); }
+    $("pf-in-portada").value = "";
+    return;
+  }
   if ($("pf-editor").hidden) $("pf-editar").click();
   $("pf").scrollTop = 0; acomodarPortada(URL.createObjectURL(f)); $("pf-in-portada").value = "";
 });
-$("pf-in-av").addEventListener("change", () => atajoFoto($("pf-in-av"), "foto", fotoPerfil));
+$("pf-in-av").addEventListener("change", () => {
+  const input = $("pf-in-av");
+  if (!Array.isArray(pfDatos?.capacidades_personales)) return atajoFoto(input, "foto", fotoPerfil);
+  const f = input.files[0], seleccion = seleccionarMedio("avatar");
+  input.value = "";
+  if (f && seleccion) void guardarMedioPersonal("avatar", () => fotoPerfil(f), seleccion);
+});
+
+function seleccionarMedio(op) {
+  if (medioGuardando || !pfDatos?.mio || !pfDatos.capacidades_personales?.includes(op)) return null;
+  return { uid: pfDatos.uid, solicitud: pfSolicitud, generacion: sesionGeneracion };
+}
+function seleccionActual(seleccion) {
+  return pfSolicitud === seleccion.solicitud && sesionGeneracion === seleccion.generacion && !$("pf").hidden;
+}
+async function guardarMedioPersonal(op, preparar, seleccion) {
+  if (medioGuardando || !seleccionActual(seleccion)) return;
+  medioGuardando = true;
+  const mensaje = $("pf-medios-estado");
+  const controles = ["pf-in-av", "pf-in-portada", "pf-quitar-avatar", "pf-quitar-portada"].map($);
+  controles.forEach(control => control.disabled = true);
+  mensaje.textContent = "Guardando…";
+  try {
+    const imagen = await preparar();
+    if (!seleccionActual(seleccion)) return;
+    await api(op, { imagen });
+    if (seleccionActual(seleccion)) {
+      await abrirPerfil(seleccion.uid);
+      if (pfSolicitud === seleccion.solicitud + 1 && !$("pf").hidden) mensaje.textContent = "Guardado en tu perfil de Nexo.";
+    }
+  } catch (error) {
+    if (seleccionActual(seleccion)) mensaje.textContent = error.message || "No se pudo guardar la imagen.";
+  } finally {
+    controles.forEach(control => control.disabled = false);
+    medioGuardando = false;
+  }
+}
+for (const tipo of ["avatar", "portada"]) {
+  $("pf-quitar-" + tipo).addEventListener("click", () => {
+    const seleccion = seleccionarMedio(tipo);
+    if (seleccion) void guardarMedioPersonal(tipo, () => null, seleccion);
+  });
+}
 $("pf-e-cancelar").addEventListener("click", () => { if (pfDatos) abrirPerfil(pfDatos.uid); });
 $("pf-e-sinfoto").addEventListener("click", () => { pfEdit.foto = null; $("pf-e-foto").value = ""; pintarEditor(); });
 
@@ -6100,22 +6187,48 @@ const BJ_DIA = (iso) => {
 };
 const bjHora = (iso) => new Date(iso).toLocaleTimeString("es-MX", { timeZone: "America/Mexico_City", hour: "numeric", minute: "2-digit" });
 const bjTarjeta = (d) => { try { return "/api/tarjeta?d=" + btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); } catch (e) { return null; } };
+let bjNumero = 0, bjRevision = 0;
+const bjHistorica = () => document.documentElement.dataset.consultaV1 === "1";
 function bjContador(n) {
   const c = $("campana-n"), b = $("campana");
-  const antes = Number(c.textContent) || 0;
+  const antes = bjNumero;
+  bjNumero = n;
   c.hidden = !n; c.textContent = n > 99 ? "99+" : String(n || "");
   b.setAttribute("aria-label", n ? `Avisos: ${n} sin leer` : "Avisos");
   if (n > antes) { b.classList.remove("hay"); void b.offsetWidth; b.classList.add("hay"); }
 }
 async function bjContar() {
   if (!token) return;
-  try { bjContador((await api("bandeja_n")).n); } catch (e) {}
+  const sesion = sesionGeneracion, revision = bjRevision;
+  try {
+    const d = await api("bandeja_n");
+    if (sesion === sesionGeneracion && revision === bjRevision) bjContador(d.n);
+  } catch (e) {}
+}
+function bjEstado(mensaje = "") {
+  const estado = $("bj-estado");
+  estado.textContent = mensaje;
+  estado.hidden = !mensaje;
 }
 async function bjAbrir() {
   $("bandeja").hidden = false; $("bj-cerrar").focus();
+  $("bj-leer").hidden = true;
+  bjEstado();
   const L = $("bj-lista"); L.innerHTML = '<p class="bj-vacio">Cargando…</p>';
-  let d; try { d = await api("bandeja"); } catch (e) { L.innerHTML = ""; L.append(el("p", "bj-vacio", e.message || "No se pudo cargar.")); return; }
+  try { await bjCargar(); }
+  catch (e) { L.textContent = ""; bjEstado(e.message || "No se pudieron cargar tus avisos."); }
+}
+async function bjCargar() {
+  const sesion = sesionGeneracion, revision = ++bjRevision;
+  const d = await api("bandeja");
+  if (sesion !== sesionGeneracion || revision !== bjRevision || $("bandeja").hidden) return;
   bjContador(d.no_leidas);
+  const permisos = d.permisos || [];
+  const puedeMarcar = !bjHistorica() || permisos.includes("bandeja_leer");
+  const boton = $("bj-leer");
+  boton.hidden = bjHistorica() && !permisos.includes("bandeja_leer_todo");
+  boton.disabled = !d.no_leidas && !d.lista.some(aviso => !aviso.leido);
+  const L = $("bj-lista");
   L.innerHTML = "";
   if (!d.lista.length) { L.append(el("p", "bj-vacio", "Aquí se guardan tus avisos: señales, resultados, Melate, Progol, comunidad y tu resumen. Elige cuáles quieres en ⚙️.")); return; }
   let dia = "";
@@ -6130,7 +6243,7 @@ async function bjAbrir() {
     it.append(ic, tx);
     if (a.img) { const u = bjTarjeta(a.img); if (u) { const im = el("img", "tj"); im.loading = "lazy"; im.alt = ""; im.src = u; it.append(im); } }
     it.onclick = () => {
-      if (!a.leido) api("bandeja_leer", { id: a.id }).then(bjContar).catch(() => {});
+      if (!a.leido && puedeMarcar) api("bandeja_leer", { id: a.id }).then(bjContar).catch(() => {});
       bjCerrar();
       if (/[?&](historia|ml)=/.test(a.url || "")) { bjDesdeUrl(a.url); return; }
       const h = String(a.url || "").split("#")[1];
@@ -6146,8 +6259,22 @@ $("bandeja").addEventListener("click", (e) => { if (e.target.id === "bandeja") b
 $("bandeja").addEventListener("keydown", (e) => { if (e.key === "Escape") bjCerrar(); });
 $("bj-ajustes").onclick = () => { bjCerrar(); irA("avisos"); };
 $("bj-leer").onclick = async () => {
-  try { await api("bandeja_leer", {}); } catch (e) {}
-  document.querySelectorAll(".bj-item.nuevo").forEach(x => x.classList.remove("nuevo")); bjContador(0);
+  const boton = $("bj-leer"), sesion = sesionGeneracion;
+  boton.disabled = true;
+  bjEstado();
+  try {
+    await api(bjHistorica() ? "bandeja_leer_todo" : "bandeja_leer", {});
+    if (sesion !== sesionGeneracion) return;
+    if ($("bandeja").hidden) await bjContar();
+    else {
+      await bjCargar();
+      bjEstado("Avisos marcados como leídos.");
+    }
+  } catch (e) {
+    if (sesion !== sesionGeneracion) return;
+    boton.disabled = false;
+    bjEstado(e.message || "No se pudo actualizar la bandeja.");
+  }
 };
 document.addEventListener("visibilitychange", () => { if (!document.hidden) bjContar(); });
 setInterval(() => { if (!document.hidden) bjContar(); }, 120000);
@@ -6155,7 +6282,7 @@ setInterval(() => { if (!document.hidden) bjContar(); }, 120000);
 function bjDesdeUrl(u) {
   try {
     const url = new URL(u || location.href, location.origin), id = url.searchParams.get("aviso"), hz = url.searchParams.get("historia");
-    if (id && token) api("bandeja_leer", { id: Number(id) }).then(bjContar).catch(() => {});
+    if (id && token) api("bandeja_leer", { id: bjHistorica() ? id : Number(id) }).then(bjContar).catch(() => {});
     if (hz) { hzPendiente = Number(hz); hzRefrescar(true); }
     const mt = url.searchParams.get("ml");
     if (mt) { mlTab = mt; document.querySelectorAll("#ml-tabs [data-ml]").forEach(x => x.setAttribute("aria-selected", String(x.dataset.ml === mt))); if (!$("v-melate").hidden && mlD) mlPintar(); }

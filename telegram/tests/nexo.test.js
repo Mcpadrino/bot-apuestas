@@ -431,6 +431,8 @@ test("el enlace de recuperación se limpia y permite elegir contraseña", async 
 test("Fase 5 guarda perfil privado y sincroniza cambios de diseño entre dispositivos", { timeout: 45000 }, async () => {
   let owner = { nombre:"Luis de prueba", bio:"Antes", frase:"" };
   let design = { modo:"oscuro" };
+  const media = { avatar:null, portada:null };
+  const sample = fileURLToPath(new URL("./visual/foto-prueba.jpg", import.meta.url));
   const operations = [];
   const contexts = [];
   async function signIn() {
@@ -440,12 +442,12 @@ test("Fase 5 guarda perfil privado y sincroniza cambios de diseño entre disposi
     const page = await context.newPage();
     await page.route("**/api/web", async route => {
       const { op, datos } = route.request().postDataJSON();
-      const capacidades_personales = ["perfil_texto", "tema", "fav"];
+      const capacidades_personales = ["perfil_texto", "tema", "fav", "avatar", "portada"];
       if (op === "nexo_config") return route.fulfill({ json:{ correo:true, disponible:true, solo_consulta:true } });
       if (op === "perfil") return route.fulfill({ json:{ nombre:owner.nombre, tema:design, capacidades_personales } });
       if (op === "perfil_ver" && datos.uid === "luis") return route.fulfill({ json:{
         uid:"luis", mio:true, desde:"2026-01-01", nombre:owner.nombre,
-        perfil:{ bio:owner.bio, frase:owner.frase }, muro:[], capacidades_personales,
+        foto:media.avatar, perfil:{ bio:owner.bio, frase:owner.frase, portada_foto:media.portada }, muro:[], capacidades_personales,
       } });
       if (op === "perfil_texto") {
         owner = datos.perfil;
@@ -454,6 +456,12 @@ test("Fase 5 guarda perfil privado y sincroniza cambios de diseño entre disposi
       }
       if (op === "tema") {
         design = { ...design, ...datos.tema };
+        operations.push(op);
+        return route.fulfill({ json:{ ok:true } });
+      }
+      if (op === "avatar" || op === "portada") {
+        if (datos.imagen !== null) assert.match(datos.imagen, /^data:image\/jpeg;base64,/);
+        media[op] = datos.imagen;
         operations.push(op);
         return route.fulfill({ json:{ ok:true } });
       }
@@ -479,6 +487,16 @@ test("Fase 5 guarda perfil privado y sincroniza cambios de diseño entre disposi
     await first.fill("#pf-e-bio", "Historia de prueba");
     await first.click("#pf-e-guardar");
     await first.locator('#pf-bio:text("Historia de prueba")').waitFor();
+    await first.locator("#pf-in-av").setInputFiles(sample);
+    await first.waitForFunction(() => document.getElementById("pf-av").style.backgroundImage.includes("data:image/jpeg"));
+    await first.locator("#pf-in-portada").setInputFiles(sample);
+    await first.locator("#pf-acom").waitFor();
+    await first.click("#pf-acom-ok");
+    await first.locator("#pf-quitar-portada").waitFor();
+    assert.match(media.portada, /^data:image\/jpeg;base64,/);
+    await first.click("#pf-quitar-avatar");
+    await first.waitForFunction(() => !document.getElementById("pf-av").style.backgroundImage.includes("data:image/jpeg"));
+    assert.equal(media.avatar, null);
     await first.click("#pf-cerrar");
     await first.evaluate(() => document.querySelector('#menu-items [data-v="diseno"]').click());
     await first.click('#ds-estilos [data-estilo="libreta"]');
@@ -488,8 +506,53 @@ test("Fase 5 guarda perfil privado y sincroniza cambios de diseño entre disposi
     await second.waitForFunction(() => document.documentElement.dataset.estilo === "libreta");
     await second.click('[data-v2="perfil"]');
     await second.locator('#pf-tj-nom:text("Luis del estadio")').waitFor();
-    assert.deepEqual(operations, ["perfil_texto", "tema"]);
+    assert.deepEqual(operations, ["perfil_texto", "avatar", "portada", "avatar", "tema"]);
   } finally {
     await Promise.all(contexts.map(context => context.close()));
+  }
+});
+
+test("Fase 5 marca todos los avisos y conserva el historial y el contador si el servidor rechaza la escritura", async () => {
+  const context = await browser.newContext({ ...devices["Pixel 7"] });
+  let noLeidas = 105;
+  let allowed = false;
+  try {
+    await context.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
+    const page = await context.newPage();
+    await page.route("**/api/web", async route => {
+      const { op } = route.request().postDataJSON();
+      if (op === "nexo_config") return route.fulfill({ json:{ correo:true, disponible:true, solo_consulta:true } });
+      if (op === "bandeja_n") return route.fulfill({ json:{ n:noLeidas } });
+      if (op === "bandeja") return route.fulfill({ json:{
+        no_leidas:noLeidas, permisos:["bandeja_leer_todo"],
+        lista:[{ id:"1", tipo:"resultados", titulo:"Un aviso conservado",
+          creado:new Date().toISOString(), leido:noLeidas ? null : new Date().toISOString() }],
+      } });
+      if (op === "bandeja_leer_todo") {
+        if (!allowed) return route.fulfill({ status:403, json:{ error:"Permiso no disponible." } });
+        noLeidas = 0;
+        return route.fulfill({ json:{ ok:true } });
+      }
+      return route.continue();
+    });
+    await page.goto(url);
+    await page.locator("#l-user[type=email]").waitFor();
+    await page.fill("#l-user", "fixture@example.test");
+    await page.fill("#l-pass", "prueba123");
+    await page.click("#l-btn");
+    await page.click("#campana");
+    await page.locator('#campana-n:text("99+")').waitFor();
+    await page.click("#bj-leer");
+    await page.locator('#bj-estado:text("Permiso no disponible.")').waitFor();
+    assert.equal(await page.locator("#campana-n").textContent(), "99+");
+    assert.equal(await page.locator(".bj-item.nuevo").count(), 1);
+    allowed = true;
+    await page.click("#bj-leer");
+    await page.locator('#bj-estado:text("Avisos marcados como leídos.")').waitFor();
+    assert.equal(await page.locator("#campana-n").isHidden(), true);
+    assert.equal(await page.locator(".bj-item.nuevo").count(), 0);
+    assert.match(await page.locator(".bj-item").textContent(), /Un aviso conservado/);
+  } finally {
+    await context.close();
   }
 });

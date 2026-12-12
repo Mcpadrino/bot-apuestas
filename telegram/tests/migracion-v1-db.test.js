@@ -17,11 +17,16 @@ const community = (action, data = {}) =>
   get("select public.nexo_v1_comunidad($1,$2,$3) as value", [action, JSON.stringify(data), snapshotSha]);
 const personal = (action, token, cambio, extras = {}) =>
   get("select public.nexo_fase5_personal($1,$2,$3) as value", [action, JSON.stringify({ token, cambio, ...extras }), snapshotSha]);
+const media = (action, token, cambio, extras = {}) =>
+  get("select public.nexo_fase5_medios($1,$2,$3) as value", [action, JSON.stringify({ token, cambio, ...extras }), snapshotSha]);
+const inbox = (action, token, data = {}) =>
+  get("select public.nexo_fase5_avisos($1,$2,$3) as value", [action, JSON.stringify({ token, ...data }), snapshotSha]);
 
 const preserved = () => get(`select jsonb_build_object(
   'usuarios',(select jsonb_agg(to_jsonb(x) order by chat_id) from public.usuarios x),
   'apuestas',(select jsonb_agg(to_jsonb(x) order by id) from public.apuestas x),
   'publicaciones',(select jsonb_agg(to_jsonb(x) order by id) from public.publicaciones x),
+  'avisos',(select jsonb_agg(to_jsonb(x) order by id) from public.avisos_bandeja x),
   'config',(select jsonb_agg(to_jsonb(x) order by clave) from public.config x),
   'sesiones',(select jsonb_agg(to_jsonb(x) order by token_hash) from privado.sesiones x)
 ) as value`);
@@ -48,6 +53,11 @@ test("consulta aditiva conserva registros y permisos, vincula una identidad y re
     values ('legacy-1','Historia que debe sobrevivir', now()-interval '1 day', true, 'data:image/png;base64,AA==', null),
            ('legacy-1','Texto de prueba', now()+interval '1 day', false, 'data:image/png;base64,AA==', 1);
     insert into public.config (clave,valor) values ('calibracion', '{"temperatura":1.3}');
+    insert into public.avisos_bandeja(usuario,tipo,titulo,creado)
+      select 'legacy-1','resultados','Aviso ' || i,now() from generate_series(1,105) i;
+    insert into public.avisos_bandeja(usuario,tipo,titulo,creado)
+      values ('legacy-1','resultados','Aviso antiguo',now()-interval '40 days'),
+             ('legacy-2','resultados','Otro aviso',now());
     insert into privado.secretos(nombre,valor) values ('bot','fixture');
     insert into privado.sesiones(token_hash,chat_id)
       values (encode(extensions.digest('sesion-original','sha256'),'hex'),'legacy-1');
@@ -124,8 +134,54 @@ test("consulta aditiva conserva registros y permisos, vincula una identidad y re
   assert.deepEqual(await personal("fav", token, equipo), { equipo_fav:equipo });
   assert.deepEqual(await personal("fav", token, null), { equipo_fav:null });
   assert.equal((await personal("leer", token)).personal.equipo_fav, null);
+  await db.exec(await readFile(new URL("fase5/migrations/20261212060951_nexo_fase5_medios.sql", root), "utf8"));
+  assert.equal(await get("select has_function_privilege('authenticated','public.nexo_fase5_medios(text,jsonb,text)','EXECUTE') as value"), false);
+  assert.equal(await get("select has_table_privilege('service_role','privado.nexo_fase5_medios','SELECT') as value"), false);
+  await db.query("insert into privado.nexo_fase5_permisos values ($1,'avatar',true)", [account]);
+  const photo = await readFile(new URL("./visual/foto-prueba.jpg", import.meta.url));
+  const encoded = photo.toString("base64");
+  assert.ok(photo.length < 65536);
+  await assert.rejects(media("portada", token, encoded), /deshabilitada/);
+  await assert.rejects(media("avatar", token, "AA=="), /check constraint/);
+  assert.deepEqual(await media("avatar", token, encoded, { auth_id:second }), { ok:true });
+  assert.equal((await personal("leer", token)).medios, undefined);
+  assert.deepEqual(await media("leer", otherToken), {});
+  assert.equal((await media("leer", token)).avatar, "data:image/jpeg;base64," + encoded);
+  await media("avatar", token, null);
+  assert.deepEqual(await media("leer", token), { avatar:null });
+  await db.exec(await readFile(new URL("fase5/desactivar-medios.sql", root), "utf8"));
+  await assert.rejects(media("avatar", token, encoded), /deshabilitada/);
+  await db.exec(await readFile(new URL("fase5/migrations/20261212061424_nexo_fase5_avisos.sql", root), "utf8"));
+  assert.equal(await get("select has_function_privilege('authenticated','public.nexo_fase5_avisos(text,jsonb,text)','EXECUTE') as value"), false);
+  assert.equal(await get("select has_table_privilege('service_role','privado.nexo_fase5_avisos_leidos','SELECT') as value"), false);
+  const initialInbox = await inbox("bandeja", token);
+  assert.equal(initialInbox.no_leidas, 105);
+  assert.equal(initialInbox.lista.length, 80);
+  assert.deepEqual(initialInbox.permisos, []);
+  await assert.rejects(inbox("bandeja_leer_todo", token), /deshabilitada/);
+  await db.query("insert into privado.nexo_fase5_permisos values ($1,'bandeja_leer',true)", [account]);
+  await assert.rejects(inbox("bandeja_leer_todo", token), /deshabilitada/);
+  const otherInbox = await inbox("bandeja", otherToken);
+  assert.equal(otherInbox.lista.length, 1);
+  await inbox("bandeja_leer", token, { id:otherInbox.lista[0].id, usuario:"legacy-2", auth_id:second });
+  assert.deepEqual(await inbox("bandeja_n", otherToken), { n:1 });
+  assert.deepEqual(await inbox("bandeja_n", token), { n:105 });
+  for (const id of [null, "9223372036854775808"]) await assert.rejects(inbox("bandeja_leer", token, { id }), /Aviso inválido/);
+  for (let i = 0; i < 2; i++) await inbox("bandeja_leer", token, { id:initialInbox.lista[0].id });
+  assert.deepEqual(await inbox("bandeja_n", token), { n:104 });
+  await db.query("insert into privado.nexo_fase5_permisos values ($1,'bandeja_leer_todo',true)", [account]);
+  for (let i = 0; i < 2; i++) await inbox("bandeja_leer_todo", token);
+  assert.deepEqual(await inbox("bandeja_n", token), { n:0 });
+  assert.deepEqual(await inbox("bandeja_n", otherToken), { n:1 });
+  assert.equal((await inbox("bandeja", token)).lista.filter(x => x.leido).length, 80);
+  assert.equal(await get("select count(*)::int as value from privado.nexo_fase5_avisos_leidos"), 106);
+  await db.exec(await readFile(new URL("fase5/desactivar-avisos.sql", root), "utf8"));
+  await assert.rejects(inbox("bandeja_leer_todo", token), /deshabilitada/);
+  assert.deepEqual(await inbox("bandeja_n", token), { n:0 });
+  assert.deepEqual(await personal("tema", token, { modo:"auto" }), { ok:true });
   await db.exec(await readFile(new URL("fase5/desactivar.sql", root), "utf8"));
   await assert.rejects(personal("tema", token, { modo:"auto" }), /deshabilitada/);
+  await assert.rejects(media("avatar", token, encoded), /deshabilitada/);
   const personalAfterRollback = await personal("leer", token);
   assert.deepEqual(personalAfterRollback.capacidades, []);
   assert.equal(personalAfterRollback.personal.perfil.nombre, "Nexo Prueba");

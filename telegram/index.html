@@ -45,10 +45,11 @@
   <div class="bandeja" id="bandeja" role="dialog" aria-modal="true" aria-labelledby="bj-tit" hidden>
     <div class="bj-caja">
       <div class="bj-cab"><b id="bj-tit">Avisos</b>
-        <button type="button" id="bj-leer">Marcar todo leído</button>
+        <button type="button" id="bj-leer" hidden>Marcar todo leído</button>
         <button type="button" class="nx-icon-btn" id="bj-ajustes" aria-label="Elegir qué avisos recibo"><svg class="ico" aria-hidden="true"><use href="#i-ajustes"/></svg></button>
         <button type="button" class="nx-icon-btn" id="bj-cerrar" aria-label="Cerrar"><svg class="ico" aria-hidden="true"><use href="#i-cerrar"/></svg></button></div>
       <div class="bj-lista" id="bj-lista"></div>
+      <p class="bj-vacio" id="bj-estado" role="status" hidden></p>
     </div>
   </div>
   <div class="historias hz-global" data-hz id="hz-global" hidden aria-label="Historias de 24 horas"></div>
@@ -288,6 +289,11 @@
         <label class="pf-cam pf-cam-av" id="pf-cam-av" hidden aria-label="Cambiar foto de perfil"><svg class="ico" aria-hidden="true"><use href="#i-camara"/></svg><input type="file" accept="image/*" id="pf-in-av" hidden></label></span>
         <div><b id="pf-nombre"></b><span id="pf-frase" class="pf-frase"></span></div></div>
       <p id="pf-bio" class="pf-bio"></p>
+      <div id="pf-medios" hidden>
+        <p class="hint">Tus fotos de Fase 5 solo son visibles para ti.</p>
+        <div class="pf-acciones"><button type="button" id="pf-quitar-avatar" hidden>Quitar mi foto</button><button type="button" id="pf-quitar-portada" hidden>Quitar mi portada</button></div>
+        <p class="hint" id="pf-medios-estado" role="status"></p>
+      </div>
       <div class="pf-chips" id="pf-chips"></div>
       <div class="pf-stats" id="pf-stats"></div>
       <div id="pf-mejor"></div>

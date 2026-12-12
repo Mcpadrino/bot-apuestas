@@ -6,6 +6,7 @@
     "@resvg/resvg-wasm": "2.4.1",
     "@supabase/auth-js": "2.120.0",
     "satori": "0.33.5",
+    "sharp": "0.35.6",
     "web-push": "3.6.7"
   },
   "devDependencies": {
