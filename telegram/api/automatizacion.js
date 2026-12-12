@@ -1,9 +1,9 @@
 import { mandarResumenes } from "../lib/push.js";
-import { backendEnabled, betaMode, config, secretMatches } from "../lib/runtime.js";
+import { backendEnabled, betaMode, config, migrationMode, secretMatches } from "../lib/runtime.js";
 
 export default async function handler(req, res) {
   res.setHeader("cache-control", "no-store");
-  if (!backendEnabled()) return res.status(503).json({ error: "Integración no habilitada." });
+  if (migrationMode() || !backendEnabled(req)) return res.status(503).json({ error: "Integración no habilitada." });
   if (req.method !== "POST") return res.status(405).json({ error: "Usa POST." });
   if (!secretMatches(req.headers["x-nexo-job-key"], process.env.NEXO_JOB_KEY)) {
     return res.status(401).json({ error: "No autorizado." });

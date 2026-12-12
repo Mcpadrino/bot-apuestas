@@ -1,5 +1,6 @@
 import { AuthClient } from "@supabase/auth-js";
-import { betaMode, config } from "./runtime.js";
+import { migrationIdentity } from "./migration-v1.js";
+import { betaMode, config, migrationMode } from "./runtime.js";
 
 const COOKIE = "__Host-nexo";
 const MAX_AGE = 7 * 24 * 60 * 60;
@@ -44,6 +45,7 @@ function authClient() {
 }
 
 export async function identity(action, data = {}) {
+  if (migrationMode()) return migrationIdentity(action, data);
   const response = await fetch(config("SUPABASE_URL") + "/rest/v1/rpc/nexo_identidad", {
     method: "POST",
     signal: AbortSignal.timeout(8000),
@@ -82,11 +84,14 @@ export async function managedAuth(req, res, b, findSession) {
       if (error || !signed.user?.email_confirmed_at) return res.status(401).json({ error: "No se pudo entrar. Revisa tus credenciales y confirma tu correo." });
       const issued = await identity("sesion", { id: signed.user.id });
       await auth.signOut({ scope: "local" });
-      if (!issued?.token) return res.status(403).json({ error: "Tu cuenta necesita una invitación vigente para entrar a esta beta." });
+      if (!issued?.token) return res.status(403).json({ error: migrationMode()
+        ? "Tu correo aún no está vinculado a una cuenta de Bitácora."
+        : "Tu cuenta necesita una invitación vigente para entrar a esta beta." });
       writeSession(res, issued.token);
       return res.status(200).json({ token: "nexo-cookie" });
     }
     case "registro": {
+      if (migrationMode()) return res.status(403).json({ error: "El registro está cerrado durante la transición." });
       const email = emailOf(data.usuario);
       const code = typeof data.codigo === "string" ? data.codigo.trim().toUpperCase() : "";
       const name = typeof data.nombre === "string" ? data.nombre.trim() : "";

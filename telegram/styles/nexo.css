@@ -621,3 +621,12 @@ body.equipo-mucho .nx-top::after { content: ""; position: absolute; left: 0; rig
 }
 .nx-account-dialog::backdrop { background: rgb(0 0 0 / .62); }
 .nx-account-dialog .login { border: 0; }
+
+/* In historical consultation the existing sections display their records without the composers. */
+:root[data-consulta-v1="1"] #pub,
+:root[data-consulta-v1="1"] #v-reg form,
+:root[data-consulta-v1="1"] #pf-editar,
+:root[data-consulta-v1="1"] .hz-burb.mas,
+:root[data-consulta-v1="1"] #av-cel-activar,
+:root[data-consulta-v1="1"] #av-cel-quitar,
+:root[data-consulta-v1="1"] #av-cel-probar { display: none; }

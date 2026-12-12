@@ -1,4 +1,6 @@
-import { backendEnabled, betaMode, config, secretMatches } from "../lib/runtime.js";
+import { webSession } from "../lib/beta-auth.js";
+import { findMigrationSession } from "../lib/migration-v1.js";
+import { backendEnabled, betaMode, config, migrationMode, secretMatches } from "../lib/runtime.js";
 // 🎱 Históricos oficiales de Melate, Revancha, Revanchita y Melate Retro (Lotería Nacional).
 // Se bajan del archivo público y se guardan en caché unas horas, así siempre trae el último sorteo sin que nadie lo actualice.
 //   GET /api/melate?juego=melate|revancha|revanchita|retro
@@ -103,19 +105,31 @@ async function registrar(juego, nuevos = []) {
 
 export default async function handler(req, res) {
   const q = req.query || {};
-  if (["progol", "ver", "registro"].includes(q.op) && !backendEnabled()) {
+  if (["progol", "ver", "registro"].includes(q.op) && !backendEnabled(req)) {
     res.setHeader("cache-control", "no-store");
     return res.status(503).json({ error: "El archivo del Laboratorio requiere un entorno de prueba aislado." });
   }
+  const migration = migrationMode();
+  if (migration && ["progol", "ver", "registro"].includes(q.op)) {
+    res.setHeader("cache-control", "private, no-store");
+    if (q.op === "registro") return res.status(409).json({ error: "El cron de Bitácora sigue a cargo del registro." });
+    try {
+      if (!await findMigrationSession(webSession(req, ""))) {
+        return res.status(401).json({ error: "Inicia sesión para consultar este archivo." });
+      }
+    } catch {
+      return res.status(503).json({ error: "La consulta histórica no está habilitada." });
+    }
+  }
   const juego = String(q.juego || "melate").toLowerCase();
   if (q.op === "progol") {
-    try { res.setHeader("cache-control", "s-maxage=300, stale-while-revalidate=1800"); return res.status(200).json(await rpc("progol_ver", {})); }
+    try { if (!migration) res.setHeader("cache-control", "s-maxage=300, stale-while-revalidate=1800"); return res.status(200).json(await rpc("progol_ver", {})); }
     catch (e) { console.error(e); return res.status(500).json({ error: "No se pudo leer el Progol." }); }
   }
   // solo leer el registro (rápido, sin bajar el histórico de la Lotería)
   if (q.op === "ver") {
     if (!JUEGOS[juego]) return res.status(400).json({ error: "Juego no disponible" });
-    try { res.setHeader("cache-control", "s-maxage=300, stale-while-revalidate=120"); return res.status(200).json(await rpc("ver", { juego })); }
+    try { if (!migration) res.setHeader("cache-control", "s-maxage=300, stale-while-revalidate=120"); return res.status(200).json(await rpc("ver", { juego })); }
     catch (e) { console.error(e); return res.status(500).json({ error: "No se pudo leer el registro." }); }
   }
   if (q.op === "registro") {

@@ -1,5 +1,6 @@
+import { findMigrationSession, isMigrationRead, migrationCommunity, migrationIdentity } from "../lib/migration-v1.js";
 import { supportedPushEndpoint, pushKeysValid } from "../lib/push-destinations.js";
-import { backendEnabled, betaMode } from "../lib/runtime.js";
+import { backendEnabled, betaMode, migrationMode } from "../lib/runtime.js";
 import { isManagedAuthOperation, managedAuth, sameOriginJSON, webSession, writeSession } from "../lib/beta-auth.js";
 // API de la página web. Cada quien entra con su usuario y contraseña (los crea desde el bot
 // de Telegram) y solo puede ver y cambiar sus propias apuestas.
@@ -70,14 +71,24 @@ export default async function handler(req, res) {
   }
 
   const managed = betaMode();
-  if (b.op === "nexo_config") {
-    return res.status(200).json({ correo: managed, disponible: backendEnabled() });
+  const migration = migrationMode();
+  const enabled = backendEnabled(req);
+  if (b.op === "nexo_config" && migration) {
+    const disponible = enabled && await migrationIdentity("estado", {}).catch(() => false);
+    return res.status(200).json({ correo: true, disponible, solo_consulta: true });
   }
-  if (!backendEnabled()) return res.status(503).json({ error: "El acceso a cuentas requiere un entorno de prueba aislado." });
+  if (b.op === "nexo_config") {
+    return res.status(200).json({ correo: managed, disponible: enabled });
+  }
+  if (!enabled) return res.status(503).json({ error: migration
+    ? "La consulta histórica se habilitará después de verificar el respaldo."
+    : "El acceso a cuentas requiere un entorno de prueba aislado." });
   if (managed && !sameOriginJSON(req)) return res.status(403).json({ error: "Solicitud rechazada." });
 
   try {
-    const findSession = (token) => token ? rpc("web", "sesion", { token }) : null;
+    const findSession = migration
+      ? findMigrationSession
+      : (token) => token ? rpc("web", "sesion", { token }) : null;
     if (managed && isManagedAuthOperation(b.op)) return await managedAuth(req, res, b, findSession);
     if (b.op === "login") {
       const r = await rpc("web", "login", { nombre_web: txt(b.usuario, 40), pass: String(b.pass ?? "").slice(0, 200) });
@@ -100,7 +111,8 @@ export default async function handler(req, res) {
     }
     if (b.op === "salir") {
       const token = webSession(req, txt(b.token, 100));
-      if (token) {
+      if (token && migration) await migrationIdentity("salir", { token });
+      else if (token) {
         const endpoint = b.datos?.endpoint;
         if (managed && supportedPushEndpoint(endpoint)) {
           const usuario = await findSession(token);
@@ -115,9 +127,18 @@ export default async function handler(req, res) {
     const usuario = await findSession(webSession(req, txt(b.token, 100)));
     if (!usuario) return res.status(401).json({ error: "Tu sesión venció. Vuelve a iniciar sesión." });
 
+    if (migration) {
+      if (b.op === "aceptar_terminos") {
+        return res.status(200).json(await migrationIdentity("aceptar_terminos", { usuario }));
+      }
+      if (b.op === "terminos") return res.status(200).json(await migrationIdentity("terminos", { usuario }));
+      if (!isMigrationRead(b.op)) return res.status(409).json({ error: "La consulta histórica conserva los datos de Bitácora. Esta acción se habilitará después de la transición." });
+    }
+
     switch (b.op) {
       case "todas": {
         const r = await rpc("web", "todas", { usuario });
+        if (migration) return res.status(200).json(r);
         // Rellenar logos que falten (hasta 5 por carga). Si no se encuentra, se marca con "" para no buscar otra vez.
         const sinLogo = (r.apuestas || []).filter((a) => a.logo === null && a.cartera !== "libre").slice(0, 5);
         await Promise.all(sinLogo.map(async (a) => {
@@ -169,7 +190,7 @@ export default async function handler(req, res) {
         return res.status(200).json(e);
       }
       case "feed": {
-        const feed = await rpc("comunidad", "feed", { usuario });
+        const feed = migration ? await migrationCommunity("feed", { usuario }) : await rpc("comunidad", "feed", { usuario });
         for (const post of feed) {
           if (post.apuesta && post.apuesta.monto == null) delete post.apuesta.cobro;
         }
@@ -416,7 +437,7 @@ export default async function handler(req, res) {
       }
       case "yo": {
         const av = await admin("avisos_get", { usuario }).catch(() => ({}));
-        return res.status(200).json({ dueno: String(usuario) === adminId(), solo_web: String(usuario).startsWith("w"), momio: av.momio || null });
+        return res.status(200).json({ dueno: !migration && String(usuario) === adminId(), solo_web: migration || String(usuario).startsWith("w"), momio: av.momio || null });
       }
       case "momio_set":
         return res.status(200).json(await admin("momio_set", { usuario, momio: (b.datos || {}).momio === "decimal" ? "decimal" : "americano" }));

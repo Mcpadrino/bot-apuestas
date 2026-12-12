@@ -1,5 +1,6 @@
+import { findMigrationSession, migrationCommunity } from "../lib/migration-v1.js";
 import { webSession } from "../lib/beta-auth.js";
-import { backendEnabled } from "../lib/runtime.js";
+import { backendEnabled, migrationMode } from "../lib/runtime.js";
 
 const env = (key) => (process.env[key] || "").trim();
 
@@ -17,7 +18,7 @@ async function rpc(fn, accion, datos) {
 export default async function handler(req, res) {
   res.setHeader("cache-control", "private, no-store");
   res.setHeader("x-content-type-options", "nosniff");
-  if (!backendEnabled()) return res.status(503).end();
+  if (!backendEnabled(req)) return res.status(503).end();
   if (req.method !== "GET") return res.status(405).end();
 
   const rawId = req.query?.id;
@@ -30,9 +31,10 @@ export default async function handler(req, res) {
   if (!token) return res.status(401).end();
 
   try {
-    const usuario = await rpc("web", "sesion", { token });
+    const migration = migrationMode();
+    const usuario = migration ? await findMigrationSession(token) : await rpc("web", "sesion", { token });
     if (!usuario) return res.status(401).end();
-    const dataUrl = await rpc("comunidad", "imagen", { usuario, id });
+    const dataUrl = migration ? await migrationCommunity("imagen", { usuario, id }) : await rpc("comunidad", "imagen", { usuario, id });
     const match = typeof dataUrl === "string" && /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
     if (!match || match[2].length > 600000) return res.status(404).end();
     res.setHeader("content-type", match[1]);

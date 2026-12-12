@@ -1,10 +1,15 @@
 import { timingSafeEqual } from "node:crypto";
 
-const BITACORA_V1_REF = "hvjqftjyzpvnkdsbjmwt";
+export const BITACORA_V1_REF = "hvjqftjyzpvnkdsbjmwt";
+export const MIGRATION_BRANCH = "nexo/migracion-bitacora-v1";
 export const config = (name) => (process.env[name] || "").trim();
 
+export function migrationMode() {
+  return config("NEXO_V1_PREVIEW") === "1" || config("VERCEL_GIT_COMMIT_REF") === MIGRATION_BRANCH;
+}
+
 export function betaMode() {
-  return (config("VERCEL") === "1" && config("VERCEL_ENV") !== "production")
+  return migrationMode() || (config("VERCEL") === "1" && config("VERCEL_ENV") !== "production")
     || config("NEXO_ISOLATED_PREVIEW") === "1";
 }
 
@@ -18,7 +23,23 @@ export function isolatedBackendConfigured() {
     && config("BOT_CLAVE").length >= 32;
 }
 
-export function backendEnabled() {
+// Flag alone is never enough. Bind the shared project to one branch, one build and its public alias.
+export function migrationPreviewAuthorized(req) {
+  const sha = config("NEXO_V1_COMMIT");
+  const host = config("NEXO_V1_HOST");
+  return config("NEXO_V1_PREVIEW") === "1"
+    && config("VERCEL") === "1" && config("VERCEL_ENV") === "preview"
+    && config("VERCEL_GIT_COMMIT_REF") === MIGRATION_BRANCH
+    && /^[a-f0-9]{40}$/.test(sha) && config("VERCEL_GIT_COMMIT_SHA") === sha
+    && /^[a-z0-9-]+\.vercel\.app$/.test(host)
+    && config("VERCEL_BRANCH_URL") === host && req?.headers?.host === host
+    && /^[a-f0-9]{64}$/.test(config("NEXO_V1_BACKUP_SHA"))
+    && config("SUPABASE_URL") === "https://" + BITACORA_V1_REF + ".supabase.co"
+    && Boolean(config("SUPABASE_KEY") && config("NEXO_AUTH_KEY") && config("NEXO_V1_SERVICE_KEY") && config("BOT_CLAVE"));
+}
+
+export function backendEnabled(req) {
+  if (migrationMode()) return migrationPreviewAuthorized(req);
   return !betaMode() || isolatedBackendConfigured();
 }
 

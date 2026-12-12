@@ -27,6 +27,12 @@ export async function bindBetaAccess(onChanged) {
   password.minLength = 12;
   password.placeholder = "Mínimo 12 caracteres";
   byId("r-btn").textContent = "Enviar confirmación";
+  if (status.solo_consulta) {
+    document.documentElement.dataset.consultaV1 = "1";
+    byId("reg-det").hidden = true;
+    byId("nexo-beta-sin-config").textContent = "El acceso a tus registros históricos se habilitará después de verificar el respaldo.";
+    byId("aviso-consulta-v1").hidden = !status.disponible;
+  }
   byId("acceso-telegram").hidden = true;
   byId("nexo-recuperar").hidden = !status.disponible;
   byId("nexo-cambiar").hidden = !status.disponible;
