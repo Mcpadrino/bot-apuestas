@@ -26,55 +26,129 @@ export function mountInvitedBeta(api, onSaved, openReports) {
   const wStatus=byId("nx-bienvenida-estado"), iStatus=byId("nx-invitaciones-estado"), code=byId("nx-invitaciones-codigo");
   const command=(accion,fields)=>api("invitaciones",{accion,...fields});
   const copy=byId("nx-invitaciones-copiar"), media=byId("nx-bienvenida-medios");
+  const welcomeForm=byId("nx-bienvenida-form"), name=byId("nx-bienvenida-nombre");
+  const search=byId("nx-bienvenida-busqueda"), find=byId("nx-bienvenida-buscar");
+  const searchStatus=byId("nx-bienvenida-busqueda-estado"), results=byId("nx-bienvenida-resultados");
+  const experience=byId("nx-bienvenida-experiencia"), save=byId("nx-bienvenida-guardar");
   let current=null, revision=0, invitationLink="";
+  let searchRevision=0, welcomeRevision=0;
+
+  function showTeams(matches=[], selected=current?.equipo_fav?.k || "") {
+    const existing=current?.equipo_fav;
+    const choices=new Map();
+    if (existing?.k) choices.set(existing.k,existing);
+    for (const match of matches) choices.set(match.k,match);
+    team.replaceChildren(new Option(existing?.k ? "Conservar el actual" : "Sin seleccionar",""),
+      ...Array.from(choices.values(),match=>new Option([match.nombre,match.liga].filter(Boolean).join(" · "),match.k)));
+    team.value=choices.has(selected) ? selected : "";
+    results.hidden=!choices.size;
+  }
 
   function openWelcome(profile) {
+    welcomeRevision++;
+    searchRevision++;
     current=profile;
-    byId("nx-bienvenida-form").reset();
-    team.replaceChildren(new Option("Omitir",""));
-    byId("nx-bienvenida-nombre").value=profile.nombre || "";
+    welcomeForm.reset();
+    name.value=profile.nombre || "";
+    name.removeAttribute("aria-invalid");
     byId("nx-bienvenida-privado").checked=(profile.perfil_social?.privado ?? profile.privado) !== false;
     byId("nx-bienvenida-bio").value=profile.bio || "";
     media.hidden=!profile.social || !profile.bienvenida;
+    showTeams();
+    experience.value=profile.experiencia_visual?.experiencia || "";
+    if (experience.selectedIndex<0) experience.value="";
+    find.disabled=false;
+    searchStatus.textContent="";
     wStatus.textContent="";
     if (!welcome.open) welcome.showModal();
   }
 
   byId("nx-bienvenida-cerrar").onclick=()=>welcome.close();
   byId("nx-invitado-editar").onclick=()=>{ if (current) openWelcome(current); };
-  byId("nx-bienvenida-buscar").onclick=async () => {
+  welcome.addEventListener("cancel",event=>{ if (save.disabled) event.preventDefault(); });
+  search.addEventListener("keydown",event=>{
+    if (event.key==="Enter" && !event.isComposing) {
+      event.preventDefault();
+      find.click();
+    }
+  });
+  search.addEventListener("input",()=>{
+    searchRevision++;
+    find.disabled=false;
+    searchStatus.textContent="";
+  });
+  find.onclick=async () => {
+    const texto=search.value.trim();
+    if (texto.length<3) {
+      searchStatus.textContent="Escribe al menos tres letras del nombre del equipo.";
+      search.focus();
+      return;
+    }
+    const active=++searchRevision;
+    find.disabled=true;
+    searchStatus.textContent="Buscando equipos…";
     try {
-      const matches=await api("sugerir",{texto:byId("nx-bienvenida-busqueda").value});
-      team.replaceChildren(new Option("Omitir",""),...matches.map(match=>new Option(match.nombre+" · "+match.liga,match.k)));
-      wStatus.textContent=matches.length ? "Selecciona tu equipo." : "Sin coincidencias.";
-    } catch(error) {wStatus.textContent=error.message;}
+      const matches=await api("sugerir",{texto});
+      if (active!==searchRevision || !welcome.open) return;
+      showTeams(matches,team.value);
+      searchStatus.textContent=matches.length ? "Elige un equipo de la lista." : "No encontramos equipos. Prueba con otro nombre.";
+    } catch(error) {
+      if (active===searchRevision && welcome.open) searchStatus.textContent=error.message;
+    } finally {
+      if (active===searchRevision && !save.disabled) find.disabled=false;
+    }
   };
-  byId("nx-bienvenida-form").onsubmit=async event=>{
+  name.addEventListener("input",()=>name.removeAttribute("aria-invalid"));
+  welcomeForm.onsubmit=async event=>{
     event.preventDefault();
-    const button=event.submitter;
-    button.disabled=true;
+    if (save.disabled || !current) return;
+    const nombre=name.value.trim();
+    if (nombre.length<2 || Array.from(nombre).length>50) {
+      name.setAttribute("aria-invalid","true");
+      wStatus.textContent="Escribe un nombre visible de 2 a 50 caracteres.";
+      name.focus();
+      return;
+    }
+    const active=welcomeRevision;
+    const profile=current, favorite=team.value, selected=experience.value;
+    const privado=byId("nx-bienvenida-privado").checked;
+    const enabled=[...welcomeForm.elements].filter(control=>!control.disabled);
+    for (const control of enabled) control.disabled=true;
+    wStatus.textContent="Guardando tu perfil…";
     try {
-      const selected=byId("nx-bienvenida-experiencia").value;
-      if (team.value) await api("fav",{k:team.value,intensidad:"poco"});
-      if (selected) await api("experiencia",{experiencia:{v:2,experiencia:selected,origen:"usuario",
-        ambiente:null,material:"auto",nivel:null,fx:null}});
-      const nombre=byId("nx-bienvenida-nombre").value;
-      const privado=byId("nx-bienvenida-privado").checked;
       if (!media.hidden) {
         await api("perfil_texto",{perfil:{nombre,bio:byId("nx-bienvenida-bio").value,frase:""}});
         for (const [kind,width,height,maxBytes] of [["avatar",240,240,65536],["portada",1200,450,190000]]) {
           const file=byId("nx-bienvenida-"+kind).files[0];
           if (file) await api(kind,{imagen:await profileImage(file,width,height,maxBytes)});
         }
-        if (current.perfil_social) await api("social_perfil_guardar",{
-          consulta:current.perfil_social.alias,privado,descubrible:current.perfil_social.descubrible,
+        if (profile.perfil_social) await api("social_perfil_guardar",{
+          consulta:profile.perfil_social.alias,privado,descubrible:profile.perfil_social.descubrible,
         });
       }
       await api("bienvenida",{nombre,privado});
+      if (active!==welcomeRevision) return;
+      const options=[];
+      if (favorite && favorite!==profile.equipo_fav?.k) options.push(
+        ["el equipo favorito",api("fav",{k:favorite,intensidad:profile.equipo_fav?.intensidad || "poco"})]);
+      if (selected && selected!==profile.experiencia_visual?.experiencia) options.push(
+        ["la experiencia visual",api("experiencia",{experiencia:{ambiente:null,material:"auto",nivel:null,fx:null,
+          ...profile.experiencia_visual,v:2,experiencia:selected,origen:"usuario"}})]);
+      const preferences=await Promise.allSettled(options.map(([,request])=>request));
+      if (active!==welcomeRevision) return;
+      const pending=options.filter((_,index)=>preferences[index].status==="rejected").map(([label])=>label);
       welcome.close();
-      onSaved();
-    } catch(error) {wStatus.textContent=error.message;}
-    finally {button.disabled=false;}
+      const message=pending.length
+        ? "Perfil guardado. Quedó pendiente guardar "+pending.join(" y ")+". Puedes volver a intentarlo en Nombre y privacidad."
+        : "Perfil guardado.";
+      const updated=await onSaved(message);
+      if (active===welcomeRevision) current=updated || {...profile,nombre,privado,bienvenida:true};
+    } catch(error) {
+      if (active===welcomeRevision) wStatus.textContent=error.message;
+    } finally {
+      for (const control of enabled) control.disabled=false;
+      if (active===welcomeRevision) find.disabled=false;
+    }
   };
 
   function row(text, action, id, label) {
@@ -158,6 +232,8 @@ export function mountInvitedBeta(api, onSaved, openReports) {
     },
     reset() {
       revision++;
+      welcomeRevision++;
+      searchRevision++;
       current=null; if (welcome.open) welcome.close(); if (invite.open) invite.close();
       clearLink(); iStatus.textContent=""; wStatus.textContent="";
       byId("nx-invitaciones-auditoria").replaceChildren();

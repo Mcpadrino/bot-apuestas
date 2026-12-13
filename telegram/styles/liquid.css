@@ -939,13 +939,26 @@ body:has(#v-login:not([hidden])) .nx-top { position: relative; }
 #v-login:has(.acc-panel :focus) .acc-hero { min-height: 0; padding-top: calc(var(--top-h) + env(safe-area-inset-top, 0px) + 6px); padding-bottom: 6px; }
 #v-login:has(.acc-panel :focus) .acc-hero .acc-titulo { font-size: clamp(1.8rem, 8vw, 2.4rem); }
 #v-login:has(.acc-panel :focus) .acc-hero .acc-kicker, #v-login:has(.acc-panel :focus) .acc-hero .acc-txt { display: none; }
-#nexo-auth-dialog {
+#nexo-auth-dialog, #nx-bienvenida {
   padding: clamp(1rem, 5vw, 1.5rem);
   max-block-size: calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   overflow: auto;
 }
-#nexo-auth-form { grid-template-columns: minmax(0, 1fr); margin: 0; }
-#nexo-auth-titulo { font-size: var(--t-lg); line-height: 1.25; overflow-wrap: anywhere; }
+#nexo-auth-form, #nx-bienvenida-form { grid-template-columns: minmax(0, 1fr); margin: 0; }
+#nexo-auth-titulo, #nx-bienvenida-t { font-size: var(--t-lg); line-height: 1.25; overflow-wrap: anywhere; }
+#nx-bienvenida-form { gap: 1rem; }
+#nx-bienvenida-form fieldset { min-inline-size: 0; }
+#nx-bienvenida-form .hint { margin: 0; }
+#nx-bienvenida-form .hint:empty { display: none; }
+#nx-bienvenida-form .reacciones { display: flex; flex-wrap: wrap; gap: .5rem; }
+.nx-bienvenida-equipo {
+  display: grid;
+  gap: .5rem;
+  margin: 0;
+  padding: .75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--lq-r-control);
+}
 @media (min-width: 1024px) {
   #v-login { grid-template-columns: minmax(0, 1.2fr) minmax(340px, .8fr); align-items: center; column-gap: 56px; min-height: calc(100svh - 120px); }
   #v-login .acc-hero { margin: 0; padding: 40px; min-height: 520px; border-radius: 40px; overflow: hidden; }
