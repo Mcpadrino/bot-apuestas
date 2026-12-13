@@ -118,6 +118,33 @@ def enviar(a, p, propuesta, logo, nota=""):
                                                "parse_mode": "Markdown", "reply_markup": botones}, timeout=20)
 
 
+def propuestas(lista, terminados):
+    """Calcula las propuestas sin escribir resultados ni entregar avisos."""
+    for a in lista:
+        p = mejor_partido(a, terminados)
+        if not p or p["evento"] == a.get("evento"):
+            continue                      # sin partido o ya se le propuso este
+        propuesta = espn.resultado_probable(a["seleccion"], p)
+        loc, vis = p["local"], p["visita"]
+        ml, mv = espn.menciona(a["seleccion"], loc), espn.menciona(a["seleccion"], vis)
+        equipo = loc if ml > mv else vis if mv > ml else (loc if loc["ganador"] else vis)
+        logo = equipo.get("logo")
+        nota = ""
+        # Pago anticipado: si su equipo llegó a ir arriba por la ventaja de la casa, se cobra como ganada
+        tipo = p["liga"].split("_")[0]
+        con_pa = a.get("anticipado") if a.get("anticipado") is not None else es_ml(a)
+        if con_pa and propuesta != "gana" and tipo in anticipado.UMBRAL and ml != mv:
+            v = espn.ventajas(p["evento"])
+            if v:
+                maxima = v[0] if equipo is loc else v[1]
+                k = anticipado.UMBRAL[tipo]
+                if maxima >= k:
+                    propuesta = "gana"
+                    unidad = {"soccer": "goles", "basketball": "puntos", "americanfootball": "puntos", "baseball": "carreras"}[tipo]
+                    nota = f"⏩ *Pago anticipado*: tu equipo llegó a ir arriba por {maxima} {unidad} (la casa paga desde {k})."
+        yield a, p, propuesta, logo, nota
+
+
 def main():
     prueba = "--prueba" in sys.argv
     if not TOKEN:
@@ -148,28 +175,7 @@ def main():
     terminados = [p for p in partidos if p["terminado"]]
     print(f"{len(terminados)} partidos terminados en {len(fechas)} día(s)")
 
-    for a in lista:
-        p = mejor_partido(a, terminados)
-        if not p or p["evento"] == a.get("evento"):
-            continue                      # sin partido o ya se le propuso este
-        propuesta = espn.resultado_probable(a["seleccion"], p)
-        loc, vis = p["local"], p["visita"]
-        ml, mv = espn.menciona(a["seleccion"], loc), espn.menciona(a["seleccion"], vis)
-        equipo = loc if ml > mv else vis if mv > ml else (loc if loc["ganador"] else vis)
-        logo = equipo.get("logo")
-        nota = ""
-        # Pago anticipado: si su equipo llegó a ir arriba por la ventaja de la casa, se cobra como ganada
-        tipo = p["liga"].split("_")[0]
-        con_pa = a.get("anticipado") if a.get("anticipado") is not None else es_ml(a)
-        if con_pa and propuesta != "gana" and tipo in anticipado.UMBRAL and ml != mv:
-            v = espn.ventajas(p["evento"])
-            if v:
-                maxima = v[0] if equipo is loc else v[1]
-                k = anticipado.UMBRAL[tipo]
-                if maxima >= k:
-                    propuesta = "gana"
-                    unidad = {"soccer": "goles", "basketball": "puntos", "americanfootball": "puntos", "baseball": "carreras"}[tipo]
-                    nota = f"⏩ *Pago anticipado*: tu equipo llegó a ir arriba por {maxima} {unidad} (la casa paga desde {k})."
+    for a, p, propuesta, logo, nota in propuestas(lista, terminados):
         print(f"#{a['id']} «{a['seleccion']}» -> {espn.texto_marcador(p)} · propuesta: {propuesta} {nota}")
         if prueba:
             continue
