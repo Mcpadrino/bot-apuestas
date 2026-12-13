@@ -636,6 +636,11 @@ body.equipo-mucho .nx-top::after { content: ""; position: absolute; left: 0; rig
 .nx-consulta-aviso { display: none; }
 #bp-panel [hidden], #bp-panel[hidden] { display: none; }
 #nx-historias-nexo [hidden], #nx-historias-nexo[hidden] { display: none; }
+#np-panel [hidden], #np-panel[hidden] { display: none; }
+#np-panel .interruptor input { min-height: 0; padding: 0; }
+#np-destino p { overflow-wrap: anywhere; white-space: pre-wrap; }
+:root[data-push-nexo="1"] #v-avisos > .av-cel,
+:root[data-push-nexo="1"] #v-avisos > .nx-consulta-aviso { display: none; }
 #bp-form label { display: grid; gap: 4px; }
 :root[data-consulta-v1="1"] .nx-consulta-aviso { display: block; }
 #av-preferencias { display: contents; }

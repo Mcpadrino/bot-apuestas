@@ -15,6 +15,7 @@ export async function bindBetaAccess(onChanged) {
   if (!status?.correo) return;
   if (status.bitacora_personal) document.documentElement.dataset.bitacoraPersonal = "1";
   if (status.interacciones) document.documentElement.dataset.interacciones = "1";
+  if (status.push_nexo) document.documentElement.dataset.pushNexo = "1";
 
   for (const id of ["l-user", "r-user"]) {
     const input = byId(id);

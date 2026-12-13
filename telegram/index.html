@@ -1120,6 +1120,33 @@
 
   <!-- ===================== MI EQUIPO ===================== -->
   <div id="v-avisos" class="vista section" hidden>
+    <section id="np-panel" class="tarjeta" aria-labelledby="np-titulo" hidden>
+      <h2 id="np-titulo">Notificaciones del dispositivo</h2>
+      <p class="hint" id="np-dispositivo">Consultando tu configuración…</p>
+      <p class="hint" id="np-envio"></p>
+      <p class="hint" id="np-estado" role="status"></p>
+      <div class="reacciones">
+        <button id="np-activar" type="button" class="primary" hidden>Activar en este dispositivo</button>
+        <button id="np-prueba" type="button" hidden>Programar prueba</button>
+        <button id="np-actualizar" type="button">Actualizar dispositivos</button>
+      </div>
+      <div id="np-lista" class="list"></div>
+      <form id="np-preferencias" class="composer" hidden>
+        <h3>Qué quieres recibir</h3>
+        <label class="interruptor"><input type="checkbox" name="tipo" value="comentario" role="switch"><span>Comentarios en tus publicaciones</span></label>
+        <label class="interruptor"><input type="checkbox" name="tipo" value="respuesta" role="switch"><span>Respuestas a tus comentarios</span></label>
+        <label class="interruptor"><input type="checkbox" name="tipo" value="seguidor" role="switch"><span>Nuevos seguidores</span></label>
+        <label class="interruptor"><input type="checkbox" name="tipo" value="solicitud" role="switch"><span>Solicitudes de seguimiento</span></label>
+        <label class="interruptor"><input type="checkbox" name="tipo" value="seguimiento_aceptado" role="switch"><span>Solicitudes aceptadas</span></label>
+        <label class="interruptor"><input type="checkbox" id="np-silencio" role="switch"><span>Horario de silencio</span></label>
+        <div id="np-horas" class="reacciones" hidden>
+          <label>Desde <input id="np-desde" type="time"></label>
+          <label>Hasta <input id="np-hasta" type="time"></label>
+        </div>
+        <label>Zona horaria de tus avisos <input id="np-zona" required maxlength="64" placeholder="America/Mexico_City" autocomplete="off" spellcheck="false"></label>
+        <button class="primary" type="submit">Guardar preferencias</button>
+      </form>
+    </section>
     <p class="hint nx-consulta-aviso">Activar dispositivos o cambiar preferencias de entrega todavía no está disponible. Puedes leer y marcar mensajes en la bandeja.</p>
     <div class="tarjeta av-cel"><b>Notificaciones en este celular</b>
       <span class="hint" style="margin:0" id="av-cel-estado">Revisando…</span>
@@ -1156,6 +1183,14 @@
     <p class="hint" id="av-msg"></p>
     </div>
   </div>
+  <dialog id="np-destino" class="nx-account-dialog" aria-labelledby="np-destino-titulo">
+    <div class="login">
+      <h2 id="np-destino-titulo">Aviso de Comunidad</h2>
+      <p id="np-publicacion-texto"></p>
+      <p id="np-comentario-texto" class="msg"></p>
+      <button type="button">Cerrar</button>
+    </div>
+  </dialog>
   <div id="v-admin" class="vista section" hidden>
     <div class="adm-kpis" id="adm-kpis"></div>
     <div class="tarjeta"><b>Solicitudes de acceso (Telegram)</b><div id="adm-sol" class="adm-lista"></div></div>

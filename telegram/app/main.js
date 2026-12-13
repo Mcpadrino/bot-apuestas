@@ -11,6 +11,7 @@ import { mountPermanentPosts } from "./permanent-posts.js";
 import { mountReports, mountSocial } from "./social.js";
 import { mountBitacora } from "./bitacora-personal.js";
 import { mountStories } from "./historias-nexo.js";
+import { mountPush } from "./push-nexo.js";
 import { mountLiquid, transition } from "./liquid.js";
 import { AMBIENTES, FX, NIVELES, animacionesActivas, ajustarConPerfil, aplicarExperiencia, cargarExperienciaCuenta, decidirExperiencia, elegirExperiencia, guardar as guardarExperiencia, leer as leerExperiencia, paraCuenta as experienciaParaCuenta, tonoForzado } from "./experiencia.js";
 
@@ -35,6 +36,7 @@ const permanentPosts = mountPermanentPosts($("publicaciones-nexo"), api, {
   report: socialReports.open,
 });
 const ownStories = mountStories($("nx-historias-nexo"), api, social.person);
+const pushCenter = mountPush($("np-panel"),api,{deviceName:nombreCel,social,navigate:irA});
 $("nx-social-buscar-comunidad").onclick = social.search;
 const fmt = n => (n < 0 ? "-$" : "$") + Math.abs(n).toFixed(2);
 const sign = n => (n > 0 ? "+" : "") + fmt(n);
@@ -119,6 +121,7 @@ function salirLocal() {
   resetPostImages();
   bitacora.reset();
   ownStories.reset();
+  pushCenter.reset();
   listo = false;
   document.querySelectorAll('[role="dialog"]').forEach(dialog => { dialog.hidden = true; });
   document.body.style.overflow = "";
@@ -211,7 +214,10 @@ function irA(v) {
   if (vista === "inicio") { pintarInicio(); preguntaMomio(); }
   if (vista === "tablas") cargarTablas();
   if (vista === "opiniones") cargarOpiniones();
-  if (vista === "avisos") cargarAvisos();
+  if (vista === "avisos") {
+    if (document.documentElement.dataset.pushNexo === "1") pushCenter.enter();
+    else cargarAvisos();
+  }
   if (vista === "admin") cargarAdmin();
   registrarUso(vista);
   if (vista === "diseno") pintarDiseno();
@@ -6712,6 +6718,13 @@ setInterval(() => { if (!document.hidden) bjContar(); }, 120000);
 function bjDesdeUrl(u) {
   try {
     const url = new URL(u || location.href, location.origin), id = url.searchParams.get("aviso"), hz = url.searchParams.get("historia");
+    if (url.origin !== location.origin) return;
+    const push = url.searchParams.get("push");
+    if (push && token) {
+      if (!u) { url.searchParams.delete("push"); history.replaceState(null,"",url.pathname+url.search+url.hash); }
+      void pushCenter.openTarget(push);
+      return;
+    }
     if (id && token) api("bandeja_leer", { id: bjHistorica() ? id : Number(id) }).then(bjContar).catch(() => {});
     if (hz) { hzPendiente = Number(hz); hzRefrescar(true); }
     const mt = url.searchParams.get("ml");
@@ -7316,4 +7329,5 @@ bindBetaAccess(message => {
 }).then(() => {
   if (listo && vista === "normal") bitacora.enter();
   if (listo && vista === "comunidad") ownStories.enter();
+  if (listo && vista === "avisos") pushCenter.enter();
 }).catch(() => {});

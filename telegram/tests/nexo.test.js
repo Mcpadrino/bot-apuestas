@@ -864,6 +864,69 @@ test("la Bitácora personal guarda, edita, cierra, archiva y descarga registros 
   } finally { await context.close(); }
 });
 
+test("Web Push permite gestionar un dispositivo, horario y prueba programada", async () => {
+  const context = await browser.newContext({ ...devices["Pixel 7"], permissions:["notifications"] });
+  let device, queued=false, preferences;
+  try {
+    await context.addInitScript(() => {
+      let sub;
+      const fake = { active:true, pushManager:{
+        getSubscription:async () => sub,
+        subscribe:async options => sub = {
+          options,
+          toJSON:() => ({endpoint:"https://fcm.googleapis.com/fcm/send/fixture",keys:{ p256dh:"fixture",auth:"fixture" }}),
+          unsubscribe:async () => { sub = null; return true; },
+        },
+      } };
+      navigator.serviceWorker.getRegistration = async () => fake;
+    });
+    const page = await context.newPage();
+    await page.route("**/api/web", async route => {
+      const { op, datos } = route.request().postDataJSON();
+      if (op === "nexo_config") return route.fulfill({json:{correo:true,disponible:true,solo_consulta:true,push_nexo:true}});
+      if (op !== "push_nexo") return route.continue();
+      if (datos.accion === "estado") return route.fulfill({json:{
+        llave:"A".repeat(87),envio:true,tipos:preferences?.tipos||[],desde:preferences?.desde??null,hasta:preferences?.hasta??null,
+        zona:"America/Mexico_City",dispositivos:device?[{id:device.id,nombre:device.nombre}]:[],
+      }});
+      if (datos.accion === "alta") device = datos;
+      if (datos.accion === "preferencias") preferences = datos;
+      if (datos.accion === "prueba") queued = datos.id === device.id;
+      if (datos.accion === "baja") device = null;
+      if (datos.accion === "destino") return route.fulfill({json:{tipo:"comentario",texto:"Publicación visible",comentario:"<b>Comentario de prueba</b>"}});
+      return route.fulfill({json:{ok:true}});
+    });
+    await page.goto(url);
+    await page.locator("#l-user[type=email]").waitFor();
+    await page.fill("#l-user","fixture@example.test");
+    await page.fill("#l-pass","prueba123");
+    await page.click("#l-btn");
+    await page.click('[data-v2="perfil"]');
+    await page.click("#pf-config-abrir");
+    await page.locator('#v-configuracion a[href="#avisos"]').click();
+    assert.equal(await page.locator("#np-prueba").isHidden(),true);
+    await page.click("#np-activar");
+    await page.getByText("Este dispositivo está registrado y tiene permiso.").waitFor();
+    await page.getByRole("switch",{name:"Comentarios en tus publicaciones"}).check();
+    await page.getByRole("switch",{name:"Horario de silencio"}).check();
+    await page.fill("#np-desde","22:00");
+    await page.fill("#np-hasta","07:00");
+    await page.getByRole("button",{name:"Guardar preferencias"}).click();
+    await page.getByText("Preferencias guardadas.",{exact:true}).waitFor();
+    assert.equal(preferences.desde,1320);
+    assert.equal(preferences.hasta,420);
+    assert.deepEqual(preferences.tipos,["comentario"]);
+    await page.click("#np-prueba");
+    await page.getByText("Prueba programada.",{exact:false}).waitFor();
+    assert.equal(queued,true);
+    await page.locator("#np-lista").getByRole("button",{name:"Desactivar"}).click();
+    await page.getByText("Dispositivo desactivado.",{exact:true}).waitFor();
+    assert.equal(device,null);
+    await page.goto(url + "/?push=708b8da9-0537-4539-a72d-5e8bdb303be3#inicio");
+    await page.locator("#np-destino").getByText("<b>Comentario de prueba</b>",{exact:true}).waitFor();
+  } finally { await context.close(); }
+});
+
 test("las experiencias se aplican al instante, se restauran y conservan efectos por dispositivo", async () => {
   const contexts = [];
   let selection = null;

@@ -104,6 +104,11 @@ before(() => {
       assert.equal(data.p_datos.autor, undefined);
       return Response.json({ id:data.p_datos.id });
     }
+    if (fn === "nexo_fase8_push") {
+      assert.equal(data.p_datos.token,token);
+      assert.equal(data.p_datos.titular,undefined);
+      return Response.json({ dispositivos:[],tipos:[] });
+    }
     if (fn === "nexo_fase5_personal") {
       assert.equal(data.p_respaldo, proof);
       assert.equal(data.p_datos.token, token);
@@ -263,6 +268,35 @@ test("historias y reacciones requieren su propia bandera y no aceptan un autor d
     assert.equal((await send({accion:"reaccionar",id,activa:"sí"})).status,400);
     assert.equal((await send({accion:"publicar",id,texto:"Historia",visibilidad:"comunidad"})).status,400);
     assert.deepEqual((await send({accion:"publicar",id,texto:"Historia",visibilidad:"privada",autor:"otro"})).body,{id});
+  } finally {
+    for (const [k,v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});
+
+test("el Web Push propio solo acepta sesiones y trabajadores en el alias Beta autorizado", async () => {
+  const override = { VERCEL_GIT_COMMIT_REF:BETA_BRANCH, VERCEL_BRANCH_URL:BETA_HOST, NEXO_V1_HOST:BETA_HOST,
+    NEXO_FASE8_PUSH_PUBLIC:"p".repeat(87),NEXO_FASE8_PUSH_PRIVATE:"s".repeat(43),
+    NEXO_FASE8_PUSH_ENVIO:"1",NEXO_FASE8_PUSH_JOB:"t".repeat(32) };
+  const saved = Object.fromEntries([...Object.keys(override),"NEXO_FASE8_PUSH"].map(k=>[k,process.env[k]]));
+  Object.assign(process.env,override);
+  try {
+    const send = (datos, options) => request(web,{op:"push_nexo",host:BETA_HOST,datos,...options});
+    assert.equal((await send({accion:"estado"})).status,409);
+    process.env.NEXO_FASE8_PUSH = "1";
+    assert.equal((await send({accion:"estado"},{session:""})).status,401);
+    assert.equal((await send({accion:"estado"},{host:alias})).status,503);
+    assert.equal((await send({accion:"preferencias",tipos:["importe"],zona:"UTC",desde:null,hasta:null})).status,400);
+    const result = await send({accion:"estado",titular:"otra"});
+    assert.equal(result.body.llave,override.NEXO_FASE8_PUSH_PUBLIC);
+    assert.equal(JSON.stringify(result.body).includes(override.NEXO_FASE8_PUSH_PRIVATE),false);
+    const reply = { code:null };
+    await automation({method:"POST",headers:{host:BETA_HOST},body:{op:"nexo_push"}},{
+      setHeader(){},status(code){reply.code=code;return this;},json(){},
+    });
+    assert.equal(reply.code,401);
   } finally {
     for (const [k,v] of Object.entries(saved)) {
       if (v === undefined) delete process.env[k];

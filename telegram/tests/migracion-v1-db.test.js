@@ -361,6 +361,47 @@ test("consulta aditiva conserva registros y permisos, vincula una identidad y re
   assert.deepEqual((await interaction("reacciones",otherToken,{ids:[communityPost.id]})).reacciones[communityPost.id],{total:1,mia:true});
   await interaction("reaccionar",otherToken,{id:communityPost.id,activa:false});
   assert.equal((await interaction("reacciones",token,{ids:[communityPost.id]})).reacciones[communityPost.id].total,0);
+
+  await db.exec(await readFile(new URL("fase8/migrations/20261212223347_nexo_fase8_push.sql",root),"utf8"));
+  const push = (action, session, extras = {}) => get(
+    "select public.nexo_fase8_push($1,$2,$3) as value",
+    [action, JSON.stringify({ token:session, ...extras }), snapshotSha]);
+  const worker = (action, extras = {}, proof = snapshotSha) => get(
+    "select public.nexo_fase8_push_job($1,$2,$3) as value",[action, JSON.stringify(extras), proof]);
+  const device = { id:randomUUID(),nombre:"Teléfono ficticio",endpoint:"https://fcm.googleapis.com/fcm/send/fixture",
+    p256dh:"A".repeat(87),auth:"B".repeat(22) };
+  const initialPush = await get("select has_function_privilege('authenticated','public.nexo_fase8_push_job(text,jsonb,text)','EXECUTE') as value");
+  assert.equal(initialPush,false);
+  await assert.rejects(push("estado",token),/no autorizado/);
+  await assert.rejects(worker("lote",{},"z"),/no autorizada/);
+  await db.query("insert into privado.nexo_fase8_push_cuentas(titular,activo) values ($1,true),($2,true)",[account,second]);
+  await push("alta",token,device);
+  await push("alta",token,device);
+  assert.deepEqual((await push("estado",token)).dispositivos,[{id:device.id,nombre:device.nombre}]);
+  assert.deepEqual((await push("estado",otherToken)).dispositivos,[]);
+  assert.deepEqual(await push("alta",otherToken,{...device,id:randomUUID()}),{conflicto:true});
+  assert.equal(await push("destino",otherToken,{id:notice.id.slice(7)}),null);
+  assert.equal((await push("destino",token,{id:notice.id.slice(7)})).publicacion,communityPost.id);
+  await push("preferencias",token,{tipos:["comentario"],zona:"America/Mexico_City",desde:1320,hasta:420});
+  assert.equal(await get("select privado.nexo_push_silencio('America/Mexico_City',1320,420,'2026-12-13T06:30:00Z') as value"),true);
+  assert.equal(await get("select privado.nexo_push_silencio('America/Mexico_City',1320,420,'2026-12-13T19:30:00Z') as value"),false);
+  await push("preferencias",token,{tipos:["comentario"],zona:"America/Mexico_City",desde:null,hasta:null});
+  assert.deepEqual(await push("prueba",token,{id:device.id}),{programada:true});
+  assert.deepEqual(await push("prueba",token,{id:device.id}),{limite:true});
+  assert.deepEqual(await worker("lote"),[]);
+  await db.exec("update privado.nexo_fase8_push_cola set siguiente=now()-interval '1 second'");
+  const [delivery] = await worker("lote");
+  assert.equal(delivery.tipo,"prueba");
+  assert.deepEqual(await worker("lote"),[]);
+  await worker("confirma",{...delivery,estado:"enviado"});
+  await comment("comentar",otherToken,{publicacion:communityPost.id,id:randomUUID(),texto:"Nuevo comentario de prueba"});
+  const [event] = await worker("lote");
+  assert.equal(event.tipo,"comentario");
+  await worker("confirma",{...event,estado:"expirado"});
+  assert.deepEqual((await push("estado",token)).dispositivos,[]);
+  await db.exec(await readFile(new URL("fase8/desactivar-push.sql",root),"utf8"));
+  await assert.rejects(push("estado",token),/no autorizado/);
+
   await social("social_bloqueo", otherToken, { id:firstProfile.id, modo:"bloquear" });
   assert.deepEqual((await interaction("reacciones",otherToken,{ids:[communityPost.id]})).reacciones,{});
   await social("social_bloqueo", otherToken, { id:firstProfile.id, modo:"desbloquear" });
