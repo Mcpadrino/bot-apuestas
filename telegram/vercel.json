@@ -5,6 +5,9 @@
     }
   },
   "functions": {
+    "api/web.js": {
+      "maxDuration": 60
+    },
     "api/tarjeta.js": {
       "includeFiles": "node_modules/{harfbuzzjs,@resvg/resvg-wasm,satori}/**/*.wasm"
     }

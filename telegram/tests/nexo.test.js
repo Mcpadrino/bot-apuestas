@@ -864,9 +864,9 @@ test("la Bitácora personal guarda, edita, cierra, archiva y descarga registros 
   } finally { await context.close(); }
 });
 
-test("Web Push permite gestionar un dispositivo, horario y prueba programada", async () => {
+test("Web Push distingue programación, aceptación y diagnóstico del dispositivo", async () => {
   const context = await browser.newContext({ ...devices["Pixel 7"], serviceWorkers:"block" });
-  let device, queued=false, preferences, events=false;
+  let device, queued, preferences, status, events=false;
   try {
     await context.addInitScript(() => {
       let sub;
@@ -900,7 +900,15 @@ test("Web Push permite gestionar un dispositivo, horario y prueba programada", a
       }});
       if (datos.accion === "alta") device = datos;
       if (datos.accion === "preferencias") preferences = datos;
-      if (datos.accion === "prueba") queued = datos.id === device.id;
+      if (datos.accion === "diagnostico") return route.fulfill({json:{
+        suscrito:Boolean(device),coincide:Boolean(device && datos.huella?.length === 64),
+        suscrito_en:device && new Date().toISOString(),prueba:status,
+      }});
+      if (datos.accion === "programar" && datos.id === device.id) {
+        queued = datos.demora;
+        status = {id:"708b8da9-0537-4539-a72d-5e8bdb303be3",estado:queued ? "programada" : "aceptada",
+          http:queued ? null : 201,programada:new Date().toISOString()};
+      }
       if (datos.accion === "baja") device = null;
       if (datos.accion === "destino") return route.fulfill({json:events
         ? {tipo:"noticia",titulo:"<b>Noticia ficticia</b>",enlace:"https://www.espn.com.mx/futbol/nota/_/id/940"}
@@ -929,8 +937,13 @@ test("Web Push permite gestionar un dispositivo, horario y prueba programada", a
     assert.equal(preferences.hasta,420);
     assert.deepEqual(preferences.tipos,["comentario"]);
     await page.click("#np-prueba");
-    await page.getByText("Prueba programada.",{exact:false}).waitFor();
-    assert.equal(queued,true);
+    await page.getByText("Prueba programada en 30 segundos. Puedes cerrar Nexo.").waitFor();
+    assert.equal(queued,30);
+    await page.getByText("Recepción en este dispositivo pendiente de confirmación.").waitFor();
+    await page.click("#np-inmediata");
+    await page.getByText(/Aceptada por el proveedor.*HTTP 201/).waitFor();
+    assert.equal(queued,0);
+    await page.getByText("Recepción en este dispositivo pendiente de confirmación.").waitFor();
     await page.locator("#np-lista").getByRole("button",{name:"Desactivar"}).click();
     await page.getByText("Dispositivo desactivado.",{exact:true}).waitFor();
     assert.equal(device,null);

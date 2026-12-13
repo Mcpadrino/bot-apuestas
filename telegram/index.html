@@ -1127,10 +1127,20 @@
       <p class="hint" id="np-estado" role="status"></p>
       <div class="reacciones">
         <button id="np-activar" type="button" class="primary" hidden>Activar en este dispositivo</button>
-        <button id="np-prueba" type="button" hidden>Programar prueba</button>
+        <button id="np-inmediata" type="button" hidden>Enviar notificación inmediata</button>
+        <button id="np-prueba" type="button" hidden>Programar prueba en 30 segundos</button>
         <button id="np-actualizar" type="button">Actualizar dispositivos</button>
       </div>
       <div id="np-lista" class="list"></div>
+      <details id="np-diagnostico" class="tarjeta" hidden>
+        <summary>Diagnóstico de este dispositivo</summary>
+        <p id="np-navegador" class="hint"></p>
+        <p id="np-registro" class="hint"></p>
+        <p id="np-horario" class="hint"></p>
+        <p id="np-cola" class="hint"></p>
+        <p id="np-recepcion" class="hint"></p>
+        <button id="np-verificar" type="button">Actualizar diagnóstico</button>
+      </details>
       <form id="np-preferencias" class="composer" hidden>
         <h3>Qué quieres recibir</h3>
         <label class="interruptor"><input type="checkbox" name="tipo" value="comentario" role="switch"><span>Comentarios en tus publicaciones</span></label>
