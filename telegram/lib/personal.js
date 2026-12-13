@@ -49,18 +49,23 @@ const preferences = {
   inicioOcultas: ids,
 };
 
-function profileText(value) {
+export function profileText(value) {
   if (!object(value) || Object.keys(value).some(key => !["nombre", "bio", "frase"].includes(key))) return null;
   const { nombre, bio, frase } = value;
   if (!text(nombre, 50) || !text(bio, 140) || !text(frase, 40) || Array.from(nombre.trim()).length < 2) return null;
   return { nombre: nombre.trim(), bio: bio.trim(), frase: frase.trim() };
 }
 
-function cleanTeam(team, intensidad) {
+export function cleanTeam(team, intensidad) {
   const clean = { k: team.k, id: team.id, ruta: team.ruta, nombre: team.nombre, liga: team.liga, intensidad };
   for (const key of ["logo", "liga_logo"]) clean[key] = imageUrl(team[key], espnImage) ? team[key] : null;
   for (const key of ["color", "color2"]) clean[key] = okColor(team[key]) ? team[key] : null;
   return clean;
+}
+
+export function validTheme(change) {
+  return object(change) && Object.keys(change).length > 0 && Buffer.byteLength(JSON.stringify(change)) <= 8000
+    && Object.entries(change).every(([key,value]) => Object.hasOwn(preferences,key) && preferences[key](value));
 }
 
 export const isPersonalOperation = op => actions.has(op);
@@ -103,8 +108,7 @@ export async function personalOperation(req, res, op, data, token) {
     if (!change) return res.status(400).json({ error: "Revisa el nombre, la frase y la biografía." });
   } else if (op === "tema") {
     change = data.tema;
-    if (!object(change) || !Object.keys(change).length || Buffer.byteLength(JSON.stringify(change)) > 8000
-      || Object.entries(change).some(([key, value]) => !Object.hasOwn(preferences, key) || !preferences[key](value))) {
+    if (!validTheme(change)) {
       return res.status(400).json({ error: "Preferencias de diseño inválidas." });
     }
   } else if (mediaOperations.has(op)) {

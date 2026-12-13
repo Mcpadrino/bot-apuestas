@@ -2,13 +2,14 @@ import { AuthClient } from "@supabase/auth-js";
 import { migrationIdentity } from "./migration-v1.js";
 import { nexoPushEnabled } from "./push-nexo.js";
 import { eventProducersEnabled, recordPasswordChange } from "./push-eventos.js";
+import { guestIdentity, guestsEnabled, requestInvitation } from "./invitados.js";
 import { betaMode, config, migrationMode } from "./runtime.js";
 
 const COOKIE = "__Host-nexo";
 const MAX_AGE = 7 * 24 * 60 * 60;
 const TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const OPERATIONS = new Set(["login", "registro", "nexo_confirmar", "nexo_recuperar", "nexo_restablecer", "nexo_cambiar_clave"]);
+const OPERATIONS = new Set(["login", "registro", "nexo_confirmar", "nexo_recuperar", "nexo_restablecer", "nexo_cambiar_clave", "nexo_activar_invitado"]);
 
 export function webSession(req, legacyToken) {
   if (!betaMode()) return legacyToken;
@@ -35,10 +36,10 @@ export function sameOriginJSON(req) {
     && origin === "http://" + host;
 }
 
-function authClient() {
+function authClient(key = config("NEXO_AUTH_KEY"), admin = false) {
   return new AuthClient({
     url: config("SUPABASE_URL") + "/auth/v1",
-    headers: { apikey: config("NEXO_AUTH_KEY") },
+    headers: { apikey:key, ...(admin && !key.startsWith("sb_secret_") ? { Authorization:"Bearer " + key } : {}) },
     autoRefreshToken: false,
     persistSession: false,
     fetch: (input, options) => fetch(input, { ...options, signal: AbortSignal.timeout(8000) }),
@@ -84,7 +85,8 @@ export async function managedAuth(req, res, b, findSession) {
       if (!email || !passwordOk(b.pass)) return res.status(401).json({ error: "Correo o contraseña incorrectos." });
       const { data: signed, error } = await auth.signInWithPassword({ email, password: b.pass });
       if (error || !signed.user?.email_confirmed_at) return res.status(401).json({ error: "No se pudo entrar. Revisa tus credenciales y confirma tu correo." });
-      const issued = await identity("sesion", { id: signed.user.id });
+      const issued = await identity("sesion", { id: signed.user.id })
+        || (guestsEnabled(req) ? await guestIdentity("sesion", { id:signed.user.id }) : null);
       await auth.signOut({ scope: "local" });
       if (!issued?.token) return res.status(403).json({ error: migrationMode()
         ? "Tu correo aún no está vinculado a una cuenta de Bitácora."
@@ -93,6 +95,7 @@ export async function managedAuth(req, res, b, findSession) {
       return res.status(200).json({ token: "nexo-cookie" });
     }
     case "registro": {
+      if (guestsEnabled(req)) return requestInvitation(res,data,authClient(config("NEXO_V1_SERVICE_KEY"),true).admin);
       if (migrationMode()) return res.status(403).json({ error: "El registro está cerrado durante la transición." });
       const email = emailOf(data.usuario);
       const code = typeof data.codigo === "string" ? data.codigo.trim().toUpperCase() : "";
@@ -108,6 +111,22 @@ export async function managedAuth(req, res, b, findSession) {
       }
       // The same response covers pre-existing accounts and avoids confirming an email's existence.
       return res.status(202).json({ aviso: "Si el alta procede, recibirás un enlace para confirmar tu correo. Después podrás iniciar sesión." });
+    }
+    case "nexo_activar_invitado": {
+      if (!guestsEnabled(req)) return res.status(403).json({ error:"El ingreso por invitación está cerrado." });
+      if (!validLink(data.codigo) || !passwordOk(data.nueva)) return res.status(400).json({ error:"Revisa el enlace y la contraseña." });
+      const result=await auth.verifyOtp({type:"invite",token_hash:data.codigo});
+      const user=result.data?.user;
+      if (result.error || !user?.email_confirmed_at || !await guestIdentity("comprobar_alta",{id:user.id})) {
+        await auth.signOut({scope:"local"});
+        return res.status(400).json({error:"La invitación caducó o fue revocada."});
+      }
+      const changed=await auth.updateUser({password:data.nueva});
+      const issued=!changed.error && await guestIdentity("activar",{id:user.id});
+      await auth.signOut({scope:"local"});
+      if (!issued?.token) return res.status(409).json({error:"El alta no pudo terminar. Solicita ayuda al administrador."});
+      writeSession(res,issued.token);
+      return res.status(200).json({token:"nexo-cookie",aviso:"Correo confirmado. Bienvenido a Nexo."});
     }
     case "nexo_confirmar": {
       if (!validLink(data.codigo)) return res.status(400).json({ error: "El enlace es inválido o caducó." });
@@ -131,9 +150,11 @@ export async function managedAuth(req, res, b, findSession) {
         if (!validLink(data.codigo)) return res.status(400).json({ error: "El enlace es inválido o caducó." });
         verified = await auth.verifyOtp({ token_hash: data.codigo, type: "recovery" });
       } else {
-        const account = await findSession(webSession(req, ""));
-        if (!account) return res.status(401).json({ error: "Inicia sesión para cambiar tu contraseña." });
-        const email = await identity("correo", { usuario: account });
+        const token=webSession(req,"");
+        const account=await findSession(token);
+        const email=account ? await identity("correo",{usuario:account})
+          : guestsEnabled(req) && token ? await guestIdentity("correo",{token}) : null;
+        if (!email) return res.status(401).json({ error: "Inicia sesión para cambiar tu contraseña." });
         if (!email || !passwordOk(data.actual)) return res.status(400).json({ error: "Revisa la contraseña actual." });
         verified = await auth.signInWithPassword({ email, password: data.actual });
       }
@@ -142,6 +163,7 @@ export async function managedAuth(req, res, b, findSession) {
       const changed = await auth.updateUser({ password: data.nueva });
       if (changed.error) return res.status(400).json({ error: "No se pudo cambiar la contraseña. Elige una distinta o solicita otro enlace." });
       await identity("revocar", { id: user.id });
+      if (guestsEnabled(req)) await guestIdentity("revocar_sesiones",{id:user.id});
       await auth.signOut({ scope: "global" });
       if (nexoPushEnabled(req) && eventProducersEnabled()) {
         await recordPasswordChange(changed.data.user).catch(() => console.warn("Web Push: aviso de cuenta no disponible."));

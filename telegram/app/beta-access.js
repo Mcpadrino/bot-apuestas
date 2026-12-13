@@ -1,11 +1,11 @@
 import { webRequest } from "./api.js";
 
-export async function bindBetaAccess(onChanged) {
+export async function bindBetaAccess(onChanged, onInvited) {
   const byId = (id) => document.getElementById(id);
   const link = new URLSearchParams(location.hash.slice(1));
   const flow = link.get("auth");
   const emailCode = link.get("codigo");
-  if (flow === "confirmar" || flow === "restablecer") {
+  if (["confirmar","restablecer","activar-invitado"].includes(flow)) {
     history.replaceState(null, "", location.pathname + location.search);
   }
 
@@ -35,6 +35,22 @@ export async function bindBetaAccess(onChanged) {
     byId("reg-det").hidden = true;
     byId("nexo-beta-sin-config").textContent = "El acceso a tus registros históricos se habilitará después de verificar el respaldo.";
   }
+  if (status.beta_invitaciones && status.disponible) {
+    document.documentElement.dataset.betaInvitaciones="1";
+    byId("reg-det").hidden=false;
+    byId("r-cod").maxLength=32;
+    for (const id of ["r-pass","r-nom","r-user"]) {
+      const field=byId(id);
+      field.disabled=true;
+      field.required=false;
+      field.closest("label").hidden=true;
+    }
+    const inviteEmail=byId("nx-reg-email");
+    inviteEmail.disabled=false;
+    inviteEmail.required=true;
+    inviteEmail.closest("label").hidden=false;
+    byId("r-btn").textContent="Verificar invitación";
+  }
   byId("acceso-telegram").hidden = true;
   byId("nexo-recuperar").hidden = !status.disponible;
   byId("nexo-cambiar").hidden = !status.disponible;
@@ -53,6 +69,7 @@ export async function bindBetaAccess(onChanged) {
     recuperar: ["Recupera tu cuenta", "Enviar enlace"],
     restablecer: ["Elige una contraseña nueva", "Restablecer contraseña"],
     cambiar: ["Cambia tu contraseña", "Guardar contraseña"],
+    "activar-invitado": ["Verifica tu correo y crea una contraseña", "Entrar a Nexo"],
   };
 
   function setInput(input, visible) {
@@ -70,7 +87,7 @@ export async function bindBetaAccess(onChanged) {
     submit.disabled = false;
     setInput(email, mode === "recuperar");
     setInput(current, mode === "cambiar");
-    setInput(next, mode === "restablecer" || mode === "cambiar");
+    setInput(next, ["restablecer","cambiar","activar-invitado"].includes(mode));
     dialog.showModal();
   }
 
@@ -85,18 +102,21 @@ export async function bindBetaAccess(onChanged) {
       const operations = {
         confirmar: "nexo_confirmar", recuperar: "nexo_recuperar",
         restablecer: "nexo_restablecer", cambiar: "nexo_cambiar_clave",
+        "activar-invitado": "nexo_activar_invitado",
       };
       const result = await webRequest(operations[selected], { datos: {
         email: email.value, actual: current.value, nueva: next.value,
-        codigo: ["confirmar", "restablecer"].includes(selected) ? emailCode : undefined,
+        codigo: ["confirmar", "restablecer","activar-invitado"].includes(selected) ? emailCode : undefined,
       } });
       form.reset();
       message.textContent = result.aviso;
       if (selected === "cambiar" || selected === "restablecer") onChanged(result.aviso);
+      if (selected === "activar-invitado" && result.token) {dialog.close();onInvited(result.token);}
     } catch (error) {
       message.textContent = error.message;
       submit.disabled = false;
     }
   });
   if (status.disponible && emailCode && ["confirmar", "restablecer"].includes(flow)) open(flow);
+  if (status.disponible && status.beta_invitaciones && emailCode && flow === "activar-invitado") open(flow);
 }

@@ -43,7 +43,7 @@ test("consulta aditiva conserva registros y permisos, vincula una identidad y re
     create role authenticated;
     create role service_role bypassrls;
     create schema auth;
-    create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz, deleted_at timestamptz);
+    create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz, deleted_at timestamptz, invited_at timestamptz);
   `);
   const v1 = await readFile(new URL("esquema.sql", root), "utf8");
   const initial = v1.slice(0, v1.lastIndexOf("-- ======================= secretos"))
@@ -575,8 +575,91 @@ test("consulta aditiva conserva registros y permisos, vincula una identidad y re
   await assert.rejects(personal("leer", otherToken), /Sesión no válida/);
   assert.deepEqual(await preserved(), before);
 
+  await verifyOperationalBeta(token,before);
+
   await db.exec(await readFile(new URL("migracion-v1/desactivar.sql", root),"utf8"));
   await assert.rejects(identity("resolver",{token}), /no está habilitada/);
   assert.equal(await get("select public.web('fixture','sesion',$1) as value", [JSON.stringify({token:"sesion-original"})]), "legacy-1");
   assert.deepEqual(await preserved(), before);
 });
+
+async function verifyOperationalBeta(token,before) {
+  await db.exec(await readFile(new URL("fase8/migrations/20261213073000_nexo_fase8_progol_operacion.sql",root),"utf8"));
+  const progol=(action,data)=>get("select public.nexo_progol_operacion($1,$2,$3) as value",[action,JSON.stringify(data),snapshotSha]);
+  const draft={ juego:"progol",concurso:8021,datos:{cierre:"2099-01-01T00:00:00Z",partidos:[{n:1,local:"Equipo A",visita:"Equipo B",p:{L:.5,E:.2,V:.3}}]} };
+  await assert.rejects(progol("guardar",draft),/en pausa/);
+  assert.equal(await get("select has_function_privilege('authenticated','public.nexo_progol_operacion(text,jsonb,text)','EXECUTE') as value"),false);
+  await db.exec("update privado.nexo_progol_control set activo=true");
+  await db.exec("create schema cron; create table cron.job(jobname text primary key,active boolean); insert into cron.job values ('progol',true)");
+  await assert.rejects(progol("guardar",draft),/tarea histórica/);
+  await db.exec("update cron.job set active=false where jobname='progol'");
+  await get("select public.melate('fixture','progol_guardar',$1) as value",[JSON.stringify({...draft,concurso:8020})]);
+  assert.deepEqual(await progol("guardar",draft),{cambios:1});
+  const stored=await get("select to_jsonb(p) as value from public.progol p where concurso=8021");
+  assert.deepEqual(stored.datos,await get("select datos as value from public.progol where concurso=8020"));
+  assert.deepEqual(await progol("guardar",draft),{cambios:0});
+  assert.deepEqual(await get("select to_jsonb(p) as value from public.progol p where concurso=8021"),stored);
+  const results={concursos:[{juego:"progol",concurso:8021,resultados:{progol:"L",revancha:"V"}}]};
+  assert.deepEqual(await progol("resultados",results),{cambios:1});
+  assert.deepEqual(await progol("resultados",results),{cambios:0});
+  assert.deepEqual(await progol("resultados",{concursos:[{...results.concursos[0],resultados:{progol:"E"}}]}),{cambios:1});
+  assert.deepEqual(await get("select resultados as value from public.progol where concurso=8021"),{progol:"E",revancha:"V"});
+  await db.exec("update public.progol set datos=jsonb_set(datos,'{cierre}','\"2000-01-01T00:00:00Z\"') where concurso=8021");
+  assert.deepEqual(await progol("guardar",draft),{cambios:0});
+  await db.exec("update privado.nexo_progol_control set activo=false");
+  await assert.rejects(progol("resultados",results),/en pausa/);
+
+  await db.exec(await readFile(new URL("fase8/migrations/20261213074000_nexo_fase8_beta_invitaciones.sql",root),"utf8"));
+  const guest=(action,data)=>get("select public.nexo_fase8_invitados($1,$2,$3) as value",[action,JSON.stringify(data),snapshotSha]);
+  assert.equal(await guest("administracion",{token}),null);
+  await db.query("insert into privado.nexo_beta_invitadores values($1,true)",[account]);
+  const id=randomUUID(), email="invitada@example.test";
+  await db.query("insert into auth.users(id,email,invited_at) values($1,$2,now())",[id,email]);
+  const made=await guest("crear",{token,email,dias:3});
+  assert.match(made.codigo,/^[A-F0-9]{32}$/);
+  assert.equal((await guest("administracion",{token})).invitaciones[0].codigo,undefined);
+  assert.equal(await guest("reservar",{email:"distinto@example.test",codigo:made.codigo}),null);
+  const attempt=await guest("reservar",{email,codigo:made.codigo});
+  assert.match(attempt,/^[0-9a-f-]{36}$/);
+  assert.equal(await guest("reservar",{email,codigo:made.codigo}),null);
+  assert.equal(await guest("preparar",{id,intento:attempt}),true);
+  assert.equal(await guest("activar",{id}),null);
+  await db.query("update auth.users set email_confirmed_at=now() where id=$1",[id]);
+  const credentials=await guest("activar",{id});
+  assert.match(credentials.token,/^[0-9a-f]{64}$/);
+  assert.equal(await guest("activar",{id}),null);
+  const guestToken=credentials.token;
+  assert.equal(await identity("resolver",{token:guestToken}),null);
+  assert.equal(await guest("perfil",{token}),null);
+  await assert.rejects(guest("administracion",{token:guestToken}),/Sesión no válida/);
+  assert.deepEqual(await guest("bienvenida",{token:guestToken,valor:{nombre:"Invitada",privado:true}}),{ok:true});
+  assert.equal((await guest("perfil",{token:guestToken})).nombre,"Invitada");
+  assert.equal(await guest("correo",{token:guestToken}),email);
+  await guest("suspender",{token,id});
+  assert.equal(await guest("perfil",{token:guestToken}),null);
+  await guest("reactivar",{token,id});
+  assert.equal(await guest("perfil",{token:guestToken}),null);
+  const fresh=await guest("sesion",{id});
+  assert.equal((await guest("perfil",fresh)).bienvenida,true);
+  await guest("revocar_sesiones",{id});
+  assert.equal(await guest("perfil",fresh),null);
+  const revoked=await guest("crear",{token,email,dias:2});
+  await guest("revocar",{token,id:revoked.id});
+  assert.equal(await guest("reservar",{email,codigo:revoked.codigo}),null);
+  const expiredInvite=await guest("crear",{token,email,dias:2});
+  await db.query("update privado.nexo_beta_invitaciones set vence=now()-interval '1 day' where id=$1",[expiredInvite.id]);
+  assert.equal(await guest("reservar",{email,codigo:expiredInvite.codigo}),null);
+  assert.equal(await get("select count(*)::int as value from privado.nexo_beta_auditoria"),6);
+  const otherGuest=randomUUID(), otherEmail="otra-invitada@example.test";
+  await db.query("insert into auth.users(id,email,invited_at,email_confirmed_at) values($1,$2,now(),now())",[otherGuest,otherEmail]);
+  const otherInvite=await guest("crear",{token,email:otherEmail,dias:1});
+  const otherAttempt=await guest("reservar",{email:otherEmail,codigo:otherInvite.codigo});
+  assert.equal(await guest("preparar",{id:otherGuest,intento:otherAttempt}),true);
+  const otherCredentials=await guest("activar",{id:otherGuest});
+  await guest("bienvenida",{...otherCredentials,id,valor:{nombre:"Otra invitada",privado:false}});
+  assert.equal((await guest("perfil",otherCredentials)).nombre,"Otra invitada");
+  assert.equal((await guest("perfil",await guest("sesion",{id}))).nombre,"Invitada");
+  assert.equal(await get("select has_function_privilege('anon','public.nexo_fase8_invitados(text,jsonb,text)','EXECUTE') as value"),false);
+  assert.deepEqual(await preserved(),before);
+
+}

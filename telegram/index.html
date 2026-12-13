@@ -95,6 +95,7 @@
         <label>Código<input id="r-cod" required autocapitalize="characters" spellcheck="false" maxlength="12" style="text-transform:uppercase;letter-spacing:.15em"></label>
         <label>Tu nombre<input id="r-nom" required maxlength="40" autocomplete="name"></label>
         <label><span>Usuario</span><input id="r-user" required autocapitalize="none" spellcheck="false" maxlength="20" autocomplete="username" placeholder="3 a 20 letras o números"></label>
+        <label hidden>Correo electrónico<input id="nx-reg-email" type="email" maxlength="254" autocomplete="email" disabled></label>
         <label>Contraseña<input id="r-pass" type="password" required minlength="6" autocomplete="new-password" placeholder="mínimo 6"></label>
         <label style="display:flex;gap:8px;align-items:flex-start;font-size:.9rem"><input type="checkbox" id="r-ok" required style="width:auto;margin-top:4px">Soy mayor de 18 años y acepto los <a href="/terminos.html" target="_blank" rel="noopener">términos y condiciones</a>.</label>
         <button class="primary" type="submit" id="r-btn">Crear cuenta y entrar</button>
@@ -719,6 +720,8 @@
         <h2 class="cf-t" id="cf-t-cuenta">Cuenta</h2>
         <nav class="nx-lista" aria-label="Cuenta">
           <button type="button" id="cf-editar"><svg class="ico" aria-hidden="true"><use href="#i-editar"/></svg><span><b>Editar perfil</b><small>Nombre, foto, portada y biografía</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+          <button type="button" id="nx-invitado-editar" hidden>Nombre y privacidad</button>
+          <button type="button" id="nx-abre-invitaciones" hidden>Administrar invitaciones</button>
           <a href="#equipo"><svg class="ico" aria-hidden="true"><use href="#i-escudo"/></svg><span><b>Equipo favorito</b><small>Sus colores, su forma y su próximo partido</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
         </nav>
       </section>
@@ -745,6 +748,43 @@
     </div>
   </div>
 
+  <dialog id="nx-bienvenida" class="nx-account-dialog" aria-labelledby="nx-bienvenida-t">
+    <form class="login" id="nx-bienvenida-form">
+      <h2 id="nx-bienvenida-t">Bienvenido a Nexo</h2>
+      <label>Nombre visible <input id="nx-bienvenida-nombre" maxlength="50" minlength="2" required autocomplete="name"></label>
+      <label>Equipo favorito (opcional) <input id="nx-bienvenida-busqueda" maxlength="100" type="search"></label>
+      <button type="button" id="nx-bienvenida-buscar">Buscar equipo</button>
+      <label>Equipo encontrado <select id="nx-bienvenida-equipo"><option value="">Omitir</option></select></label>
+      <label>Experiencia visual (opcional)
+        <select id="nx-bienvenida-experiencia">
+          <option value="">Conservar la actual</option>
+          <option value="liquid">Nexo Liquid</option>
+          <option value="obsidian">Nexo Obsidian</option>
+          <option value="nexo-editorial">Nexo Editorial</option>
+          <option value="atmosphere">Nexo Atmosphere</option>
+        </select>
+      </label>
+      <label class="interruptor"><input type="checkbox" id="nx-bienvenida-privado" role="switch" checked><span>Perfil privado</span></label>
+      <p class="hint" role="status" id="nx-bienvenida-estado"></p>
+      <div class="reacciones"><button type="submit" class="primary">Guardar y continuar</button><button type="button" id="nx-bienvenida-cerrar">Cerrar</button></div>
+    </form>
+  </dialog>
+  <dialog id="nx-invitaciones" class="nx-account-dialog" aria-labelledby="nx-invitaciones-t">
+    <section class="login">
+      <h2 id="nx-invitaciones-t">Invitaciones de Beta privada</h2>
+      <form id="nx-invitaciones-form">
+        <label>Correo del invitado <input id="nx-invitaciones-correo" type="email" maxlength="254" required></label>
+        <label>Vigencia en días <input id="nx-invitaciones-dias" type="number" min="1" max="7" value="3" required></label>
+        <button type="submit" class="primary">Crear invitación de un uso</button>
+      </form>
+      <p id="nx-invitaciones-estado" role="status"></p>
+      <code id="nx-invitaciones-codigo" hidden></code>
+      <h3>Invitaciones</h3><ul id="nx-invitaciones-lista"></ul>
+      <h3>Cuentas invitadas</h3><ul id="nx-invitaciones-cuentas"></ul>
+      <button type="button" id="nx-invitaciones-reportes" hidden>Gestionar reportes de Comunidad</button>
+      <button type="button" id="nx-invitaciones-cerrar">Cerrar</button>
+    </section>
+  </dialog>
   <dialog id="nx-social-reporte" class="nx-account-dialog" aria-labelledby="nx-social-reporte-titulo">
     <form class="login">
       <h2 id="nx-social-reporte-titulo">Enviar reporte</h2>
