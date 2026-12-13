@@ -28,3 +28,9 @@ Se verificaron las definiciones y el último ciclo exitoso de las 12 tareas acti
 Las doce tareas permanecen activas en su configuración de origen. Cada sustitución requiere pruebas en paralelo sobre datos controlados y aprobación individual antes de cambiar la programación real. La reversión usa la definición guardada de la tarea original. Los resultados de validación de un reemplazo quedan pendientes hasta identificar y probar su escritor concreto.
 
 El trabajador nuevo `nexo-fase8-push` consume la bandeja social de Nexo cada minuto. Su disparador y sus respuestas HTTP ya se verificaron en el alias Beta. Los productores adicionales son lectores de ESPN y Supabase Auth, con sus referencias y cola privadas. El [canal nuevo](FASE8-WEB-PUSH.md) conserva los escritores de resultados, predicciones, estadísticas, Melate, Progol y resúmenes anteriores.
+
+## Primera transición candidata
+
+Progol ya implementa un transporte alternativo en `progol.py` con `NEXO_BETA_URL` y `NEXO_JOB_KEY`. La rama de transición actual bloquea esas escrituras en `/api/automatizacion`. Para preparar el corte, usar primero una base de prueba y limitar la ruta a `progol_guardar` y `progol_resultados`. Comparar las salidas con el mismo concurso de fixture. La tabla usa `(juego, concurso)` para evitar dos filas de un mismo concurso. Un reintento idéntico actualmente actualiza el sello temporal. Comprobar y, si corresponde, hacer idempotente ese caso preservando una corrección legítima del resultado. El cierre requiere aprobación independiente y un único escritor.
+
+Melate ya se distingue por `(juego, concurso, teoria)` y su inserción ignora un concurso repetido. Su Cron actual continúa en la ruta HTTP. Para los dos horarios de resultados se conserva un único plan de escritor. La validación debe comparar el archivo por ID de evento y los derivados de Bitácora por su estado final antes de mover cualquiera de las franjas.
