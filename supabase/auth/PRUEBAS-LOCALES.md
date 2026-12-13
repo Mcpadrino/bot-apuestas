@@ -1,5 +1,9 @@
 # Ensayo de Auth local con Mailpit
 
+En Windows con PowerShell 7 y Docker Desktop iniciado en modo de contenedores Linux, ejecuta desde la raíz `pwsh -NoProfile -File scripts/probar-nexo-auth-local.ps1`. El script prepara una instancia temporal con las tres plantillas, obtiene sus claves locales sin imprimirlas, ejecuta el ensayo y detiene solo su propio stack. `-SoloPreparar` genera y permite revisar la configuración sin Docker.
+
+## Preparación manual
+
 Usa un directorio local nuevo y descartable. Desde ese directorio ejecuta `npx --yes supabase init`. Copia `supabase/auth/templates/` a `supabase/templates/` dentro del directorio de prueba. Configura el stack generado para exponer solo servicios locales. En formato TOML, las secciones relevantes son estas.
 
 ```toml
