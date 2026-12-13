@@ -28,7 +28,7 @@ async function publicSignupClosed() {
   } catch {return false;}
 }
 
-export async function requestInvitation(res, data, admin) {
+export async function requestInvitation(res, data, admin, recover) {
   const email = typeof data.usuario === "string" ? data.usuario.trim().toLowerCase() : "";
   const code = typeof data.codigo === "string" ? data.codigo.trim().toUpperCase() : "";
   if (!emailValid(email) || !/^[A-F0-9]{32}$/.test(code) || data.v !== "2026-11-10") {
@@ -40,7 +40,15 @@ export async function requestInvitation(res, data, admin) {
   if (!intento) return res.status(202).json(response);
   const result = await admin.inviteUserByEmail(email,{ redirectTo:"https://" + BETA_HOST + "/" });
   if (result.error?.status === 429) return res.status(429).json({ error:"Intenta de nuevo más tarde." });
-  if (result.error && /email_exists|user_already_exists/.test(result.error.code || "")) return res.status(202).json(response);
+  if (result.error && ["email_exists","user_already_exists"].includes(result.error.code)) {
+    const resumable=await migrationRpc("nexo_reanudar_invitacion","reanudar",{email,intento});
+    if (resumable) {
+      const {error}=await recover(email);
+      if (error?.status===429) return res.status(429).json({error:"Intenta de nuevo más tarde."});
+      if (error) return res.status(503).json({error:"No se pudo enviar el enlace. Solicita ayuda al administrador."});
+    }
+    return res.status(202).json(response);
+  }
   if (result.error || !result.data.user?.id || !await guestIdentity("preparar", { intento,id:result.data.user.id })) {
     return res.status(503).json({ error:"No se pudo preparar la invitación. Pide al administrador que revise el envío de correo." });
   }

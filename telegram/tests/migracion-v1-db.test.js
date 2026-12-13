@@ -703,6 +703,24 @@ async function verifyBetaPilot(guest,owner,{before}) {
   }
   assert.deepEqual(await preserved(),before);
   assert.equal(await get("select altas_sociales as value from privado.nexo_beta_piloto_control"),false);
+  await db.exec(await readFile(new URL("migrations/20261213205518_nexo_reanudar_invitacion.sql",root),"utf8"));
+  const orphan=randomUUID(), orphanEmail="rescate@example.test";
+  const nextInvite=()=>guest("crear",{token:owner,email:orphanEmail,dias:1});
+  const orphanInvite=await nextInvite();
+  const first=await guest("reservar",{email:orphanEmail,codigo:orphanInvite.codigo});
+  await db.query("insert into auth.users(id,email,invited_at,email_confirmed_at) values($1,$2,now(),now())",[orphan,orphanEmail]);
+  await guest("preparar",{id:orphan,intento:first});
+  await db.query("update privado.nexo_beta_invitaciones set vence=now()-interval '1 hour' where id=$1",[orphanInvite.id]);
+  const replacement=await nextInvite();
+  const intent=await guest("reservar",{email:orphanEmail,codigo:replacement.codigo});
+  const resume=(email)=>get("select public.nexo_reanudar_invitacion('reanudar',$1,$2) as value",
+    [JSON.stringify({email,intento:intent}),snapshotSha]);
+  assert.equal(await resume("otra@example.test"),false);
+  assert.equal(await resume(orphanEmail),true);
+  assert.equal(await resume(orphanEmail),true);
+  assert.equal(await get("select revocada is not null as value from privado.nexo_beta_invitaciones where id=$1",[orphanInvite.id]),true);
+  assert.equal(await guest("comprobar_alta",{id:orphan}),true);
+  assert.equal(await get("select has_function_privilege('anon','public.nexo_reanudar_invitacion(text,jsonb,text)','EXECUTE') as value"),false);
   await db.exec("update privado.nexo_beta_piloto_control set altas_sociales=true,altas_bitacora=true");
   const users=[];
   const social=(action,session,data={})=>get("select public.nexo_fase5_social($1,$2,$3) as value",

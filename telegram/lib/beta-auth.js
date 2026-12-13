@@ -3,7 +3,7 @@ import { migrationIdentity } from "./migration-v1.js";
 import { nexoPushEnabled } from "./push-nexo.js";
 import { eventProducersEnabled, recordPasswordChange } from "./push-eventos.js";
 import { guestEnrollmentEnabled, guestIdentity, guestMayEnroll, guestTrialEnabled, guestsEnabled, requestInvitation } from "./invitados.js";
-import { betaMode, config, migrationMode } from "./runtime.js";
+import { BETA_HOST, betaMode, config, migrationMode } from "./runtime.js";
 
 const COOKIE = "__Host-nexo";
 const MAX_AGE = 7 * 24 * 60 * 60;
@@ -79,6 +79,9 @@ export function isManagedAuthOperation(op) {
 export async function managedAuth(req, res, b, findSession) {
   const auth = authClient();
   const data = b.datos || {};
+  const recover=email=>auth.resetPasswordForEmail(email,{
+    ...(migrationMode() ? {redirectTo:"https://"+BETA_HOST+"/"} : {}),
+  });
   switch (b.op) {
     case "login": {
       const email = emailOf(b.usuario);
@@ -100,7 +103,7 @@ export async function managedAuth(req, res, b, findSession) {
     }
     case "registro": {
       if (guestMayEnroll(req,emailOf(data.usuario))) {
-        return requestInvitation(res,data,authClient(config("NEXO_V1_SERVICE_KEY"),true).admin);
+        return requestInvitation(res,data,authClient(config("NEXO_V1_SERVICE_KEY"),true).admin,recover);
       }
       if (migrationMode()) return res.status(403).json({ error: "El registro está cerrado durante la transición." });
       const email = emailOf(data.usuario);
@@ -121,16 +124,24 @@ export async function managedAuth(req, res, b, findSession) {
     case "nexo_activar_invitado": {
       if (!guestEnrollmentEnabled(req) && !guestTrialEnabled(req)) return res.status(403).json({ error:"El ingreso por invitación está cerrado." });
       if (!validLink(data.codigo) || !passwordOk(data.nueva)) return res.status(400).json({ error:"Revisa el enlace y la contraseña." });
+      const token=webSession(req,"");
+      if (token && (await findSession(token) || await guestIdentity("perfil",{token}))) {
+        return res.status(409).json({error:"Cierra tu sesión actual o abre la invitación en una ventana privada."});
+      }
       const result=await auth.verifyOtp({type:"invite",token_hash:data.codigo});
       const user=result.data?.user;
-      if (result.error || !user?.email_confirmed_at || !guestMayEnroll(req,user.email) || !await guestIdentity("comprobar_alta",{id:user.id})) {
+      if (result.error || !user?.email_confirmed_at) {
+        if (user) await auth.signOut({scope:"local"});
+        return res.status(400).json({error:"Este enlace ya se usó o caducó. Usa Recuperar contraseña o pide otra invitación."});
+      }
+      if (!guestMayEnroll(req,user.email) || !await guestIdentity("comprobar_alta",{id:user.id})) {
         await auth.signOut({scope:"local"});
-        return res.status(400).json({error:"La invitación caducó o fue revocada."});
+        return res.status(400).json({error:"La invitación ya no está disponible para este correo. Pide otra al administrador."});
       }
       const changed=await auth.updateUser({password:data.nueva});
       const issued=!changed.error && await guestIdentity("activar",{id:user.id});
       await auth.signOut({scope:"local"});
-      if (!issued?.token) return res.status(409).json({error:"El alta no pudo terminar. Solicita ayuda al administrador."});
+      if (!issued?.token) return res.status(409).json({error:"El correo se verificó. Usa Recuperar contraseña para completar el alta o pide otra invitación."});
       writeSession(res,issued.token);
       return res.status(200).json({token:"nexo-cookie",aviso:"Correo confirmado. Bienvenido a Nexo."});
     }
@@ -144,7 +155,7 @@ export async function managedAuth(req, res, b, findSession) {
     case "nexo_recuperar": {
       const email = emailOf(data.email);
       if (!email) return res.status(400).json({ error: "Escribe un correo válido." });
-      const { error } = await auth.resetPasswordForEmail(email);
+      const { error } = await recover(email);
       if (error?.status === 429) return res.status(429).json({ error: "Demasiadas solicitudes. Intenta más tarde." });
       return res.status(202).json({ aviso: "Si puedes recuperar esa cuenta, recibirás un enlace para elegir otra contraseña." });
     }

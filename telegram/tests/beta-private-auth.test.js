@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import web from "../api/web.js";
+import { consumeAuthLink } from "../app/beta-access.js";
 import { BETA_HOST, BETA_BRANCH, BITACORA_V1_REF } from "../lib/runtime.js";
 
 const id="f414eab2-b9f5-4bd6-a102-bd4be41daca0";
@@ -10,6 +11,21 @@ const secret="sb_secret_fixture_only";
 const token="c".repeat(64);
 const proof="a".repeat(64);
 const sha="b".repeat(40);
+
+test("retornos de Auth borran credenciales antes de navegar y conservan los enlaces de la app",()=>{
+  const replacements=[];
+  const history={replaceState(_state,_title,url){replacements.push(url);}};
+  const returned=consumeAuthLink({hash:"#access_token=ficticio&refresh_token=ficticio&type=invite",
+    search:"?code=ficcion&error_description=texto&vista=movil",pathname:"/"},history);
+  assert.equal(returned.standard,true);
+  assert.equal(returned.emailCode,null);
+  assert.deepEqual(replacements,["/?vista=movil"]);
+  const valid=consumeAuthLink({hash:"#auth=restablecer&codigo="+"a".repeat(64),search:"",pathname:"/"},history);
+  assert.equal(valid.flow,"restablecer");
+  assert.equal(valid.emailCode,"a".repeat(64));
+  consumeAuthLink({hash:"#perfil",search:"",pathname:"/"},history);
+  assert.deepEqual(replacements,["/?vista=movil","/"]);
+});
 
 test("el contrato HTTP verifica el correo invitado y revoca las sesiones al recuperar la contraseña",async()=>{
   const env={VERCEL:"1",VERCEL_ENV:"preview",VERCEL_GIT_COMMIT_REF:BETA_BRANCH,VERCEL_GIT_COMMIT_SHA:sha,VERCEL_BRANCH_URL:BETA_HOST,
@@ -25,7 +41,7 @@ test("el contrato HTTP verifica el correo invitado y revoca las sesiones al recu
   const jwt=encode({alg:"HS256"})+"."+encode({sub:id,exp:Math.floor(Date.now()/1000)+3600})+".fixture";
   const signed={user:person,access_token:jwt,refresh_token:"fixture",expires_in:3600,token_type:"bearer"};
   let active=false, admitted=false, appointments=0, recovered=0, failMail=false, prepared=false;
-  let publicSignupOpen=false, password="invited-fixture-password";
+  let publicSignupOpen=false, duplicate=false, used=false, password="invited-fixture-password";
   globalThis.fetch=async(input,opts={})=>{
     const target=new URL(input);
     assert.equal(target.origin,env.SUPABASE_URL);
@@ -39,11 +55,13 @@ test("el contrato HTTP verifica el correo invitado y revoca las sesiones al recu
         assert.equal(data.email,email);
         appointments++;
         if(failMail) return Response.json({code:"unexpected_failure",message:"SMTP unconfigured"},{status:500});
+        if(duplicate) return Response.json({error_code:"email_exists",message:"Exists"},{status:422});
         return Response.json({id,email,invited_at:"2026-12-12T00:00:00Z"});
       case "/auth/v1/verify":
         assert.equal(headers.get("apikey"),env.NEXO_AUTH_KEY);
         assert.ok(["invite","recovery"].includes(data.type));
         assert.match(data.token_hash,/^[a-f]{64}$/);
+        if(used) return Response.json({error_code:"otp_expired",message:"Expired"},{status:403});
         return Response.json(signed);
       case "/auth/v1/token":
         assert.equal(data.password,password);
@@ -56,11 +74,15 @@ test("el contrato HTTP verifica el correo invitado y revoca las sesiones al recu
         return new Response(null,{status:204});
       case "/auth/v1/recover":
         assert.equal(data.email,email);
+        assert.equal(target.searchParams.get("redirect_to"),"https://"+BETA_HOST+"/");
         recovered++;
         return Response.json({});
       case "/rest/v1/rpc/nexo_v1_identidad":
         assert.equal(data.p_respaldo,proof);
         return Response.json(data.p_accion==="revocar" ? true : null);
+      case "/rest/v1/rpc/nexo_reanudar_invitacion":
+        assert.deepEqual(data.p_datos,{email,intento:attempt});
+        return Response.json(true);
       case "/rest/v1/rpc/nexo_fase8_invitados": {
         assert.equal(headers.get("apikey"),secret);
         assert.equal(data.p_respaldo,proof);
@@ -117,6 +139,12 @@ test("el contrato HTTP verifica el correo invitado y revoca las sesiones al recu
     assert.equal(enrolled.status,202);
     assert.deepEqual(enrolled.body,invalid.body);
     assert.equal(appointments,2);
+    used=true;
+    assert.match((await request("nexo_activar_invitado",{codigo:"d".repeat(64),nueva:"nueva-clave-privada"})).body.error,/Recuperar contraseña/);
+    used=false;
+    duplicate=true;
+    assert.equal((await request("registro",data)).status,202);
+    assert.equal(recovered,1);
     const verified=await request("nexo_activar_invitado",{codigo:"d".repeat(64),nueva:"nueva-clave-privada"});
     assert.equal(verified.status,200);
     assert.match(verified.headers["set-cookie"],/^__Host-nexo=.+HttpOnly; Secure; SameSite=Strict/);
@@ -124,7 +152,7 @@ test("el contrato HTTP verifica el correo invitado y revoca las sesiones al recu
     assert.equal((await request("perfil",{},cookie)).body.invitado,true);
     assert.equal((await request("feed",{},cookie)).status,403);
     assert.equal((await request("nexo_recuperar",{email})).status,202);
-    assert.equal(recovered,1);
+    assert.equal(recovered,2);
     const reset=await request("nexo_restablecer",{codigo:"e".repeat(64),nueva:"clave-recuperada-fixture"});
     assert.equal(reset.status,200);
     assert.match(reset.headers["set-cookie"],/Max-Age=0/);
