@@ -1,15 +1,16 @@
 import { AuthClient } from "@supabase/auth-js";
-import { migrationIdentity } from "./migration-v1.js";
+import { migrationIdentity, migrationRpc } from "./migration-v1.js";
 import { nexoPushEnabled } from "./push-nexo.js";
 import { eventProducersEnabled, recordPasswordChange } from "./push-eventos.js";
-import { guestEnrollmentEnabled, guestIdentity, guestMayEnroll, guestTrialEnabled, guestsEnabled, requestInvitation } from "./invitados.js";
+import { guestAccountDataEnabled, guestEnrollmentEnabled, guestIdentity, guestMayEnroll, guestTrialEnabled, guestsEnabled, requestInvitation } from "./invitados.js";
+import { socialId } from "./social.js";
 import { betaMode, config, migrationMode } from "./runtime.js";
 
 const COOKIE = "__Host-nexo";
 const MAX_AGE = 7 * 24 * 60 * 60;
 const TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const OPERATIONS = new Set(["login", "registro", "nexo_confirmar", "nexo_recuperar", "nexo_restablecer", "nexo_cambiar_clave", "nexo_activar_invitado"]);
+const OPERATIONS = new Set(["login", "registro", "nexo_confirmar", "nexo_recuperar", "nexo_restablecer", "nexo_cambiar_clave", "nexo_activar_invitado", "nexo_cuenta_datos"]);
 
 export function webSession(req, legacyToken) {
   if (!betaMode()) return legacyToken;
@@ -80,6 +81,28 @@ export async function managedAuth(req, res, b, findSession) {
   const auth = authClient();
   const data = b.datos || {};
   switch (b.op) {
+    case "nexo_cuenta_datos": {
+      if (!guestAccountDataEnabled(req)) return res.status(403).json({error:"Esta herramienta aún no está habilitada."});
+      const token=webSession(req,"");
+      if (!token) return res.status(401).json({error:"Inicia sesión para consultar tus datos."});
+      const {accion,parte,cursor,clave}=data;
+      if (!["estado","exportar","solicitar_baja","cancelar_baja"].includes(accion)
+        || (accion==="exportar" && (typeof parte!=="string" || !/^[a-z_]{1,24}$/.test(parte) || (cursor!=null && !socialId(cursor))))) {
+        return res.status(400).json({error:"Revisa la operación solicitada."});
+      }
+      let verificado;
+      if (accion==="solicitar_baja" || accion==="cancelar_baja") {
+        const email=await guestIdentity("correo",{token});
+        if (!email || !passwordOk(clave)) return res.status(403).json({error:"Confirma la contraseña actual."});
+        const result=await auth.signInWithPassword({email,password:clave});
+        if (result.error?.status===429) return res.status(429).json({error:"Intenta de nuevo más tarde."});
+        if (result.error || !result.data.user?.email_confirmed_at) return res.status(403).json({error:"La contraseña es incorrecta."});
+        verificado=result.data.user.id;
+        await auth.signOut({scope:"local"});
+      }
+      const result=await migrationRpc("nexo_beta_cuenta_datos",accion,{token,parte,cursor,verificado});
+      return result ? res.status(200).json(result) : res.status(403).json({error:"Solo puedes consultar los datos de tu cuenta."});
+    }
     case "login": {
       const email = emailOf(b.usuario);
       if (!email || !passwordOk(b.pass)) return res.status(401).json({ error: "Correo o contraseña incorrectos." });

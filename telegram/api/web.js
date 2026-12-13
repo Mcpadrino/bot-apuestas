@@ -2,7 +2,7 @@ import { findMigrationSession, isMigrationRead, migrationCommunity, migrationIde
 import { bitacoraEnabled, bitacoraOperation, guestBitacoraEnabled } from "../lib/bitacora-personal.js";
 import { interactionsEnabled, interactionsOperation } from "../lib/interacciones.js";
 import { nexoPushEnabled, nexoPushOperation } from "../lib/push-nexo.js";
-import { guestAdmin, guestEnrollmentEnabled, guestIdentity, guestOperation, guestTrialEnabled, guestsEnabled, guestSocialEnabled } from "../lib/invitados.js";
+import { guestAccountDataEnabled, guestAdmin, guestEnrollmentEnabled, guestIdentity, guestOperation, guestTrialEnabled, guestsEnabled, guestSocialEnabled } from "../lib/invitados.js";
 import { normalizeProfileImage } from "../lib/profile-image.js";
 import { isPersonalOperation, mergePersonal, personalOperation, readPersonal } from "../lib/personal.js";
 import { inboxOperation, useNexoInbox } from "../lib/inbox.js";
@@ -148,6 +148,7 @@ export default async function handler(req, res) {
     if (!usuario && session && guestsEnabled(req)) {
       const guest=await guestIdentity("perfil",{token:session});
       if (guest) {
+        if (b.op==="perfil" && guestAccountDataEnabled(req)) guest.portabilidad=true;
         if (guestSocialEnabled(req) && socialEnabled(req)) {
           if (["todas","perfil"].includes(b.op)) {
             const snapshot=await migrationRpc("nexo_fase5_social","social_perfil_leer",{token:session}).catch(()=>null);
@@ -175,7 +176,9 @@ export default async function handler(req, res) {
       }
     }
     if (!usuario) return res.status(401).json({ error: "Tu sesión venció. Vuelve a iniciar sesión." });
-    if (b.op === "invitaciones" && guestsEnabled(req)) return await guestAdmin(res,session,b.datos);
+    if (b.op === "invitaciones" && guestsEnabled(req)) {
+      return await guestAdmin(res,session,b.datos,{portabilidad:guestAccountDataEnabled(req)});
+    }
     if (b.op === "bitacora_personal") return await bitacoraOperation(req, res, b.datos, session);
     if (b.op === "interacciones") return await interactionsOperation(req, res, b.datos, session);
     if (b.op === "push_nexo") return await nexoPushOperation(req, res, b.datos, session);

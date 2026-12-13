@@ -13,6 +13,7 @@ import { mountBitacora } from "./bitacora-personal.js";
 import { mountStories } from "./historias-nexo.js";
 import { mountPush } from "./push-nexo.js";
 import { invitedRoutes, mountInvitedBeta } from "./invitados.js";
+import { mountAccountData } from "./portabilidad.js";
 import { mountLiquid, transition } from "./liquid.js";
 import { AMBIENTES, FX, NIVELES, animacionesActivas, ajustarConPerfil, aplicarExperiencia, cargarExperienciaCuenta, decidirExperiencia, elegirExperiencia, guardar as guardarExperiencia, leer as leerExperiencia, paraCuenta as experienciaParaCuenta, tonoForzado } from "./experiencia.js";
 
@@ -56,6 +57,7 @@ const invitedBeta=mountInvitedBeta(api,async()=>{
   const reports=$("nx-social-mod");
   if (!reports.hidden) {reports.open=true;reports.scrollIntoView();}
 });
+const accountData=mountAccountData(api);
 $("nx-social-buscar-comunidad").onclick = social.search;
 const fmt = n => (n < 0 ? "-$" : "$") + Math.abs(n).toFixed(2);
 const sign = n => (n > 0 ? "+" : "") + fmt(n);
@@ -127,6 +129,7 @@ function mostrarLogin(msg) {
   $("normal-historico").hidden=false;
   $("bp-nota-historica").hidden=false;
   invitedBeta.reset();
+  accountData.configure(false);
   document.querySelectorAll("[data-v2]").forEach(button=>{button.disabled=false;button.removeAttribute("title");});
   $("v2-nav").hidden = true;
   $("menu-admin").hidden = true;
@@ -387,6 +390,7 @@ function pintarConfiguracion() {
   $("cf-editar").hidden=$("cf-cantidades").hidden=guestAccount;
   $("v-configuracion").querySelector('a[href="#avisos"]').hidden=guestAccount && !guestCommunity;
   void invitedBeta.config(guestAccount);
+  accountData.configure(guestAccount && perfil?.portabilidad===true);
 }
 function pintarShell() {
   if (vista === "perfil" && token) pintarPerfilPagina();
@@ -2599,6 +2603,7 @@ async function cargarPerfil() {
     const actual = await api("perfil");
     if (generacion !== sesionGeneracion) return;
     perfil = actual;
+    if (vista==="configuracion") accountData.configure(guestAccount && perfil?.portabilidad===true);
     permanentPosts.configure(Boolean(perfil?.social));
     $("nx-social-buscar-comunidad").hidden = !perfil?.social;
     $("nx-feed-historico-titulo").textContent = perfil?.social ? "Mis publicaciones de Bitácora" : "Publicaciones recientes";

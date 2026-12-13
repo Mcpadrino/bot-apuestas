@@ -13,6 +13,7 @@ export const guestTrialEnabled = req => guestsEnabled(req) && emailValid(testRec
 export const guestMayEnroll = (req,email) => guestEnrollmentEnabled(req)
   || (guestTrialEnabled(req) && typeof email==="string" && email.toLowerCase()===testRecipient());
 export const guestSocialEnabled = req => guestsEnabled(req) && config("NEXO_FASE8_SOCIAL_INVITADOS")==="1";
+export const guestAccountDataEnabled = req => guestsEnabled(req) && config("NEXO_FASE8_DATOS_INVITADOS")==="1";
 export const guestIdentity = (action,data) => migrationRpc("nexo_fase8_invitados",action,data);
 
 const emailValid = value => typeof value === "string" && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
@@ -47,7 +48,7 @@ export async function requestInvitation(res, data, admin) {
   return res.status(202).json(response);
 }
 
-export async function guestAdmin(res, token, data) {
+export async function guestAdmin(res, token, data, {portabilidad=false}={}) {
   if (!["administracion","crear","revocar","suspender","reactivar","cerrar_sesiones"].includes(data?.accion)) {
     return res.status(400).json({ error:"Acción administrativa inválida." });
   }
@@ -60,6 +61,9 @@ export async function guestAdmin(res, token, data) {
   const result = await guestIdentity(accion,{ token,id,email,dias });
   if (!result) return res.status(403).json({ error:"La operación no está disponible para esta cuenta." });
   if (result.limite) return res.status(429).json({ error:"Alcanzaste el límite diario de invitaciones." });
+  if (accion==="administracion" && portabilidad) {
+    result.bajas=await migrationRpc("nexo_beta_cuenta_datos","bajas",{token});
+  }
   return res.status(200).json(result);
 }
 

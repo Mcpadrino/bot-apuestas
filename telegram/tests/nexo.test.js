@@ -962,7 +962,7 @@ test("Web Push distingue programación, aceptación y diagnóstico del dispositi
   } finally { await context.close(); }
 });
 
-test("una invitada verifica el correo y completa la bienvenida sin equipo ni acceso histórico", async () => {
+test("una invitada completa la bienvenida, publica y descarga sus datos sin acceso histórico", async () => {
   const context=await browser.newContext({...devices["Pixel 7"],serviceWorkers:"block"});
   let enrollment,registered=false, journalEnabled=false, networkEnabled=false, posted;
   let profile={invitado:true,bienvenida:false,privado:true,tema:{},capacidades_personales:["perfil_texto","tema","fav"]};
@@ -981,7 +981,13 @@ test("una invitada verifica el correo y completa la bienvenida sin equipo ni acc
       if (op==="todas" && registered) return route.fulfill({json:{invitado:true,nombre:profile.nombre,bitacora:journalEnabled,social:networkEnabled}});
       if (op==="bitacora_personal" && journalEnabled) return route.fulfill({json:{registros:[],permisos:["leer","crear"],
         resumen:{neto:0,ganadas:0,perdidas:0,nulas:0,pendientes:0,movimientos:0}}});
-      if (op==="perfil" && registered) return route.fulfill({json:{...profile,social:networkEnabled,publicaciones_permanentes:networkEnabled}});
+      if (op==="perfil" && registered) return route.fulfill({json:{...profile,social:networkEnabled,
+        publicaciones_permanentes:networkEnabled,portabilidad:networkEnabled}});
+      if (networkEnabled && op==="nexo_cuenta_datos") {
+        if (datos.accion==="estado") return route.fulfill({json:{solicitada:null}});
+        if (datos.accion==="exportar" && datos.parte==="cuenta") return route.fulfill({json:{cuenta:{perfil:{nombre:profile.nombre}}}});
+        if (datos.accion==="exportar") return route.fulfill({json:{lista:[],siguiente:null}});
+      }
       if (networkEnabled && op==="feed") assert.fail("La invitada no usa el feed legado");
       if (networkEnabled && op==="publicaciones_nexo") return route.fulfill({json:{
         permisos:["publicar_permanente"],lista:posted ? [{...posted,autor:"Invitada Móvil",mio:true,creada:new Date().toISOString(),version:1,tiene_foto:true}] : [],
@@ -1039,6 +1045,15 @@ test("una invitada verifica el correo y completa la bienvenida sin equipo ni acc
     await page.locator("#nx-posts-enviar").click();
     await page.getByText("Foto de prueba",{exact:true}).waitFor();
     assert.match(posted.foto,/^data:image\/jpeg;base64,/);
+    await page.click('[data-v2="perfil"]');
+    await page.click("#pf-config-abrir");
+    await page.getByRole("button",{name:"Mis datos personales"}).click();
+    await page.getByText(/Tu cuenta seguirá disponible/).waitFor();
+    const downloaded=page.waitForEvent("download");
+    await page.getByRole("button",{name:"Descargar mis datos"}).click();
+    const file=await downloaded;
+    assert.equal(file.suggestedFilename(),"mis-datos-nexo.json");
+    assert.equal(JSON.parse(await readFile(await file.path(),"utf8")).datos.cuenta.perfil.nombre,"Invitada Móvil");
   } finally {await context.close();}
 });
 

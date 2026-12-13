@@ -42,3 +42,9 @@ Progol implementa un transporte alternativo en `progol.py` con `NEXO_BETA_URL` y
 La copia privada de Progol se restauró en PGlite y se cotejaron 16 filas y la definición de la tarea histórica. Su SHA-256 es `df34e7dc3884960fbdf0ad62f9651328c5364cd3b2057c60949701b362d0e3f2`. El primer despacho real se lanzó tras pausar la tarea histórica y confirmar que no quedaban ejecuciones previas. Conservó las 16 filas, no modificó resultados y actualizó únicamente los concursos abiertos Media 826 y Protouch 899. Quedaron activas 13 tareas, incluido el reemplazo. [Prueba sin escrituras desde Supabase](https://github.com/Mcpadrino/bot-apuestas/actions/runs/49134190983) · [Primer ciclo real](https://github.com/Mcpadrino/bot-apuestas/actions/runs/49134418378)
 
 Melate ya se distingue por `(juego, concurso, teoria)` y su inserción ignora un concurso repetido. Su Cron actual continúa en la ruta HTTP. Para los dos horarios de resultados se conserva un único plan de escritor. La validación debe comparar el archivo por ID de evento y los derivados de Bitácora por su estado final antes de mover cualquiera de las franjas.
+
+## Respaldo mensual
+
+`respaldo.py --entrada-json datos.json --salida-xlsx respaldo.xlsx` genera el mismo libro desde un archivo privado de una sola cuenta, con `nombre` y `apuestas`. No realiza solicitudes a proveedores ni entrega archivos por mensajería. El archivo de salida se crea una sola vez. Etiquetas y selecciones permanecen como texto en la hoja.
+
+La siguiente comprobación es obtener una exportación individual del mismo corte con autorización de la cuenta, cotejar filas, resultados y montos, y probar retención y restauración en almacenamiento privado. La tarea mensual existente conserva su horario y su transporte. Los cortes de resultados, modelos, calibración y resúmenes conservan sus condiciones individuales descritas arriba.
