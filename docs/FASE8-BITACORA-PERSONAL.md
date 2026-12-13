@@ -21,4 +21,4 @@ Retirar las dos banderas del Preview suspende el acceso desde la web en el sigui
 
 ## Web Push
 
-La [implementación de Web Push](FASE8-WEB-PUSH.md) prepara suscripciones por dispositivo, preferencias, una cola de avisos sociales y una prueba que se programa desde Nexo. Su migración, configuración de claves y ciclo físico requieren un corte independiente. Los resultados deportivos y las noticias del equipo necesitan productores verificados propios.
+El [corte de Web Push](FASE8-WEB-PUSH.md) se completó tras el PR #6 y preservó las diez capacidades del Bloque B. El dispositivo, sus preferencias, la cola social y el botón de prueba están habilitados para luis. Queda pendiente la confirmación física. Los productores adicionales requieren su propia revisión y aprobación.

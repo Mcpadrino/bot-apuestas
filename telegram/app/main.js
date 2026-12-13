@@ -36,7 +36,14 @@ const permanentPosts = mountPermanentPosts($("publicaciones-nexo"), api, {
   report: socialReports.open,
 });
 const ownStories = mountStories($("nx-historias-nexo"), api, social.person);
-const pushCenter = mountPush($("np-panel"),api,{deviceName:nombreCel,social,navigate:irA});
+const pushCenter = mountPush($("np-panel"),api,{
+  deviceName:nombreCel,social,navigate:irA,
+  openMatch(ruta,id) {
+    irA("deportes");
+    abrirModalFicha("Partido");
+    void abrirFicha(ruta,id);
+  },
+});
 $("nx-social-buscar-comunidad").onclick = social.search;
 const fmt = n => (n < 0 ? "-$" : "$") + Math.abs(n).toFixed(2);
 const sign = n => (n > 0 ? "+" : "") + fmt(n);

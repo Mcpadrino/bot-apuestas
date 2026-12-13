@@ -1148,6 +1148,11 @@
         <label class="interruptor"><input type="checkbox" name="tipo" value="seguidor" role="switch"><span>Nuevos seguidores</span></label>
         <label class="interruptor"><input type="checkbox" name="tipo" value="solicitud" role="switch"><span>Solicitudes de seguimiento</span></label>
         <label class="interruptor"><input type="checkbox" name="tipo" value="seguimiento_aceptado" role="switch"><span>Solicitudes aceptadas</span></label>
+        <div id="np-eventos" hidden>
+          <label class="interruptor"><input type="checkbox" name="tipo" value="resultado" role="switch" disabled><span>Resultados de tu equipo favorito</span></label>
+          <label class="interruptor"><input type="checkbox" name="tipo" value="noticia" role="switch" disabled><span>Noticias de tu equipo favorito</span></label>
+          <label class="interruptor"><input type="checkbox" name="tipo" value="cuenta" role="switch" disabled><span>Cambios de seguridad de tu cuenta</span></label>
+        </div>
         <label class="interruptor"><input type="checkbox" id="np-silencio" role="switch"><span>Horario de silencio</span></label>
         <div id="np-horas" class="reacciones" hidden>
           <label>Desde <input id="np-desde" type="time"></label>
@@ -1198,6 +1203,7 @@
       <h2 id="np-destino-titulo">Aviso de Comunidad</h2>
       <p id="np-publicacion-texto"></p>
       <p id="np-comentario-texto" class="msg"></p>
+      <p id="np-enlace-bloque" hidden><a id="np-enlace" target="_blank" rel="noopener noreferrer">Leer en ESPN</a></p>
       <button type="button">Cerrar</button>
     </div>
   </dialog>

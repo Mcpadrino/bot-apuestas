@@ -435,6 +435,53 @@ test("consulta aditiva conserva registros y permisos, vincula una identidad y re
   assert.equal(expired.prueba.estado,"expirada");
   assert.equal(expired.prueba.http,410);
   assert.equal(await get("select has_function_privilege('authenticated','public.nexo_fase8_push_diagnostico(text,jsonb,text)','EXECUTE') as value"),false);
+  await db.exec(await readFile(new URL("fase8/migrations/20261213060000_nexo_fase8_push_eventos.sql",root),"utf8"));
+  const eventPush = (action, session, extras = {}) => get(
+    "select public.nexo_fase8_push_eventos_usuario($1,$2,$3) as value",[action,JSON.stringify({token:session,...extras}),snapshotSha]);
+  const eventJob = (action, extras = {}, proof = snapshotSha) => get(
+    "select public.nexo_fase8_push_eventos_job($1,$2,$3) as value",[action,JSON.stringify(extras),proof]);
+  assert.equal(await get("select has_function_privilege('authenticated','public.nexo_fase8_push_eventos_job(text,jsonb,text)','EXECUTE') as value"),false);
+  assert.equal(await get("select has_table_privilege('service_role','privado.nexo_fase8_push_eventos','SELECT') as value"),false);
+  await assert.rejects(eventJob("agenda",{},"sin-respaldo"),/no autorizada/);
+  await push("alta",token,device);
+  await personal("fav",token,{k:"4.227",id:"227",ruta:"soccer/mex.1",intensidad:"poco"});
+  const preferences = {tipos:["resultado","noticia","cuenta","comentario"],zona:"America/Mexico_City",desde:null,hasta:null};
+  await eventPush("preferencias",token,preferences);
+  assert.deepEqual((await eventPush("estado",token)).tipos.sort(),preferences.tipos.toSorted());
+  assert.deepEqual((await eventPush("estado",otherToken)).tipos,[]);
+  const baseline = {resultado:[{id:"921"}],noticia:[{id:"939",titulo:"Noticia anterior",enlace:"https://www.espn.com.mx/futbol/nota/_/id/939"}]};
+  const firstAgenda = await eventJob("agenda");
+  assert.equal(firstAgenda.length,2);
+  assert.deepEqual(await eventJob("agenda"),[]);
+  for (const source of firstAgenda) await eventJob("registrar",{...source,eventos:baseline[source.tipo]});
+  assert.deepEqual(await eventJob("lote"),[]);
+  await db.exec("update privado.nexo_fase8_push_fuentes set siguiente=now()");
+  for (const source of await eventJob("agenda")) {
+    const fresh = source.tipo==="resultado" ? {id:"922"} :
+      {id:"940",titulo:"Noticia nueva",enlace:"https://www.espn.com.mx/futbol/nota/_/id/940"};
+    assert.deepEqual(await eventJob("registrar",{...source,eventos:[...baseline[source.tipo],fresh]}),{ok:true});
+    assert.deepEqual(await eventJob("registrar",{...source,eventos:[fresh]}),{ok:false});
+  }
+  const passwordChange = {id:account,cambio:"2026-12-13T00:31:15.283Z"};
+  await eventJob("cuenta",passwordChange);
+  await eventJob("cuenta",passwordChange);
+  await db.query("update privado.nexo_fase8_push_cuentas set silencio_desde=0,silencio_hasta=1439 where titular=$1",[account]);
+  await db.query("update privado.nexo_fase8_push_cuentas set zona=case when extract(hour from now() at time zone 'UTC')=23 then 'America/Mexico_City' else 'UTC' end where titular=$1",[account]);
+  assert.deepEqual(await eventJob("lote"),[]);
+  await eventPush("preferencias",token,preferences);
+  const newDeliveries = await eventJob("lote");
+  assert.deepEqual(newDeliveries.map(e=>e.tipo).sort(),["cuenta","noticia","resultado"]);
+  assert.deepEqual(await eventJob("lote"),[]);
+  for (const delivery of newDeliveries) {
+    const destination = await eventPush("destino",token,{id:delivery.aviso});
+    assert.equal(destination.tipo,delivery.tipo);
+    assert.equal(await eventPush("destino",otherToken,{id:delivery.aviso}),null);
+    await worker("confirma",{...delivery,estado:"enviado"});
+  }
+  await personal("fav",token,null);
+  const result = newDeliveries.find(e=>e.tipo==="resultado");
+  assert.equal(await eventPush("destino",token,{id:result.aviso}),null);
+  assert.deepEqual(await eventJob("lote"),[]);
   await db.exec(await readFile(new URL("fase8/desactivar-push.sql",root),"utf8"));
   await assert.rejects(push("estado",token),/no autorizado/);
 

@@ -1,5 +1,7 @@
 import { AuthClient } from "@supabase/auth-js";
 import { migrationIdentity } from "./migration-v1.js";
+import { nexoPushEnabled } from "./push-nexo.js";
+import { eventProducersEnabled, recordPasswordChange } from "./push-eventos.js";
 import { betaMode, config, migrationMode } from "./runtime.js";
 
 const COOKIE = "__Host-nexo";
@@ -141,6 +143,9 @@ export async function managedAuth(req, res, b, findSession) {
       if (changed.error) return res.status(400).json({ error: "No se pudo cambiar la contraseña. Elige una distinta o solicita otro enlace." });
       await identity("revocar", { id: user.id });
       await auth.signOut({ scope: "global" });
+      if (nexoPushEnabled(req) && eventProducersEnabled()) {
+        await recordPasswordChange(changed.data.user).catch(() => console.warn("Web Push: aviso de cuenta no disponible."));
+      }
       writeSession(res);
       return res.status(200).json({ aviso: "Contraseña actualizada. Inicia sesión de nuevo." });
     }
