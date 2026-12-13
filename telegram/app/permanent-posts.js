@@ -5,6 +5,7 @@ export function mountPermanentPosts(root, api, socialActions = {}) {
   const form = find("form"), field = find("texto"), link = find("enlace"), scope = find("visibilidad");
   const list = find("lista"), more = find("cargar"), refresh = find("recargar");
   const send = find("enviar"), cancel = find("cancelar"), status = find("estado");
+  const photo = find("foto"), photoField = find("foto-campo");
   const filters = find("filtro"), mode = find("modo");
   let cursor, editing, requestKey, permissions, busy, refreshPending, generation = 0;
   let social = false;
@@ -18,6 +19,7 @@ export function mountPermanentPosts(root, api, socialActions = {}) {
   function resetEditor() {
     editing = requestKey = null;
     form.reset();
+    photoField.hidden = !social || document.documentElement.dataset.betaFotos !== "1";
     form.hidden = !permissions?.includes("publicar_permanente");
     send.textContent = "Publicar";
     cancel.hidden = true;
@@ -50,6 +52,12 @@ export function mountPermanentPosts(root, api, socialActions = {}) {
     head.append(author);
     article.append(head);
     if (post.texto) article.append(node("p", post.texto));
+    if (post.tiene_foto) {
+      const image = node("img", "", "nx-foto-publicacion");
+      image.alt = "Foto adjunta a la publicación";
+      article.append(image);
+      socialActions.showPhoto?.(image,post.id);
+    }
     if (post.enlace && /^https:\/\//.test(post.enlace)) {
       const url = node("a", "Abrir enlace", "ir");
       url.href = post.enlace;
@@ -78,6 +86,8 @@ export function mountPermanentPosts(root, api, socialActions = {}) {
       editing = post;
       form.hidden = false;
       field.value = post.texto;
+      photo.value = "";
+      photoField.hidden = true;
       link.value = post.enlace || "";
       scope.value = post.visibilidad;
       send.textContent = "Guardar cambios";
@@ -167,9 +177,11 @@ export function mountPermanentPosts(root, api, socialActions = {}) {
     const current = generation;
     send.disabled = true;
     const input = { texto:field.value, enlace:link.value.trim(), visibilidad:scope.value };
-    const key = JSON.stringify(input);
-    if (!editing && requestKey?.key !== key) requestKey = { key, id:crypto.randomUUID() };
     try {
+      if (!editing && !photoField.hidden && photo.files[0]) input.foto = await socialActions.preparePhoto(photo.files[0]);
+      if (current !== generation) return;
+      const key = JSON.stringify(input);
+      if (!editing && requestKey?.key !== key) requestKey = { key, id:crypto.randomUUID() };
       await api(editing ? "editar_publicacion" : "publicar_permanente", {
         ...input, id:editing?.id ?? requestKey.id, version:editing?.version,
       });
@@ -193,6 +205,7 @@ export function mountPermanentPosts(root, api, socialActions = {}) {
     configure(active) {
       social = active;
       filters.hidden = !active;
+      photoField.hidden = Boolean(editing) || !active || document.documentElement.dataset.betaFotos !== "1";
     },
     open() {
       if (!root.hidden) return;

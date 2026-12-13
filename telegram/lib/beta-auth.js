@@ -2,7 +2,7 @@ import { AuthClient } from "@supabase/auth-js";
 import { migrationIdentity } from "./migration-v1.js";
 import { nexoPushEnabled } from "./push-nexo.js";
 import { eventProducersEnabled, recordPasswordChange } from "./push-eventos.js";
-import { guestIdentity, guestsEnabled, requestInvitation } from "./invitados.js";
+import { guestEnrollmentEnabled, guestIdentity, guestMayEnroll, guestTrialEnabled, guestsEnabled, requestInvitation } from "./invitados.js";
 import { betaMode, config, migrationMode } from "./runtime.js";
 
 const COOKIE = "__Host-nexo";
@@ -88,7 +88,8 @@ export async function managedAuth(req, res, b, findSession) {
       const data={id:signed.user.id};
       let issued=await identity("sesion",data);
       if (!issued && guestsEnabled(req)) {
-        issued=await guestIdentity("sesion",data) || await guestIdentity("activar",data);
+        issued=await guestIdentity("sesion",data)
+          || (guestMayEnroll(req,signed.user.email) ? await guestIdentity("activar",data) : null);
       }
       await auth.signOut({ scope: "local" });
       if (!issued?.token) return res.status(403).json({ error: migrationMode()
@@ -98,7 +99,9 @@ export async function managedAuth(req, res, b, findSession) {
       return res.status(200).json({ token: "nexo-cookie" });
     }
     case "registro": {
-      if (guestsEnabled(req)) return requestInvitation(res,data,authClient(config("NEXO_V1_SERVICE_KEY"),true).admin);
+      if (guestMayEnroll(req,emailOf(data.usuario))) {
+        return requestInvitation(res,data,authClient(config("NEXO_V1_SERVICE_KEY"),true).admin);
+      }
       if (migrationMode()) return res.status(403).json({ error: "El registro está cerrado durante la transición." });
       const email = emailOf(data.usuario);
       const code = typeof data.codigo === "string" ? data.codigo.trim().toUpperCase() : "";
@@ -116,11 +119,11 @@ export async function managedAuth(req, res, b, findSession) {
       return res.status(202).json({ aviso: "Si el alta procede, recibirás un enlace para confirmar tu correo. Después podrás iniciar sesión." });
     }
     case "nexo_activar_invitado": {
-      if (!guestsEnabled(req)) return res.status(403).json({ error:"El ingreso por invitación está cerrado." });
+      if (!guestEnrollmentEnabled(req) && !guestTrialEnabled(req)) return res.status(403).json({ error:"El ingreso por invitación está cerrado." });
       if (!validLink(data.codigo) || !passwordOk(data.nueva)) return res.status(400).json({ error:"Revisa el enlace y la contraseña." });
       const result=await auth.verifyOtp({type:"invite",token_hash:data.codigo});
       const user=result.data?.user;
-      if (result.error || !user?.email_confirmed_at || !await guestIdentity("comprobar_alta",{id:user.id})) {
+      if (result.error || !user?.email_confirmed_at || !guestMayEnroll(req,user.email) || !await guestIdentity("comprobar_alta",{id:user.id})) {
         await auth.signOut({scope:"local"});
         return res.status(400).json({error:"La invitación caducó o fue revocada."});
       }

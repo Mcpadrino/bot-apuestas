@@ -1,3 +1,8 @@
+
+.nx-foto-publicacion { display: block; max-width: 100%; max-height: 32rem; height: auto; border-radius: var(--lq-r-contenido); }
+.nx-avatar-social { width: 3rem; height: 3rem; object-fit: cover; border-radius: 50%; }
+#nx-invitaciones-codigo { overflow-wrap: anywhere; }
+
 /* =====================================================================================
    NEXO LIQUID · sistema de materiales, atmósfera y composición
    Se carga después de nexo.css. Regla de oro: el CONTENIDO es sólido y legible (noticias, marcadores,

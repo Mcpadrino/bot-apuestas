@@ -2,6 +2,7 @@ import { migrationRpc } from "./migration-v1.js";
 import { attachReactions } from "./interacciones.js";
 import { config, personalPreviewAuthorized } from "./runtime.js";
 import { socialEnabled, socialId } from "./social.js";
+import { normalizeCommunityImage } from "./profile-image.js";
 
 const feed = "publicaciones_nexo";
 const create = "publicar_permanente";
@@ -48,7 +49,7 @@ function postData(action, data = {}, social = false) {
   if (action === archive) return { id, version };
   if (typeof texto !== "string" || Array.from(texto).length > 1000 || !["comunidad", "privada"].includes(visibilidad)) return null;
   const link = enlace == null || enlace === "" ? null : cleanLink(enlace);
-  if ((!link && !texto.trim()) || (enlace != null && enlace !== "" && !link)) return null;
+  if ((!link && !texto.trim() && !data.foto && action===create) || (enlace != null && enlace !== "" && !link)) return null;
   return { id, version:action === edit ? version : undefined, texto:texto.trim(), enlace:link, visibilidad };
 }
 
@@ -74,6 +75,13 @@ export async function permanentPostOperation(req, res, action, data, token) {
   const change = isComment ? commentData(action, data) : postData(action, data, socialEnabled(req));
   if (!change) return res.status(400).json({ error:"Revisa los datos de la publicación." });
   try {
+    if (!isComment && [create,edit].includes(action) && Object.hasOwn(data,"foto")) {
+      if (config("NEXO_FASE8_SOCIAL_INVITADOS")!=="1" || !socialEnabled(req)) {
+        return res.status(409).json({error:"Las fotos de Comunidad aún no están habilitadas."});
+      }
+      try {change.foto=data.foto===null ? null : await normalizeCommunityImage(data.foto);}
+      catch {return res.status(400).json({error:"La foto es inválida o demasiado pesada."});}
+    }
     const fn = isComment ? "nexo_fase5_comentarios" : "nexo_fase5_publicaciones";
     const result = await migrationRpc(fn, action, { ...change, token });
     if (result?.conflicto) return res.status(409).json({ error:"La publicación cambió o ya no está disponible. Actualiza la lista." });

@@ -2,7 +2,8 @@ import { findMigrationSession, isMigrationRead, migrationCommunity, migrationIde
 import { bitacoraEnabled, bitacoraOperation, guestBitacoraEnabled } from "../lib/bitacora-personal.js";
 import { interactionsEnabled, interactionsOperation } from "../lib/interacciones.js";
 import { nexoPushEnabled, nexoPushOperation } from "../lib/push-nexo.js";
-import { guestAdmin, guestIdentity, guestOperation, guestsEnabled } from "../lib/invitados.js";
+import { guestAdmin, guestEnrollmentEnabled, guestIdentity, guestOperation, guestTrialEnabled, guestsEnabled, guestSocialEnabled } from "../lib/invitados.js";
+import { normalizeProfileImage } from "../lib/profile-image.js";
 import { isPersonalOperation, mergePersonal, personalOperation, readPersonal } from "../lib/personal.js";
 import { inboxOperation, useNexoInbox } from "../lib/inbox.js";
 import { isPermanentPostOperation, permanentPostOperation, permanentPostsEnabled } from "../lib/permanent-posts.js";
@@ -85,7 +86,9 @@ export default async function handler(req, res) {
   if (b.op === "nexo_config" && migration) {
     const disponible = enabled && await migrationIdentity("estado", {}).catch(() => false);
     return res.status(200).json({ correo: true, disponible, solo_consulta: true,
-      ...(disponible && guestsEnabled(req) ? { beta_invitaciones:true } : {}),
+      ...(disponible && guestsEnabled(req) ? { beta_admin_invitaciones:true } : {}),
+      ...(disponible && (guestEnrollmentEnabled(req) || guestTrialEnabled(req)) ? { beta_invitaciones:true } : {}),
+      ...(disponible && guestSocialEnabled(req) && socialEnabled(req) ? { beta_fotos:true } : {}),
       ...(disponible && bitacoraEnabled(req) ? { bitacora_personal:true } : {}),
       ...(disponible && interactionsEnabled(req) ? { interacciones:true } : {}),
       ...(disponible && nexoPushEnabled(req) ? { push_nexo:true } : {}) });
@@ -145,6 +148,25 @@ export default async function handler(req, res) {
     if (!usuario && session && guestsEnabled(req)) {
       const guest=await guestIdentity("perfil",{token:session});
       if (guest) {
+        if (guestSocialEnabled(req) && socialEnabled(req)) {
+          if (["todas","perfil"].includes(b.op)) {
+            const snapshot=await migrationRpc("nexo_fase5_social","social_perfil_leer",{token:session}).catch(()=>null);
+            guest.social=snapshot?.permisos?.includes("social_perfil")===true;
+            if (guest.social && b.op==="perfil") guest.perfil_social=snapshot.perfil;
+          }
+          if (isSocialOperation(b.op)) return await socialOperation(req,res,b.op,b.datos,session);
+          if (isPermanentPostOperation(b.op)) return await permanentPostOperation(req,res,b.op,b.datos,session);
+          if (useNexoInbox(req,b.op)) return await inboxOperation(res,b.op,b.datos,session);
+          if (b.op==="interacciones") return await interactionsOperation(req,res,b.datos,session);
+          if (b.op==="push_nexo") return await nexoPushOperation(req,res,b.datos,session,{guest:true});
+          if (["avatar","portada"].includes(b.op)) {
+            let cambio;
+            try {cambio=await normalizeProfileImage(b.op,b.datos?.imagen);}
+            catch {return res.status(400).json({error:"La imagen está dañada o excede el tamaño permitido."});}
+            const result=await migrationRpc("nexo_fase5_medios",b.op,{token:session,cambio}).catch(()=>null);
+            return result ? res.status(200).json(result) : res.status(403).json({error:"Cambios de imagen no autorizados."});
+          }
+        }
         if (b.op==="bitacora_personal") return await bitacoraOperation(req,res,b.datos,session,{guest:true});
         if (b.op==="todas" && guestBitacoraEnabled(req)) {
           guest.bitacora=await migrationRpc("nexo_beta_bitacora","permiso",{token:session}).catch(()=>false)===true;

@@ -964,24 +964,32 @@ test("Web Push distingue programación, aceptación y diagnóstico del dispositi
 
 test("una invitada verifica el correo y completa la bienvenida sin equipo ni acceso histórico", async () => {
   const context=await browser.newContext({...devices["Pixel 7"],serviceWorkers:"block"});
-  let enrollment,registered=false, journalEnabled=false;
+  let enrollment,registered=false, journalEnabled=false, networkEnabled=false, posted;
   let profile={invitado:true,bienvenida:false,privado:true,tema:{},capacidades_personales:["perfil_texto","tema","fav"]};
   try {
     const page=await context.newPage();
     await page.route("**/api/web", async route=>{
       const {op,datos}=route.request().postDataJSON();
       if (op==="nexo_config") return route.fulfill({json:{correo:true,disponible:true,solo_consulta:true,beta_invitaciones:true,
-        bitacora_personal:journalEnabled}});
+        bitacora_personal:journalEnabled,beta_fotos:networkEnabled}});
       if (op==="registro") {enrollment=datos;return route.fulfill({json:{aviso:"Revisa tu correo para continuar."}});}
       if (op==="nexo_activar_invitado") {
         assert.equal(datos.codigo,"a".repeat(64));
         assert.equal(datos.nueva,"Clave-ficticia-2026");
         registered=true;return route.fulfill({json:{token:"nexo-cookie",aviso:"Correo confirmado."}});
       }
-      if (op==="todas" && registered) return route.fulfill({json:{invitado:true,nombre:profile.nombre,bitacora:journalEnabled}});
+      if (op==="todas" && registered) return route.fulfill({json:{invitado:true,nombre:profile.nombre,bitacora:journalEnabled,social:networkEnabled}});
       if (op==="bitacora_personal" && journalEnabled) return route.fulfill({json:{registros:[],permisos:["leer","crear"],
         resumen:{neto:0,ganadas:0,perdidas:0,nulas:0,pendientes:0,movimientos:0}}});
-      if (op==="perfil" && registered) return route.fulfill({json:profile});
+      if (op==="perfil" && registered) return route.fulfill({json:{...profile,social:networkEnabled,publicaciones_permanentes:networkEnabled}});
+      if (networkEnabled && op==="feed") assert.fail("La invitada no usa el feed legado");
+      if (networkEnabled && op==="publicaciones_nexo") return route.fulfill({json:{
+        permisos:["publicar_permanente"],lista:posted ? [{...posted,autor:"Invitada Móvil",mio:true,creada:new Date().toISOString(),version:1,tiene_foto:true}] : [],
+      }});
+      if (networkEnabled && op==="publicar_permanente") {
+        posted=datos;
+        return route.fulfill({json:{id:datos.id}});
+      }
       if (op==="experiencia" && registered) {profile.experiencia_visual=datos.experiencia;return route.fulfill({json:{ok:true}});}
       if (op==="bienvenida" && registered) {profile={...profile,...datos,bienvenida:true};return route.fulfill({json:{ok:true}});}
       if (registered) return route.fulfill({status:403,json:{error:"Ruta histórica bloqueada."}});
@@ -1021,6 +1029,52 @@ test("una invitada verifica el correo y completa la bienvenida sin equipo ni acc
     await page.getByText("Aún no hay registros en esta lista.").waitFor();
     assert.equal(await page.locator("#normal-historico").isHidden(),true);
     assert.equal(await page.locator("#v-reg").isHidden(),true);
+    networkEnabled=true;
+    await page.reload();
+    await page.locator('[data-v2="comunidad"]').click();
+    await page.getByText("Todavía no hay publicaciones en esta lista.").waitFor();
+    assert.equal(await page.locator("#feed").isHidden(),true);
+    await page.locator("#nx-posts-foto").setInputFiles(fileURLToPath(new URL("./visual/foto-prueba.jpg",import.meta.url)));
+    await page.fill("#nx-posts-texto","Foto de prueba");
+    await page.locator("#nx-posts-enviar").click();
+    await page.getByText("Foto de prueba",{exact:true}).waitFor();
+    assert.match(posted.foto,/^data:image\/jpeg;base64,/);
+  } finally {await context.close();}
+});
+
+test("el invitador puede generar un enlace con el alta cerrada y ver su registro administrativo", async () => {
+  const context=await browser.newContext({...devices["Pixel 7"],serviceWorkers:"block"});
+  const page=await context.newPage();
+  try {
+    const audit=[];
+    await page.route("**/api/web",route=>{
+      const {op,datos}=route.request().postDataJSON();
+      if (op==="nexo_config") return route.fulfill({json:{
+        correo:true,disponible:true,solo_consulta:true,beta_admin_invitaciones:true,
+      }});
+      if (op==="invitaciones" && datos.accion==="crear") {
+        audit.push({objetivo:"530dfdf7-3fd0-4436-9edf-699549cd7d18",accion:"crear",fecha:new Date().toISOString()});
+        return route.fulfill({json:{codigo:"C".repeat(32)}});
+      }
+      if (op==="invitaciones" && datos.accion==="administracion") {
+        return route.fulfill({json:{invitaciones:[],cuentas:[],auditoria:audit}});
+      }
+      return route.continue();
+    });
+    await page.goto(url);
+    await page.locator("html[data-beta-invitaciones-admin]").waitFor({state:"attached",timeout:5000});
+    await page.fill("#l-user","fixture@example.test");
+    await page.fill("#l-pass","prueba123");
+    await page.click("#l-btn");
+    await page.click('[data-v2="perfil"]');
+    await page.click("#pf-config-abrir");
+    await page.locator("#nx-abre-invitaciones").click({timeout:5000});
+    await page.fill("#nx-invitaciones-correo","piloto@example.test");
+    await page.locator("#nx-invitaciones-form [type=submit]").click();
+    await page.getByRole("button",{name:"Copiar enlace de invitación"}).waitFor();
+    assert.equal(await page.locator("#nx-invitaciones-codigo").textContent(),url+"/#invita="+"C".repeat(32));
+    await page.getByText(/Invitación creada · /).waitFor();
+    assert.equal(await page.locator("#reg-det").isHidden(),true);
   } finally {await context.close();}
 });
 

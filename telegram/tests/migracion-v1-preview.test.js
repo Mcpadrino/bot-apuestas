@@ -326,7 +326,7 @@ test("el Web Push propio solo acepta sesiones y trabajadores en el alias Beta au
 
 test("las invitaciones separan identidades de Bitácora y el escritor Progol exige activación y clave", async () => {
   const override={VERCEL_GIT_COMMIT_REF:BETA_BRANCH,VERCEL_BRANCH_URL:BETA_HOST,NEXO_V1_HOST:BETA_HOST,
-    NEXO_FASE8_INVITACIONES:"1",NEXO_JOB_KEY:"q".repeat(36)};
+    NEXO_FASE8_INVITACIONES:"1",NEXO_FASE8_ALTAS_INVITADOS:"1",NEXO_JOB_KEY:"q".repeat(36)};
   const saved=Object.fromEntries([...Object.keys(override),"NEXO_PROGOL_OPERATIVO","NEXO_FASE8_BITACORA",
     "NEXO_FASE8_BITACORA_INVITADOS"].map(name=>[name,process.env[name]]));
   Object.assign(process.env,override);

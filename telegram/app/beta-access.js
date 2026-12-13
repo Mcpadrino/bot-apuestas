@@ -5,7 +5,8 @@ export async function bindBetaAccess(onChanged, onInvited) {
   const link = new URLSearchParams(location.hash.slice(1));
   const flow = link.get("auth");
   const emailCode = link.get("codigo");
-  if (["confirmar","restablecer","activar-invitado"].includes(flow)) {
+  const invitation = link.get("invita");
+  if (["confirmar","restablecer","activar-invitado"].includes(flow) || invitation) {
     history.replaceState(null, "", location.pathname + location.search);
   }
 
@@ -16,6 +17,8 @@ export async function bindBetaAccess(onChanged, onInvited) {
   if (status.bitacora_personal) document.documentElement.dataset.bitacoraPersonal = "1";
   if (status.interacciones) document.documentElement.dataset.interacciones = "1";
   if (status.push_nexo) document.documentElement.dataset.pushNexo = "1";
+  if (status.beta_admin_invitaciones) document.documentElement.dataset.betaInvitacionesAdmin = "1";
+  if (status.beta_fotos) document.documentElement.dataset.betaFotos = "1";
 
   for (const id of ["l-user", "r-user"]) {
     const input = byId(id);
@@ -49,6 +52,10 @@ export async function bindBetaAccess(onChanged, onInvited) {
     inviteEmail.disabled=false;
     inviteEmail.required=true;
     inviteEmail.closest("label").hidden=false;
+    if (/^[a-f0-9]{32}$/i.test(invitation || "")) {
+      byId("r-cod").value=invitation.toUpperCase();
+      byId("reg-det").open=true;
+    }
     byId("r-btn").textContent="Verificar invitación";
   }
   byId("acceso-telegram").hidden = true;

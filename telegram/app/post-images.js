@@ -11,14 +11,14 @@ export function resetPostImages(token = null) {
   requests.clear();
 }
 
-export function postImage(id, token) {
+export function postImage(id, token, permanent = false) {
   if (!token) return Promise.reject(new Error("Se necesita una sesión."));
   if (session !== token) resetPostImages(token);
-  const key = String(id);
+  const key = (permanent ? "post=" : "id=") + encodeURIComponent(id);
   if (requests.has(key)) return requests.get(key).promise;
   const entry = { controller: new AbortController() };
   entry.promise = (async () => {
-    const response = await fetch("/api/img?id=" + encodeURIComponent(key), {
+    const response = await fetch("/api/img?" + key, {
       headers: token === "nexo-cookie" ? {} : { Authorization: "Bearer " + token },
       cache: "no-store",
       signal: entry.controller.signal,
@@ -45,12 +45,12 @@ const observer = typeof IntersectionObserver === "function" ? new IntersectionOb
 }, { rootMargin: "200px" }) : null;
 const pending = new WeakMap();
 
-export function showPostImage(element, id, token, { background = false, lazy = false } = {}) {
+export function showPostImage(element, id, token, { background = false, lazy = false, permanent = false } = {}) {
   const load = async () => {
     pending.delete(element);
     if (token !== session) return;
     try {
-      const url = await postImage(id, token);
+      const url = await postImage(id, token, permanent);
       if (background) element.style.backgroundImage = 'url("' + url + '")';
       else element.src = url;
     } catch {
