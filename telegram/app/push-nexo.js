@@ -7,6 +7,41 @@ function vapidBytes(value) {
 const time = value => value == null ? "" : [Math.floor(value/60), value%60].map(n=>String(n).padStart(2,"0")).join(":");
 const minutes = value => /^\d\d:\d\d$/.test(value) ? value.split(":").reduce((a,n)=>a*60+Number(n),0) : null;
 const storageKey = "nexo-push-dispositivo";
+const statuses = {
+  programada:"Programada", procesando:"En proceso de envío", aceptada:"Aceptada por el proveedor",
+  procesada_sin_respuesta:"Procesada con la versión anterior. Respuesta del proveedor sin registrar",
+  reintento:"En espera de reintento", fallida:"Envío fallido",
+  expirada:"El proveedor retiró la suscripción", vencida:"Venció en la cola",
+  suscripcion_cambio:"El dispositivo cambió de suscripción antes del envío",
+  sin_suscripcion:"El dispositivo ya no está suscrito", silencio:"En espera por el horario de silencio",
+};
+
+function matchesVapid(subscription, publicKey) {
+  const key = subscription?.options?.applicationServerKey;
+  if (!key || !publicKey) return null;
+  const actual = new Uint8Array(key);
+  const desired = vapidBytes(publicKey);
+  return actual.length === desired.length && desired.every((byte,i) => actual[i] === byte);
+}
+
+async function fingerprint(subscription) {
+  const data = subscription?.toJSON();
+  if (!data?.endpoint || !data.keys?.p256dh || !data.keys?.auth) return null;
+  const serialized = [data.endpoint,data.keys.p256dh,data.keys.auth].join("\n");
+  const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(serialized));
+  return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,"0")).join("");
+}
+
+function workerDiagnostics(worker) {
+  if (!worker?.postMessage) return Promise.resolve(null);
+  return new Promise(resolve => {
+    const channel = new MessageChannel();
+    const finish = value => { clearTimeout(timeout); channel.port1.close(); resolve(value); };
+    const timeout = setTimeout(() => finish(null),900);
+    channel.port1.onmessage = ({data}) => finish(data);
+    worker.postMessage({ type:"nexo:push-diagnostico" },[channel.port2]);
+  });
+}
 
 export function mountPush(root, api, { deviceName, social, navigate }) {
   const find = name => root.querySelector("#np-" + name);
@@ -15,7 +50,39 @@ export function mountPush(root, api, { deviceName, social, navigate }) {
   const route = (accion, data) => api("push_nexo",{accion,...data});
   const supported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   const browserId = () => { try { return localStorage.getItem(storageKey); } catch { return null; } };
-  let state, busy = false, generation = 0;
+  let state, diagnostic, busy = false, generation = 0;
+
+  function renderDiagnostics(registration, subscription, vapid, workerInfo) {
+    const accountZone = state.zona;
+    const fmt = value => value ? new Intl.DateTimeFormat("es-MX",{
+      dateStyle:"short",timeStyle:"medium",timeZone:accountZone,
+    }).format(new Date(value)) : "sin registro";
+    const permission = supported() ? {granted:"permitidas",denied:"bloqueadas",default:"sin decidir"}[Notification.permission]
+      : "no disponibles";
+    find("navegador").textContent = "Permiso del navegador: "+permission+". Service Worker: "
+      + (workerInfo?.version || (registration?.active ? "activo, versión sin identificar" : "sin activar"))
+      + (registration?.waiting ? " · actualización pendiente." : ".")
+      + (subscription ? " VAPID: "+(vapid === null ? "sin verificar." : vapid ? "coincide." : "requiere renovar.") : " Sin suscripción local.");
+    find("registro").textContent = diagnostic?.suscrito
+      ? "Última suscripción en Nexo: "+fmt(diagnostic.suscrito_en)+". "
+        +(diagnostic.coincide ? "Coincide con este navegador." : "Registra de nuevo este dispositivo para sincronizar la suscripción.")
+      : diagnostic?.suscrito_en ? "Última suscripción en Nexo: "+fmt(diagnostic.suscrito_en)+". El dispositivo está desactivado."
+        : "Este navegador todavía no tiene una suscripción registrada en Nexo.";
+    find("horario").textContent = "Zona horaria: "+accountZone+". Horario de silencio: "
+      + (state.desde == null ? "desactivado." : time(state.desde)+" a "+time(state.hasta)+".")
+      + (diagnostic?.silencio ? " Ahora está activo." : "");
+    const test = diagnostic?.prueba;
+    find("cola").textContent = test ? (statuses[test.estado] || "Estado sin identificar")+". Programada: "
+      +fmt(test.programada)+". Último intento: "+fmt(test.intento)+(test.http ? " · HTTP "+test.http : "")+"."
+      : "Todavía no hay una prueba para este dispositivo.";
+    const receipt = workerInfo?.prueba;
+    find("recepcion").textContent = test && receipt?.id === test.id
+      ? ({ mostrada:"El dispositivo recibió la prueba y solicitó mostrarla al sistema.",
+        error_alerta:"El dispositivo recibió la prueba, pero falló al mostrarla.",
+        abierta:"La prueba se abrió desde la notificación." }[receipt.estado] || "")+" "+fmt(receipt.fecha)
+      : test ? "Recepción en este dispositivo pendiente de confirmación." : "";
+    find("diagnostico").hidden = false;
+  }
 
   function button(label, action) {
     const control = document.createElement("button");
@@ -29,17 +96,27 @@ export function mountPush(root, api, { deviceName, social, navigate }) {
     const response = await route("estado");
     if (generation !== current) return;
     state = response;
-    const here = state.dispositivos.some(item => item.id === browserId());
+    const id = browserId();
+    const here = state.dispositivos.some(item => item.id === id);
     const registration = supported() ? await navigator.serviceWorker.getRegistration() : null;
     const subscription = await registration?.pushManager.getSubscription();
+    const vapid = matchesVapid(subscription, state.llave);
+    const [check, workerInfo] = await Promise.all([
+      id ? route("diagnostico",{id,huella:await fingerprint(subscription)}) : null,
+      workerDiagnostics(registration?.active),
+    ]);
     if (generation !== current) return;
-    const configuredHere = here && Boolean(subscription) && Notification.permission === "granted";
+    diagnostic = check;
+    const configuredHere = here && check?.coincide && Boolean(subscription) && vapid !== false
+      && (subscription.expirationTime == null || subscription.expirationTime > Date.now()) && Notification.permission === "granted";
     const test = find("prueba");
     const enable = find("activar");
     enable.hidden = !supported() || configuredHere;
+    enable.textContent = here || diagnostic?.suscrito_en ? "Registrar de nuevo este dispositivo" : "Activar en este dispositivo";
     test.hidden = !state.envio || !configuredHere;
+    find("inmediata").hidden = test.hidden;
     find("dispositivo").textContent = configuredHere ? "Este dispositivo está registrado y tiene permiso."
-      : here ? "Este dispositivo está registrado. Revisa los permisos del sistema."
+      : here ? "Revisa el permiso del navegador o registra de nuevo este dispositivo."
       : supported() ? "Este dispositivo aún no está registrado." : "Este navegador no ofrece Web Push. En iPhone, abre Nexo desde la pantalla de inicio.";
     find("envio").textContent = state.envio ? "" : "El envío todavía no está habilitado.";
     devices.replaceChildren();
@@ -68,6 +145,7 @@ export function mountPush(root, api, { deviceName, social, navigate }) {
     find("hasta").value = time(state.hasta);
     find("zona").value = state.zona;
     form.hidden = false;
+    renderDiagnostics(registration, subscription, vapid, workerInfo);
   }
 
   async function run(task) {
@@ -97,9 +175,11 @@ export function mountPush(root, api, { deviceName, social, navigate }) {
     if (!registration?.active) throw new Error("Abre Nexo de nuevo para terminar la instalación.");
     let sub = await registration.pushManager.getSubscription();
     const desiredKey = vapidBytes(state.llave);
-    const currentKey = sub?.options.applicationServerKey && new Uint8Array(sub.options.applicationServerKey);
-    if (currentKey && (currentKey.length !== desiredKey.length || !desiredKey.every((byte,i) => currentKey[i] === byte))) {
-      throw new Error("Este navegador usa una suscripción anterior. Restablécela desde los ajustes del sitio antes de activar Nexo.");
+    if (sub && (matchesVapid(sub,state.llave) === false || diagnostic?.prueba?.estado === "expirada"
+      || (sub.expirationTime != null && sub.expirationTime <= Date.now()))) {
+      await sub.unsubscribe();
+      sub = await registration.pushManager.getSubscription();
+      if (sub) throw new Error("No se pudo renovar la suscripción. Revisa los permisos del sitio.");
     }
     if (!sub) sub = await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:desiredKey});
     if (current !== generation) return;
@@ -110,10 +190,23 @@ export function mountPush(root, api, { deviceName, social, navigate }) {
     await load(current);
     if (current === generation) status.textContent = "Dispositivo guardado.";
   });
-  find("prueba").onclick = () => run(async current => {
-    await route("prueba",{id:browserId()});
-    if (current === generation) status.textContent = "Prueba programada. Cierra Nexo y espera el aviso. Se respeta el horario de silencio.";
-  });
+  function testNotification(demora) {
+    return run(async current => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      const sub = await registration?.pushManager.getSubscription();
+      const huella = await fingerprint(sub);
+      if (!huella || Notification.permission !== "granted") throw new Error("Comprueba el permiso y registra este dispositivo.");
+      if (current !== generation) return;
+      await route("programar",{id:browserId(),huella,demora});
+      if (current !== generation) return;
+      find("diagnostico").open = true;
+      status.textContent = demora ? "Prueba programada en 30 segundos. Puedes cerrar Nexo."
+        : "Consulta el diagnóstico para comprobar el resultado del intento.";
+      await load(current);
+    });
+  }
+  find("prueba").onclick = () => testNotification(30);
+  find("inmediata").onclick = () => testNotification(0);
   find("silencio").onchange = () => { find("horas").hidden = !find("silencio").checked; };
   form.onsubmit = event => {
     event.preventDefault();
@@ -126,7 +219,7 @@ export function mountPush(root, api, { deviceName, social, navigate }) {
       if (current === generation) status.textContent = "Preferencias guardadas.";
     });
   };
-  find("actualizar").onclick = () => run(load);
+  find("actualizar").onclick = find("verificar").onclick = () => run(load);
   dialog.querySelector("button").onclick = () => dialog.close();
 
   return {
@@ -157,8 +250,10 @@ export function mountPush(root, api, { deviceName, social, navigate }) {
     reset() {
       generation++;
       state = null;
+      diagnostic = null;
       busy = false;
       root.hidden = form.hidden = true;
+      find("diagnostico").open = false;
       devices.replaceChildren();
       status.textContent = "";
       root.removeAttribute("aria-busy");

@@ -1,6 +1,20 @@
 // Service worker mínimo: permite instalar la app. Guarda solo la página e íconos para que abra
 // rápido; los datos (/api) siempre van a internet para que nunca veas apuestas viejas.
-const CACHE = "nexo-shell-14";
+const CACHE = "nexo-shell-15";
+const PRUEBAS_PUSH = "nexo-push-pruebas";
+const CLAVE_PRUEBA = "/__nexo_push_prueba";
+const pruebaValida = value => typeof value === "string" && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
+
+async function guardarPrueba(id, estado) {
+  try {
+    const cache = await caches.open(PRUEBAS_PUSH);
+    const anterior = await cache.match(CLAVE_PRUEBA).then(r => r?.json());
+    if (anterior?.id === id && anterior.estado === "abierta" && estado !== "abierta") return;
+    await cache.put(CLAVE_PRUEBA,new Response(JSON.stringify({ id, estado, fecha:new Date().toISOString() })));
+  } catch {
+    // El registro de diagnóstico es secundario a la notificación.
+  }
+}
 const BASICOS = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png",
   "/app/main.js", "/app/api.js", "/app/session.js", "/app/navigation.js", "/app/post-images.js", "/app/permanent-posts.js", "/app/post-comments.js", "/app/social.js", "/app/bitacora-personal.js", "/app/historias-nexo.js", "/app/push-nexo.js",
   "/app/home.js", "/app/theme.js", "/app/personal-settings.js", "/app/beta-access.js", "/app/pwa-update.js", "/styles/tokens.css", "/styles/global.css", "/styles/nexo.css", "/styles/liquid.css", "/styles/experiencias.css", "/app/liquid.js", "/app/experiencia.js", "/app/experience-contract.js",
@@ -25,6 +39,11 @@ self.addEventListener("activate", (e) => {
 });
 self.addEventListener("message", event => {
   if (event.data?.type === "nexo:activate-update") event.waitUntil(self.skipWaiting());
+  if (event.data?.type === "nexo:push-diagnostico" && event.ports[0]) {
+    event.waitUntil(caches.open(PRUEBAS_PUSH).then(c => c.match(CLAVE_PRUEBA))
+      .then(response => response?.json()).catch(() => null)
+      .then(prueba => event.ports[0].postMessage({ version:CACHE, prueba })));
+  }
 });
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
@@ -59,14 +78,23 @@ self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { t: "Nexo", b: e.data ? e.data.text() : "" }; }
   const acc = (Array.isArray(d.acc) ? d.acc : []).slice(0, 2);
-  // si la app está abierta, que la campanita se actualice sola
-  self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((vs) => vs.forEach((v) => v.postMessage({ tipo: "aviso" })));
-  e.waitUntil(self.registration.showNotification(d.t || "Nexo", {
-    body: d.b || "", icon: d.ic || "/icon-192.png", badge: "/badge-96.png", image: d.img || undefined,
-    tag: d.tag || undefined, renotify: !!d.tag, vibrate: d.vib || [60], timestamp: d.ts || Date.now(), lang: "es-MX",
-    actions: acc.map((a, i) => ({ action: "a" + i, title: a.t })),
-    data: { u: d.u || "/", acc: acc.map((a) => a.u) },
-  }));
+  const prueba = pruebaValida(d.prueba) ? d.prueba : null;
+  e.waitUntil((async () => {
+    try {
+      await self.registration.showNotification(d.t || "Nexo", {
+        body: d.b || "", icon: d.ic || "/icon-192.png", badge: "/badge-96.png", image: d.img || undefined,
+        tag: d.tag || undefined, renotify: !!d.tag, vibrate: d.vib || [60], timestamp: d.ts || Date.now(), lang: "es-MX",
+        actions: acc.map((a, i) => ({ action: "a" + i, title: a.t })),
+        data: { u: d.u || "/", acc: acc.map((a) => a.u), prueba },
+      });
+      if (prueba) await guardarPrueba(prueba,"mostrada");
+    } catch (error) {
+      if (prueba) await guardarPrueba(prueba,"error_alerta");
+      throw error;
+    }
+    const ventanas = await self.clients.matchAll({ type:"window", includeUncontrolled:true });
+    ventanas.forEach(v => v.postMessage({ tipo:"aviso" }));
+  })());
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
@@ -77,6 +105,7 @@ self.addEventListener("notificationclick", (e) => {
     if (candidate.origin === self.location.origin) destino = candidate.href;
   } catch {}
   e.waitUntil((async () => {
+    if (pruebaValida(dd.prueba)) await guardarPrueba(dd.prueba,"abierta");
     const vent = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const v of vent) {
       if (new URL(v.url).origin === self.location.origin) {
