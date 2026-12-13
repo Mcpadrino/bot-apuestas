@@ -26,3 +26,5 @@ Se verificaron por consulta las 12 tareas activas del proyecto Supabase de Bitá
 5. Comparar el primer ciclo real con los conteos, periodos y registros de referencia. Si falla, pausar primero el reemplazo, conservar resultados ya comprometidos y reactivar el anterior con su configuración registrada.
 
 Las doce tareas permanecen activas en su configuración de origen. Los equivalentes propuestos requieren pruebas y aprobación individual antes de programarse.
+
+El trabajador nuevo de Web Push es un consumidor adicional de la bandeja social. Melate ya consulta su ruta HTTP sin Telegram. Progol tiene una ruta protegida para escritura separada del transporte del workflow. Los resultados, pronósticos, exportación, alertas, resumen semanal y respaldos conservan workflows con entrega a Telegram. `resumen-push` usa el endpoint histórico del bot aunque el envío final pueda ser Web Push. El [canal nuevo](FASE8-WEB-PUSH.md) y su reversión no cambian ninguno de esos productores.

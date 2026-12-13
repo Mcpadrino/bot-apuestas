@@ -1,6 +1,6 @@
 # Matriz funcional de Nexo
 
-El estado operativo describe el Preview autorizado posterior al PR #4, SHA `6badc1b`. Las funciones del Bloque B marcadas como preparadas están verificadas con datos ficticios y requieren activación específica en el proyecto compartido.
+El estado operativo describe el Preview autorizado posterior al PR #5, SHA `efc168a`. Las pruebas de escritura del Bloque B se ejecutaron en una transacción revertida dentro del proyecto compartido.
 
 | Ventana o control | API, almacenamiento o proveedor | Estado | Comprobación o límite |
 | --- | --- | --- | --- |
@@ -12,8 +12,8 @@ El estado operativo describe el Preview autorizado posterior al PR #4, SHA `6bad
 | Marcadores públicos y autenticados, fechas y fichas | `/api/hoy`, `/api/deportes` | Operativa | La prueba móvil incluye estados de error recuperable y detalle. |
 | Clasificaciones, noticias, calendario y archivo | `/api/deportes`, `/api/noticias`, `archivo` | Solo consulta | Fuente deportiva en vivo y archivo existente. Cuotas, licencia y disponibilidad condicionan cobertura. |
 | Bitácora, Mis apuestas, Historial y estadísticas, Excel | `todas`, `movimientos`, exportación local | Solo consulta | Vista personal y exportación del historial existente. |
-| Registro personal, edición, resultado, archivo reversible y CSV | `bitacora_personal`, `nexo_fase8_bitacora` | Preparada, pendiente de autorización | Registros nuevos separados por titular. Estadísticas de activos, paginación y CSV con archivo incluido. Los registros de V1 se consultan y exportan por su ruta anterior. Cashout y borrado heredado siguen bloqueados. |
-| Depósitos y retiros personales | `bitacora_personal` con capacidad `movimientos` | Preparada, pendiente de autorización | Registra movimientos ocurridos y permite archivar con el permiso correspondiente. Sin efecto sobre la banca histórica ni transferencias. |
+| Registro personal, edición, resultado, archivo reversible y CSV | `bitacora_personal`, `nexo_fase8_bitacora` | Operativa para luis | Escrituras y lecturas entre sesiones verificadas con reversión. Estadísticas de activos, paginación y CSV. El historial de V1 conserva su exportación anterior. |
+| Depósitos y retiros personales | `bitacora_personal` con capacidad `movimientos` | Operativa para luis | Registra movimientos ocurridos. Sin efecto sobre la banca histórica ni transferencias. |
 | Seguimiento de señales, Comparador y Análisis de rendimiento | `senales`, `conviene`, `cotizar`, `votar`, `banca`, simuladores locales | Parcialmente operativa | Señales y cálculos locales disponibles. Cotización, votación y otras operaciones heredadas excluidas de la lista histórica. |
 | Laboratorio, modelos, líneas y Modelo vs. mercado | `guru`, `archivo`, `analisis`, `lineas`, `lib/historico` | Solo consulta | Consultas y evaluación estadística conservadas. Las tareas de escritura siguen en Bitácora. |
 | Melate y Progol | `/api/melate`, `/api/automatizacion` | Solo consulta | Lecturas verificadas en suite aislada. Los escritores operativos son los de V1. |
@@ -21,12 +21,13 @@ El estado operativo describe el Preview autorizado posterior al PR #4, SHA `6bad
 | Comentarios, respuestas y archivo | `nexo_fase5_comentarios` | Operativa | Sesiones ficticias y pruebas de acceso cruzado. |
 | Relaciones, solicitudes, búsqueda, guardados, reportes y moderación | `nexo_fase5_social` | Operativa | RLS y permisos verificados en base aislada. Moderación restringida a cuentas autorizadas. |
 | Alta de alias y privacidad | `social_perfil_guardar` | Operativa | Vista previa y normalización en el formulario. El conflicto se comprueba de forma atómica al guardar. |
-| Historias y reacciones | `nexo_v1_comunidad`, `interacciones`, `nexo_fase8_interacciones` | Consulta histórica operativa. Escrituras nuevas preparadas | Historias de texto privadas o para seguidores aprobados, archivo y caducidad de 24 h. Reacciones en publicaciones visibles. Activación específica pendiente. Las mutaciones antiguas siguen bloqueadas. |
+| Historias y reacciones | `nexo_v1_comunidad`, `interacciones`, `nexo_fase8_interacciones` | Habilitadas para luis, requieren alias social | Se probaron historias privadas, archivo y «Me gusta» con un perfil temporal revertido. La cuenta real aún debe elegir su alias. Las mutaciones antiguas siguen bloqueadas. |
 | Quiniela, retos, práctica y opiniones | RPC de `web` | Implementada pero deshabilitada | Las rutas visuales existen. Sus operaciones autenticadas quedan fuera de la lista histórica. |
 | Perfil, bio, avatar y portada | `nexo_fase5_personal`, `nexo_fase5_medios` | Operativa | Límites de imágenes y permisos específicos verificados. |
 | Personalización y estilos históricos | `nexo_fase5_personal`, `nexo_fase7_experiencia`, `localStorage` | Operativa | Cuatro experiencias, persistencia local y sincronización comprobadas en Beta. |
 | Bandeja, contador, marcado individual y masivo | `nexo_fase5_avisos`, `nexo_fase5_social` | Operativa | Conserva historial y lectura heredada. Prueba móvil del contador y el marcado. |
 | Preferencias Push, dispositivos, prueba y resumen | `push_*`, `avisos_set`, `lib/push.js`, `sw.js` | Parcialmente operativa | Beta solo lee configuración y dispositivos heredados. Altas, bajas y cambios bloqueados. El resumen existente puede incluir cifras privadas. |
+| Web Push independiente de Nexo | `push_nexo`, `nexo_fase8_push_job` | Preparado con datos de prueba | Suscripciones, preferencias, prueba programada y avisos sociales. Falta activar el módulo, verificar recepción física y añadir productores deportivos. |
 | PWA y shell sin conexión | `sw.js`, manifest, aviso de actualización | Operativa | Prueba de actualización y limpieza de caché en Chromium. Recepción Push e instalación física pendientes. |
 | Accesos Hoy, Historial y herramientas en menú e Inicio | `navigation.js`, `data-v`, fragmentos | Redundante | Compartían destinos con la navegación primaria y usaban nombres distintos según la entrada. |
 | Tienda, mascota, minijuegos y LoL | Vistas heredadas y RPC históricas | Obsoleta en la navegación Beta | Sin destinos en el enrutador Liquid. Código de V1 preservado. |
