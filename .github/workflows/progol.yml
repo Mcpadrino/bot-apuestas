@@ -1,31 +1,40 @@
-name: Progol a prueba
+name: Progol independiente
 
 on:
-  # Lo dispara Supabase (pg_cron) varias veces al día: lee la quiniela oficial, le pone probabilidades y guarda resultados.
   workflow_dispatch:
     inputs:
       prueba:
-        description: "Solo mostrar (no guarda nada)"
+        description: "Solo consultar y calcular"
         type: boolean
-        default: false
+        default: true
 
-env:
-  BOT_URL: ${{ vars.BOT_URL }}   # la dirección de TU página en Vercel (variable del repositorio)
+permissions:
+  contents: read
+
+concurrency:
+  group: nexo-progol-operativo
+  cancel-in-progress: false
 
 jobs:
   progol:
+    if: github.ref == 'refs/heads/nexo/progol-operacion'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment: nexo-progol
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          python-version: "3.12"
-      - name: Instalar lector de imágenes (OCR)
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Instalar el lector y las dependencias de Progol
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-spa > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-spa
           pip install -r requirements.txt pytesseract pillow
-      - name: Leer quiniela, calcular probabilidades y calificar
+      - name: Procesar Progol en el transporte de Nexo
         env:
-          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-        run: python progol.py ${{ inputs.prueba && '--prueba' || '' }}
+          NEXO_BETA_URL: https://bot-apuestas-telegram-git-nexo-beta-ambarcake.vercel.app
+          NEXO_JOB_KEY: ${{ secrets.NEXO_PROGOL_JOB_KEY }}
+        run: python progol.py --nexo-beta ${{ inputs.prueba && '--prueba' || '' }}
