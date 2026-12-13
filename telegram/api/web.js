@@ -1,5 +1,5 @@
-import { findMigrationSession, isMigrationRead, migrationCommunity, migrationIdentity } from "../lib/migration-v1.js";
-import { bitacoraEnabled, bitacoraOperation } from "../lib/bitacora-personal.js";
+import { findMigrationSession, isMigrationRead, migrationCommunity, migrationIdentity, migrationRpc } from "../lib/migration-v1.js";
+import { bitacoraEnabled, bitacoraOperation, guestBitacoraEnabled } from "../lib/bitacora-personal.js";
 import { interactionsEnabled, interactionsOperation } from "../lib/interacciones.js";
 import { nexoPushEnabled, nexoPushOperation } from "../lib/push-nexo.js";
 import { guestAdmin, guestIdentity, guestOperation, guestsEnabled } from "../lib/invitados.js";
@@ -144,7 +144,13 @@ export default async function handler(req, res) {
     const usuario = await findSession(session);
     if (!usuario && session && guestsEnabled(req)) {
       const guest=await guestIdentity("perfil",{token:session});
-      if (guest) return await guestOperation(res,b.op,b.datos,session,guest);
+      if (guest) {
+        if (b.op==="bitacora_personal") return await bitacoraOperation(req,res,b.datos,session,{guest:true});
+        if (b.op==="todas" && guestBitacoraEnabled(req)) {
+          guest.bitacora=await migrationRpc("nexo_beta_bitacora","permiso",{token:session}).catch(()=>false)===true;
+        }
+        return await guestOperation(res,b.op,b.datos,session,guest);
+      }
     }
     if (!usuario) return res.status(401).json({ error: "Tu sesión venció. Vuelve a iniciar sesión." });
     if (b.op === "invitaciones" && guestsEnabled(req)) return await guestAdmin(res,session,b.datos);

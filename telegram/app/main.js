@@ -88,6 +88,8 @@ let vista = "bot", filtro = "todas";
 let token = sessionToken();
 let sesionGeneracion = 0;
 let guestAccount=false;
+let guestJournal=false;
+const guestCanOpen = view => invitedRoutes.has(view) || (guestJournal && ["resultados","normal"].includes(view));
 resetPostImages(token);
 
 function guardarSesion(next) {
@@ -114,6 +116,9 @@ async function api(op, datos) {
 function estado(msg) { const s = $("status"); s.textContent = msg || ""; s.hidden = !msg; }
 function mostrarLogin(msg) {
   guestAccount=false;
+  guestJournal=false;
+  $("normal-historico").hidden=false;
+  $("bp-nota-historica").hidden=false;
   invitedBeta.reset();
   document.querySelectorAll("[data-v2]").forEach(button=>{button.disabled=false;button.removeAttribute("title");});
   $("v2-nav").hidden = true;
@@ -159,12 +164,15 @@ async function cargar() {
     if (requestedWith !== token) return;
     if (r.invitado) {
       guestAccount=true;
+      guestJournal=r.bitacora===true;
+      $("normal-historico").hidden=true;
+      $("bp-nota-historica").hidden=true;
       apuestas=[];
       listo=true;estado("");
       $("v-login").hidden=true;$("quien").hidden=false;$("abrir-menu").hidden=false;
       $("marca").hidden=true;$("sec-actual").hidden=false;$("menu-nombre").textContent=r.nombre||"Invitado";
       document.querySelectorAll("[data-v2]").forEach(button=>{
-        button.disabled=!invitedRoutes.has(button.dataset.v2);
+        button.disabled=!guestCanOpen(button.dataset.v2);
         if (button.disabled) button.title="Aún en preparación para invitados";
       });
       await cargarPerfil();
@@ -217,7 +225,10 @@ const SECCIONES = {
   practica: ["🎮", "Práctica"], juegos: ["🕹️", "Minijuegos"], equipo: ["⭐", "Mi equipo"], opiniones: ["📝", "Opiniones"], avisos: ["🔔", "Notificaciones"], configuracion: ["⚙️", "Configuración"], admin: ["🛠️", "Administrador"] };
 function irA(v) {
   vista = resolveRoute(v, SECCIONES, yo?.dueno);
-  if (guestAccount && !invitedRoutes.has(vista)) vista="inicio";
+  if (guestAccount) {
+    if (!guestCanOpen(vista)) vista="inicio";
+    if (vista==="resultados") vista="normal";
+  }
   if (vista !== "comunidad") cerrarHoja(false);
   if (vista !== "comunidad" && document.body.classList.contains("pub-hoja")) cerrarHoja();
   if (!listo) return;
@@ -225,7 +236,7 @@ function irA(v) {
   const cambio = !$("v-" + vista) || $("v-" + vista).hidden;
   document.querySelectorAll(".menu-item").forEach(t => t.dataset.v === vista ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current"));
   Object.keys(SECCIONES).forEach(k => { const d = $("v-" + k); if (d) d.hidden = k !== vista; });
-  $("v-reg").hidden = !["bot", "normal"].includes(vista);
+  $("v-reg").hidden = guestAccount || !["bot", "normal"].includes(vista);
   pintarShell();
   if (cambio) {
     [$("v-" + vista), $("sec-actual")].forEach(d => { d.classList.remove("vista-anim"); void d.offsetWidth; d.classList.add("vista-anim"); });
@@ -5664,7 +5675,7 @@ function pintarMenuFavs() {
   $("grupo-favs").hidden = !favs.length;
   document.querySelectorAll("#menu-items > .menu-item[data-v]").forEach(it => {
     it.hidden=(tema.ocultos||[]).includes(it.dataset.v) || (it.id==="menu-admin" && !window.__dueno)
-      || (guestAccount && !invitedRoutes.has(it.dataset.v));
+      || (guestAccount && !guestCanOpen(it.dataset.v));
   });
 }
 let estadiosDatos = null;

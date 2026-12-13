@@ -85,8 +85,11 @@ export async function managedAuth(req, res, b, findSession) {
       if (!email || !passwordOk(b.pass)) return res.status(401).json({ error: "Correo o contraseña incorrectos." });
       const { data: signed, error } = await auth.signInWithPassword({ email, password: b.pass });
       if (error || !signed.user?.email_confirmed_at) return res.status(401).json({ error: "No se pudo entrar. Revisa tus credenciales y confirma tu correo." });
-      const issued = await identity("sesion", { id: signed.user.id })
-        || (guestsEnabled(req) ? await guestIdentity("sesion", { id:signed.user.id }) : null);
+      const data={id:signed.user.id};
+      let issued=await identity("sesion",data);
+      if (!issued && guestsEnabled(req)) {
+        issued=await guestIdentity("sesion",data) || await guestIdentity("activar",data);
+      }
       await auth.signOut({ scope: "local" });
       if (!issued?.token) return res.status(403).json({ error: migrationMode()
         ? "Tu correo aún no está vinculado a una cuenta de Bitácora."

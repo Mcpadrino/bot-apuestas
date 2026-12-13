@@ -964,19 +964,23 @@ test("Web Push distingue programación, aceptación y diagnóstico del dispositi
 
 test("una invitada verifica el correo y completa la bienvenida sin equipo ni acceso histórico", async () => {
   const context=await browser.newContext({...devices["Pixel 7"],serviceWorkers:"block"});
-  let enrollment,registered=false,profile={invitado:true,bienvenida:false,privado:true,tema:{},capacidades_personales:["perfil_texto","tema","fav"]};
+  let enrollment,registered=false, journalEnabled=false;
+  let profile={invitado:true,bienvenida:false,privado:true,tema:{},capacidades_personales:["perfil_texto","tema","fav"]};
   try {
     const page=await context.newPage();
     await page.route("**/api/web", async route=>{
       const {op,datos}=route.request().postDataJSON();
-      if (op==="nexo_config") return route.fulfill({json:{correo:true,disponible:true,solo_consulta:true,beta_invitaciones:true}});
+      if (op==="nexo_config") return route.fulfill({json:{correo:true,disponible:true,solo_consulta:true,beta_invitaciones:true,
+        bitacora_personal:journalEnabled}});
       if (op==="registro") {enrollment=datos;return route.fulfill({json:{aviso:"Revisa tu correo para continuar."}});}
       if (op==="nexo_activar_invitado") {
         assert.equal(datos.codigo,"a".repeat(64));
         assert.equal(datos.nueva,"Clave-ficticia-2026");
         registered=true;return route.fulfill({json:{token:"nexo-cookie",aviso:"Correo confirmado."}});
       }
-      if (op==="todas" && registered) return route.fulfill({json:{invitado:true,nombre:profile.nombre}});
+      if (op==="todas" && registered) return route.fulfill({json:{invitado:true,nombre:profile.nombre,bitacora:journalEnabled}});
+      if (op==="bitacora_personal" && journalEnabled) return route.fulfill({json:{registros:[],permisos:["leer","crear"],
+        resumen:{neto:0,ganadas:0,perdidas:0,nulas:0,pendientes:0,movimientos:0}}});
       if (op==="perfil" && registered) return route.fulfill({json:profile});
       if (op==="experiencia" && registered) {profile.experiencia_visual=datos.experiencia;return route.fulfill({json:{ok:true}});}
       if (op==="bienvenida" && registered) {profile={...profile,...datos,bienvenida:true};return route.fulfill({json:{ok:true}});}
@@ -1010,6 +1014,13 @@ test("una invitada verifica el correo y completa la bienvenida sin equipo ni acc
     assert.equal(await page.getByRole("button",{name:"Bitácora",exact:true}).isDisabled(),true);
     await page.locator('[data-v2="hoy"]').click();
     await page.locator("#v-hoy").waitFor();
+    journalEnabled=true;
+    await page.reload();
+    await page.locator('[data-v2="resultados"]').click();
+    await page.locator("#bp-panel").waitFor();
+    await page.getByText("Aún no hay registros en esta lista.").waitFor();
+    assert.equal(await page.locator("#normal-historico").isHidden(),true);
+    assert.equal(await page.locator("#v-reg").isHidden(),true);
   } finally {await context.close();}
 });
 

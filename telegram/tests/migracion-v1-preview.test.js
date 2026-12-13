@@ -121,6 +121,13 @@ before(() => {
       if (data.p_accion==="administracion" && data.p_datos.token===token) return Response.json({invitaciones:[],cuentas:[]});
       return Response.json(null);
     }
+    if (fn === "nexo_beta_bitacora") {
+      assert.equal(data.p_respaldo,proof);
+      assert.equal(data.p_datos.token,"d".repeat(64));
+      assert.equal(data.p_datos.titular,undefined);
+      assert.equal(data.p_datos.usuario,undefined);
+      return Response.json(data.p_accion==="permiso" ? true : {registros:[],permisos:["leer"]});
+    }
     if (fn === "nexo_fase5_personal") {
       assert.equal(data.p_respaldo, proof);
       assert.equal(data.p_datos.token, token);
@@ -320,7 +327,8 @@ test("el Web Push propio solo acepta sesiones y trabajadores en el alias Beta au
 test("las invitaciones separan identidades de Bitácora y el escritor Progol exige activación y clave", async () => {
   const override={VERCEL_GIT_COMMIT_REF:BETA_BRANCH,VERCEL_BRANCH_URL:BETA_HOST,NEXO_V1_HOST:BETA_HOST,
     NEXO_FASE8_INVITACIONES:"1",NEXO_JOB_KEY:"q".repeat(36)};
-  const saved=Object.fromEntries([...Object.keys(override),"NEXO_PROGOL_OPERATIVO"].map(name=>[name,process.env[name]]));
+  const saved=Object.fromEntries([...Object.keys(override),"NEXO_PROGOL_OPERATIVO","NEXO_FASE8_BITACORA",
+    "NEXO_FASE8_BITACORA_INVITADOS"].map(name=>[name,process.env[name]]));
   Object.assign(process.env,override);
   const account="__Host-nexo="+"d".repeat(64);
   const call=(op,options={})=>request(web,{op,host:BETA_HOST,...options});
@@ -341,6 +349,11 @@ test("las invitaciones separan identidades de Bitácora y el escritor Progol exi
       assert.equal((await call(op,{session:account,datos:{usuario:"owner-history",accion:"administracion"}})).status,403);
     }
     assert.ok(events.slice(start).every(([fn])=>["nexo_v1_identidad","nexo_fase8_invitados"].includes(fn)));
+    process.env.NEXO_FASE8_BITACORA="1";
+    process.env.NEXO_FASE8_BITACORA_INVITADOS="1";
+    assert.equal((await call("todas",{session:account})).body.bitacora,true);
+    const own=await call("bitacora_personal",{session:account,datos:{accion:"listar",archivado:false,titular:"otro"}});
+    assert.deepEqual(own.body,{registros:[],permisos:["leer"]});
     assert.equal((await call("invitaciones",{datos:{accion:"administracion"}})).status,200);
     assert.equal((await progol(override.NEXO_JOB_KEY)).status,503);
     process.env.NEXO_PROGOL_OPERATIVO="1";

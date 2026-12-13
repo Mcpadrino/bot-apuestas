@@ -181,7 +181,7 @@
 
   <!-- ===================== APUESTA NORMAL ===================== -->
   <div id="v-normal" class="vista vista-normal" hidden>
-    <section class="summary hero morado" aria-label="Mis apuestas">
+    <section id="normal-historico" class="summary hero morado" aria-label="Mis apuestas">
       <div class="hero-saludo">Tus apuestas por tu cuenta</div>
       <div class="bank">
         <div><div class="label">Ganancia / pérdida</div><div class="big num" id="n-res">$0.00</div></div>
@@ -211,7 +211,7 @@
     </section>
     <section id="bp-panel" class="section" aria-labelledby="bp-titulo" hidden>
       <h2 id="bp-titulo">Registros personales de Nexo</h2>
-      <p class="hint">Anota apuestas y movimientos que ya ocurrieron. El historial de Bitácora V1 se consulta por separado.</p>
+      <p class="hint">Anota apuestas y movimientos que ya ocurrieron. <span id="bp-nota-historica">El historial de Bitácora V1 se consulta por separado.</span></p>
       <p id="bp-resumen"></p>
       <p id="bp-estado" class="hint" role="status"></p>
       <button id="bp-recargar" type="button">Actualizar registros</button>

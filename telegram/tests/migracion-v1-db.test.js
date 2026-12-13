@@ -660,6 +660,38 @@ async function verifyOperationalBeta(token,before) {
   assert.equal((await guest("perfil",otherCredentials)).nombre,"Otra invitada");
   assert.equal((await guest("perfil",await guest("sesion",{id}))).nombre,"Invitada");
   assert.equal(await get("select has_function_privilege('anon','public.nexo_fase8_invitados(text,jsonb,text)','EXECUTE') as value"),false);
+  const journalBefore = await get("select jsonb_agg(to_jsonb(b) order by titular,id) as value from privado.nexo_fase8_bitacora b");
+  await db.exec(await readFile(new URL("fase8/migrations/20261213075000_nexo_fase8_beta_bitacora.sql",root),"utf8"));
+  assert.deepEqual(await get("select jsonb_agg(to_jsonb(b) order by titular,id) as value from privado.nexo_fase8_bitacora b"),journalBefore);
+  await db.query("update privado.nexo_fase8_bitacora_permisos set activo=true where titular=$1 and capacidad='leer'",[account]);
+  const historical = await get("select public.nexo_fase8_bitacora('listar',$1,$2) as value",[JSON.stringify({token}),snapshotSha]);
+  assert.ok(historical.registros.length>0);
+  assert.deepEqual(historical.permisos,["leer"]);
+  assert.equal(await get("select has_function_privilege('service_role','privado.nexo_fase8_bitacora_operar(uuid,text,jsonb)','EXECUTE') as value"),false);
+  const firstGuest=await guest("sesion",{id});
+  const betaJournal=(action,credentials,data={})=>get("select public.nexo_beta_bitacora($1,$2,$3) as value",
+    [action,JSON.stringify({ ...data,token:credentials.token }),snapshotSha]);
+  await assert.rejects(betaJournal("listar",firstGuest),/no autorizada/);
+  await assert.rejects(betaJournal("listar",{token}),/no autorizada/);
+  for(const person of [id,otherGuest]){
+    await db.query("insert into privado.nexo_beta_bitacora_permisos(auth_id,activo) values($1,true)",[person]);
+    await db.query("insert into privado.nexo_fase8_bitacora_permisos values($1,'leer',true),($1,'crear',true),($1,'archivar',true)",[person]);
+  }
+  assert.equal(await betaJournal("permiso",firstGuest),true);
+  const record={id:randomUUID(),fecha:"2026-12-12",concepto:"Registro de invitada",monto:12,cuota:1.75};
+  const created=await betaJournal("crear",firstGuest,{...record,titular:otherGuest});
+  assert.deepEqual(await betaJournal("crear",firstGuest,record),created);
+  assert.equal(created.titular,undefined);
+  assert.deepEqual((await betaJournal("listar",otherCredentials)).registros,[]);
+  assert.equal(await betaJournal("archivar",otherCredentials,{id:record.id,version:1,archivado:true}),null);
+  assert.equal((await betaJournal("listar",firstGuest)).registros[0].concepto,record.concepto);
+  assert.equal((await betaJournal("archivar",firstGuest,{id:record.id,version:1,archivado:true})).archivado,true);
+  assert.equal((await betaJournal("listar",firstGuest,{archivado:true})).registros.length,1);
+  await assert.rejects(get("select public.nexo_fase8_bitacora('listar',$1,$2) as value",[JSON.stringify(firstGuest),snapshotSha]),/Sesión/);
+  await db.exec(await readFile(new URL("fase8/desactivar-bitacora-invitados.sql",root),"utf8"));
+  await assert.rejects(betaJournal("listar",firstGuest),/no autorizada/);
+  assert.equal(await get("select count(*)::int as value from privado.nexo_fase8_bitacora where id=$1",[record.id]),1);
+  assert.deepEqual(await get("select public.nexo_fase8_bitacora('listar',$1,$2) as value",[JSON.stringify({token}),snapshotSha]),historical);
   assert.deepEqual(await preserved(),before);
 
 }

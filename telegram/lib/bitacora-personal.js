@@ -39,13 +39,16 @@ function input(body) {
     cuota:accion === "movimiento" ? undefined : cuota };
 }
 
-export async function bitacoraOperation(req, res, body, token) {
+export const guestBitacoraEnabled = req => bitacoraEnabled(req) && config("NEXO_FASE8_BITACORA_INVITADOS")==="1";
+
+export async function bitacoraOperation(req, res, body, token, {guest=false}={}) {
+  if (guest && !guestBitacoraEnabled(req)) return res.status(403).json({ error:"La Bitácora aún no está habilitada para invitados." });
   if (!bitacoraEnabled(req)) return res.status(409).json({ error:"La Bitácora personal aún no está habilitada." });
   const data = input(body);
   if (!data) return res.status(400).json({ error:"Revisa los campos del registro." });
   const { accion, ...datos } = data;
   try {
-    const result = await migrationRpc("nexo_fase8_bitacora", accion, { ...datos, token });
+    const result = await migrationRpc(guest ? "nexo_beta_bitacora" : "nexo_fase8_bitacora", accion, { ...datos, token });
     if (result === null) return res.status(404).json({ error:"El registro no está disponible." });
     if (result.conflicto) return res.status(409).json({ error:"El registro cambió. Actualiza la lista antes de continuar." });
     return res.status(200).json(result);

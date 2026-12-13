@@ -48,7 +48,7 @@ export async function guestAdmin(res, token, data) {
 }
 
 export async function guestOperation(res, op, data, token, profile) {
-  if (op === "todas") return res.status(200).json({invitado:true,nombre:profile.nombre});
+  if (op === "todas") return res.status(200).json({invitado:true,nombre:profile.nombre,...(profile.bitacora ? {bitacora:true} : {})});
   if (op === "perfil") return res.status(200).json({ ...profile,
     capacidades_personales:personalCapabilities, experiencia_sincronizable:true });
   if (op === "terminos") return res.status(200).json({v:"2026-11-10"});
