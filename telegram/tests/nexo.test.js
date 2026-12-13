@@ -432,6 +432,43 @@ test("el enlace de recuperación se limpia y permite elegir contraseña", async 
   await context.close();
 });
 
+test("el acceso y el diálogo de contraseña caben con el teclado en un móvil estrecho", async () => {
+  const context=await browser.newContext({...devices["Pixel 7"],viewport:{width:320,height:360},reducedMotion:"reduce"});
+  try {
+    const page=await context.newPage();
+    await page.route("**/api/web", route=>route.request().postDataJSON().op==="nexo_config"
+      ? route.fulfill({json:{correo:true,disponible:true,solo_consulta:true}}) : route.continue());
+    await page.goto(url);
+    const field=page.locator("#l-user[type=email]");
+    await field.focus();
+    const bounds=await page.evaluate(()=>{
+      const label=document.querySelector('label:has(#l-user) > span');
+      window.scrollTo(0,label.getBoundingClientRect().top+window.scrollY-20);
+      return new Promise(resolve=>requestAnimationFrame(()=>{
+        const text=label.getBoundingClientRect(), brand=document.querySelector("#marca .nx-logo").getBoundingClientRect();
+        resolve({overlap:text.top<brand.bottom && text.bottom>brand.top});
+      }));
+    });
+    assert.equal(bounds.overlap,false);
+    await page.goto(url+"/?fixture=recuperacion#auth=restablecer&codigo="+"x".repeat(64));
+    const dialog=page.locator("#nexo-auth-dialog[open]");
+    await dialog.waitFor({timeout:6000});
+    const fit=await dialog.evaluate(el=>{
+      const title=el.querySelector("h2");
+      const range=document.createRange();
+      range.selectNodeContents(title);
+      const glyphs=range.getBoundingClientRect(), panel=el.getBoundingClientRect();
+      const padding=parseFloat(getComputedStyle(el).paddingInlineStart);
+      return padding>=16 && glyphs.left>=panel.left+padding-1 && glyphs.right<=panel.right-padding+1
+        && el.scrollWidth<=el.clientWidth+1;
+    });
+    assert.equal(fit,true);
+    await page.locator("#nexo-auth-cerrar").scrollIntoViewIfNeeded();
+    await page.locator("#nexo-auth-cerrar").click();
+    await dialog.waitFor({state:"hidden"});
+  } finally {await context.close();}
+});
+
 test("Fase 5 guarda perfil privado y sincroniza cambios de diseño entre dispositivos", { timeout: 45000 }, async () => {
   let owner = { nombre:"Luis de prueba", bio:"Antes", frase:"" };
   let design = { modo:"oscuro" };
@@ -962,9 +999,12 @@ test("Web Push distingue programación, aceptación y diagnóstico del dispositi
   } finally { await context.close(); }
 });
 
-test("una invitada verifica el correo y completa la bienvenida sin equipo ni acceso histórico", async () => {
+test("una invitada verifica correo, omite preferencias y guarda su perfil en la bienvenida móvil", async () => {
   const context=await browser.newContext({...devices["Pixel 7"],serviceWorkers:"block"});
   let enrollment,registered=false, journalEnabled=false, networkEnabled=false, posted;
+  let failProfile=true, failTeam=false;
+  const mutations=[];
+  const favorite={k:"7.1",nombre:"Guadalajara",liga:"Liga MX",intensidad:"poco"};
   let profile={invitado:true,bienvenida:false,privado:true,tema:{},capacidades_personales:["perfil_texto","tema","fav"]};
   try {
     const page=await context.newPage();
@@ -990,8 +1030,27 @@ test("una invitada verifica el correo y completa la bienvenida sin equipo ni acc
         posted=datos;
         return route.fulfill({json:{id:datos.id}});
       }
-      if (op==="experiencia" && registered) {profile.experiencia_visual=datos.experiencia;return route.fulfill({json:{ok:true}});}
-      if (op==="bienvenida" && registered) {profile={...profile,...datos,bienvenida:true};return route.fulfill({json:{ok:true}});}
+      if (op==="sugerir" && registered) {
+        assert.equal(datos.texto,"Guadalajara");
+        return route.fulfill({json:[favorite,{k:"7.2",nombre:"Atlas",liga:"Liga MX"}]});
+      }
+      if (op==="fav" && registered) {
+        mutations.push(op);
+        if (failTeam) return route.fulfill({status:502,json:{error:"No se pudo consultar el equipo."}});
+        assert.equal(datos.k,favorite.k);
+        profile.equipo_fav=favorite;
+        return route.fulfill({json:{ok:true}});
+      }
+      if (op==="experiencia" && registered) {
+        mutations.push(op);profile.experiencia_visual=datos.experiencia;
+        return route.fulfill({json:{ok:true}});
+      }
+      if (op==="bienvenida" && registered) {
+        mutations.push(op);
+        if (failProfile) return route.fulfill({status:503,json:{error:"No se pudo guardar el perfil. Intenta de nuevo."}});
+        profile={...profile,...datos,bienvenida:true};
+        return route.fulfill({json:{ok:true}});
+      }
       if (registered) return route.fulfill({status:403,json:{error:"Ruta histórica bloqueada."}});
       return route.continue();
     });
@@ -1012,13 +1071,66 @@ test("una invitada verifica el correo y completa la bienvenida sin equipo ni acc
     await page.fill("#nexo-auth-nueva","Clave-ficticia-2026");
     await page.getByRole("button",{name:"Entrar a Nexo"}).click();
     await page.getByRole("heading",{name:"Bienvenido a Nexo"}).waitFor();
-    await page.fill("#nx-bienvenida-nombre","Invitada Móvil");
-    await page.selectOption("#nx-bienvenida-experiencia","obsidian");
+    await page.setViewportSize({width:320,height:420});
+    const bounds=await page.locator("#nx-bienvenida").evaluate(dialog=>{
+      const panel=dialog.getBoundingClientRect(), title=dialog.querySelector("h2").getBoundingClientRect();
+      return {outer:panel.left,inner:title.left-panel.left,bottom:panel.bottom,
+        horizontalOverflow:dialog.scrollWidth-dialog.clientWidth, scrollable:dialog.scrollHeight>dialog.clientHeight};
+    });
+    assert.ok(bounds.outer>=12 && bounds.inner>=12 && bounds.bottom<=420 && bounds.horizontalOverflow===0 && bounds.scrollable);
+    await page.fill("#nx-bienvenida-nombre","  Invitada Móvil  ");
+    await page.fill("#nx-bienvenida-busqueda"," Guadalajara ");
+    await page.locator("#nx-bienvenida-busqueda").press("Enter");
+    await page.getByText("Elige un equipo de la lista.").waitFor();
+    assert.deepEqual(mutations,[]);
+    assert.equal(await page.inputValue("#nx-bienvenida-equipo"),"");
+    assert.equal(await page.inputValue("#nx-bienvenida-experiencia"),"");
+    await page.getByRole("button",{name:"Guardar y continuar"}).click();
+    await page.getByText("No se pudo guardar el perfil. Intenta de nuevo.").waitFor();
+    assert.equal(await page.inputValue("#nx-bienvenida-nombre"),"  Invitada Móvil  ");
+    assert.equal(profile.bienvenida,false);
+    failProfile=false;
     await page.getByRole("button",{name:"Guardar y continuar"}).click();
     await page.locator("#nx-bienvenida").waitFor({state:"hidden"});
+    await page.locator("#v-inicio").waitFor();
+    assert.deepEqual(mutations,["bienvenida","bienvenida"]);
     assert.equal(profile.nombre,"Invitada Móvil");
     assert.equal(profile.privado,true);
+    assert.equal(profile.equipo_fav,undefined);
+    assert.equal(profile.experiencia_visual,undefined);
+
+    const edit=async()=>{
+      await page.locator('[data-v2="perfil"]').click();
+      await page.locator("#pf-config-abrir").click();
+      await page.getByRole("button",{name:"Nombre y privacidad"}).click();
+    };
+    await edit();
+    failTeam=true;
+    await page.fill("#nx-bienvenida-busqueda","Guadalajara");
+    await page.getByRole("button",{name:"Buscar equipo"}).click();
+    await page.selectOption("#nx-bienvenida-equipo",favorite.k);
+    await page.selectOption("#nx-bienvenida-experiencia","obsidian");
+    await page.getByRole("button",{name:"Guardar y continuar"}).click();
+    await page.locator("#v-inicio").waitFor();
+    await page.locator("#status").getByText(/Perfil guardado\. Quedó pendiente guardar el equipo favorito/).waitFor();
+    assert.equal(profile.equipo_fav,undefined);
     assert.equal(profile.experiencia_visual.experiencia,"obsidian");
+
+    failTeam=false;
+    await edit();
+    await page.fill("#nx-bienvenida-busqueda","Guadalajara");
+    await page.getByRole("button",{name:"Buscar equipo"}).click();
+    await page.selectOption("#nx-bienvenida-equipo",favorite.k);
+    await page.getByRole("button",{name:"Guardar y continuar"}).click();
+    await page.locator("#v-inicio").waitFor();
+    await page.reload();
+    await page.locator("#v-inicio").waitFor();
+    assert.equal(await page.locator("#nx-bienvenida").isHidden(),true);
+    await edit();
+    assert.equal(await page.inputValue("#nx-bienvenida-nombre"),"Invitada Móvil");
+    assert.equal(await page.inputValue("#nx-bienvenida-equipo"),favorite.k);
+    assert.equal(await page.inputValue("#nx-bienvenida-experiencia"),"obsidian");
+    await page.locator("#nx-bienvenida-cerrar").click();
     assert.equal(await page.getByRole("button",{name:"Bitácora",exact:true}).isDisabled(),true);
     await page.locator('[data-v2="hoy"]').click();
     await page.locator("#v-hoy").waitFor();

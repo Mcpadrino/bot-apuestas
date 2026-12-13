@@ -48,9 +48,13 @@ const pushCenter = mountPush($("np-panel"),api,{
     void abrirFicha(ruta,id);
   },
 });
-const invitedBeta=mountInvitedBeta(api,async()=>{
-  await cargarPerfil();
+const invitedBeta=mountInvitedBeta(api,async(message)=>{
+  const generation=sesionGeneracion;
+  const updated=await cargarPerfil();
+  if (generation!==sesionGeneracion) return;
   irA("inicio");
+  estado(message);
+  return updated;
 },async()=>{
   await social.person();
   const reports=$("nx-social-mod");
@@ -2618,6 +2622,7 @@ async function cargarPerfil() {
     if (vista === "inicio") pintarInicio();
     // la portada del Perfil se pinta antes de que llegue el perfil: se repinta con nombre y equipo reales
     if (vista === "perfil") pintarPerfilPagina();
+    return actual;
   } catch (e) {}
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", aplicarDiseno);

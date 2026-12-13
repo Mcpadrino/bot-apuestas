@@ -750,12 +750,18 @@
   </div>
 
   <dialog id="nx-bienvenida" class="nx-account-dialog" aria-labelledby="nx-bienvenida-t">
-    <form class="login" id="nx-bienvenida-form">
+    <form class="login" id="nx-bienvenida-form" novalidate>
       <h2 id="nx-bienvenida-t">Bienvenido a Nexo</h2>
       <label>Nombre visible <input id="nx-bienvenida-nombre" maxlength="50" minlength="2" required autocomplete="name"></label>
-      <label>Equipo favorito (opcional) <input id="nx-bienvenida-busqueda" maxlength="100" type="search"></label>
-      <button type="button" id="nx-bienvenida-buscar">Buscar equipo</button>
-      <label>Equipo encontrado <select id="nx-bienvenida-equipo"><option value="">Omitir</option></select></label>
+      <fieldset class="nx-bienvenida-equipo">
+        <legend>Equipo favorito (opcional)</legend>
+        <label>Nombre del equipo <input id="nx-bienvenida-busqueda" maxlength="100" type="search" enterkeyhint="search"></label>
+        <button type="button" id="nx-bienvenida-buscar">Buscar equipo</button>
+        <p class="hint" role="status" id="nx-bienvenida-busqueda-estado"></p>
+        <label id="nx-bienvenida-resultados" hidden>Selecciona un equipo
+          <select id="nx-bienvenida-equipo"><option value="">Sin seleccionar</option></select>
+        </label>
+      </fieldset>
       <label>Experiencia visual (opcional)
         <select id="nx-bienvenida-experiencia">
           <option value="">Conservar la actual</option>
@@ -773,7 +779,7 @@
         <label>Portada <input id="nx-bienvenida-portada" type="file" accept="image/*"></label>
       </fieldset>
       <p class="hint" role="status" id="nx-bienvenida-estado"></p>
-      <div class="reacciones"><button type="submit" class="primary">Guardar y continuar</button><button type="button" id="nx-bienvenida-cerrar">Cerrar</button></div>
+      <div class="reacciones"><button type="submit" class="primary" id="nx-bienvenida-guardar">Guardar y continuar</button><button type="button" id="nx-bienvenida-cerrar">Cerrar</button></div>
     </form>
   </dialog>
   <dialog id="nx-invitaciones" class="nx-account-dialog" aria-labelledby="nx-invitaciones-t">
