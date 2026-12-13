@@ -865,11 +865,20 @@ test("la Bitácora personal guarda, edita, cierra, archiva y descarga registros 
 });
 
 test("Web Push permite gestionar un dispositivo, horario y prueba programada", async () => {
-  const context = await browser.newContext({ ...devices["Pixel 7"], permissions:["notifications"] });
+  const context = await browser.newContext({ ...devices["Pixel 7"], serviceWorkers:"block" });
   let device, queued=false, preferences;
   try {
     await context.addInitScript(() => {
       let sub;
+      class TestNotification {
+        static permission = "default";
+        static async requestPermission() {
+          this.permission = "granted";
+          return this.permission;
+        }
+      }
+      Object.defineProperty(window,"Notification",{configurable:true,value:TestNotification});
+      if (!("PushManager" in window)) Object.defineProperty(window,"PushManager",{configurable:true,value:class {}});
       const fake = { active:true, pushManager:{
         getSubscription:async () => sub,
         subscribe:async options => sub = {
@@ -878,7 +887,7 @@ test("Web Push permite gestionar un dispositivo, horario y prueba programada", a
           unsubscribe:async () => { sub = null; return true; },
         },
       } };
-      navigator.serviceWorker.getRegistration = async () => fake;
+      Object.defineProperty(navigator.serviceWorker,"getRegistration",{configurable:true,value:async () => fake});
     });
     const page = await context.newPage();
     await page.route("**/api/web", async route => {
