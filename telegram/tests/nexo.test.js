@@ -866,7 +866,7 @@ test("la Bitácora personal guarda, edita, cierra, archiva y descarga registros 
 
 test("Web Push permite gestionar un dispositivo, horario y prueba programada", async () => {
   const context = await browser.newContext({ ...devices["Pixel 7"], serviceWorkers:"block" });
-  let device, queued=false, preferences;
+  let device, queued=false, preferences, events=false;
   try {
     await context.addInitScript(() => {
       let sub;
@@ -896,13 +896,15 @@ test("Web Push permite gestionar un dispositivo, horario y prueba programada", a
       if (op !== "push_nexo") return route.continue();
       if (datos.accion === "estado") return route.fulfill({json:{
         llave:"A".repeat(87),envio:true,tipos:preferences?.tipos||[],desde:preferences?.desde??null,hasta:preferences?.hasta??null,
-        zona:"America/Mexico_City",dispositivos:device?[{id:device.id,nombre:device.nombre}]:[],
+        zona:"America/Mexico_City",dispositivos:device?[{id:device.id,nombre:device.nombre}]:[], eventos:events,
       }});
       if (datos.accion === "alta") device = datos;
       if (datos.accion === "preferencias") preferences = datos;
       if (datos.accion === "prueba") queued = datos.id === device.id;
       if (datos.accion === "baja") device = null;
-      if (datos.accion === "destino") return route.fulfill({json:{tipo:"comentario",texto:"Publicación visible",comentario:"<b>Comentario de prueba</b>"}});
+      if (datos.accion === "destino") return route.fulfill({json:events
+        ? {tipo:"noticia",titulo:"<b>Noticia ficticia</b>",enlace:"https://www.espn.com.mx/futbol/nota/_/id/940"}
+        : {tipo:"comentario",texto:"Publicación visible",comentario:"<b>Comentario de prueba</b>"}});
       return route.fulfill({json:{ok:true}});
     });
     await page.goto(url);
@@ -914,6 +916,7 @@ test("Web Push permite gestionar un dispositivo, horario y prueba programada", a
     await page.click("#pf-config-abrir");
     await page.locator('#v-configuracion a[href="#avisos"]').click();
     assert.equal(await page.locator("#np-prueba").isHidden(),true);
+    assert.equal(await page.locator("#np-eventos").isHidden(),true);
     await page.click("#np-activar");
     await page.getByText("Este dispositivo está registrado y tiene permiso.").waitFor();
     await page.getByRole("switch",{name:"Comentarios en tus publicaciones"}).check();
@@ -933,6 +936,16 @@ test("Web Push permite gestionar un dispositivo, horario y prueba programada", a
     assert.equal(device,null);
     await page.goto(url + "/?push=708b8da9-0537-4539-a72d-5e8bdb303be3#inicio");
     await page.locator("#np-destino").getByText("<b>Comentario de prueba</b>",{exact:true}).waitFor();
+    await page.locator("#np-destino").getByRole("button",{name:"Cerrar"}).click();
+    events = true;
+    await page.goto(url + "/#avisos");
+    await page.getByRole("switch",{name:"Noticias de tu equipo favorito"}).check();
+    await page.getByRole("button",{name:"Guardar preferencias"}).click();
+    await page.getByText("Preferencias guardadas.",{exact:true}).waitFor();
+    assert.ok(preferences.tipos.includes("noticia"));
+    await page.goto(url + "/?push=708b8da9-0537-4539-a72d-5e8bdb303be3#inicio");
+    await page.locator("#np-destino").getByText("<b>Noticia ficticia</b>",{exact:true}).waitFor();
+    assert.equal(await page.getByRole("link",{name:"Leer en ESPN"}).getAttribute("href"),"https://www.espn.com.mx/futbol/nota/_/id/940");
   } finally { await context.close(); }
 });
 

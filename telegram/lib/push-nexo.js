@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import webpush from "web-push";
 import { migrationRpc } from "./migration-v1.js";
 import { pushKeysValid, supportedPushEndpoint } from "./push-destinations.js";
+import { collectFavoriteTeamEvents, eventProducersEnabled, eventTypes } from "./push-eventos.js";
 import { BETA_BRANCH, BETA_HOST, config, migrationPreviewAuthorized, secretMatches } from "./runtime.js";
 import { socialId } from "./social.js";
 
@@ -23,7 +24,8 @@ function dataFor(body) {
   const { accion, id, tipos, zona, desde, hasta, endpoint, keys } = body || {};
   if (accion === "estado") return {};
   if (accion === "preferencias") {
-    if (!Array.isArray(tipos) || tipos.length > pushTypes.length || tipos.some(t => !pushTypes.includes(t))) return null;
+    const allowed = eventProducersEnabled() ? [...pushTypes, ...eventTypes] : pushTypes;
+    if (!Array.isArray(tipos) || tipos.length > allowed.length || tipos.some(t => !allowed.includes(t))) return null;
     if (typeof zona !== "string" || zona.length > 64) return null;
     try { new Intl.DateTimeFormat("es", { timeZone:zona }); } catch { return null; }
     const minutes = n => Number.isInteger(n) && n >= 0 && n < 1440;
@@ -45,7 +47,8 @@ export async function nexoPushOperation(req, res, body, token) {
   if (!data) return res.status(400).json({ error:"Revisa el dispositivo y las preferencias." });
   if (body.accion === "prueba" && !workerConfigured()) return res.status(409).json({ error:"El envío de pruebas aún no está habilitado." });
   try {
-    const result = await migrationRpc("nexo_fase8_push",body.accion,{ ...data, token });
+    const enhanced = eventProducersEnabled() && ["estado","preferencias","destino"].includes(body.accion);
+    const result = await migrationRpc(enhanced ? "nexo_fase8_push_eventos_usuario" : "nexo_fase8_push",body.accion,{ ...data, token });
     if (!result) return res.status(404).json({ error:"El dispositivo o aviso ya no está disponible." });
     if (result.limite) return res.status(429).json({ error:"Hay demasiados dispositivos o pruebas recientes." });
     if (result.conflicto) return res.status(409).json({ error:"Este navegador ya está asociado a otra cuenta. Desactívalo desde esa cuenta." });
@@ -60,7 +63,7 @@ export async function nexoPushOperation(req, res, body, token) {
 
 export function notificationPayload(item) {
   if (item.tipo === "prueba") return { t:"Nexo", b:"La prueba de notificaciones llegó.", u:"/#avisos", tag:"nexo-prueba" };
-  if (!pushTypes.includes(item.tipo) || !socialId(item.aviso)) return null;
+  if (!(pushTypes.includes(item.tipo) || eventTypes.includes(item.tipo)) || !socialId(item.aviso)) return null;
   return { t:"Nexo", b:"Tienes un aviso nuevo. Abre Nexo para verlo.",
     u:"/?push=" + item.aviso + "#inicio", tag:"nexo-" + item.aviso };
 }
@@ -88,7 +91,14 @@ export async function dispatchNexoPush(req, res) {
     return res.status(401).json({ error:"No autorizado." });
   }
   try {
+    const collected = eventProducersEnabled() ? collectFavoriteTeamEvents().catch(() => {
+      console.warn("Web Push: consulta de fuentes no disponible.");
+    }) : Promise.resolve();
     const batch = await migrationRpc("nexo_fase8_push_job","lote");
+    if (eventProducersEnabled()) {
+      try { batch.push(...await migrationRpc("nexo_fase8_push_eventos_job","lote")); }
+      catch { console.warn("Web Push: cola de eventos adicionales no disponible."); }
+    }
     for (let i=0; i<batch.length; i+=5) {
       await Promise.all(batch.slice(i,i+5).map(async item => {
         const estado = await deliverPush(item);
@@ -96,6 +106,7 @@ export async function dispatchNexoPush(req, res) {
         await migrationRpc("nexo_fase8_push_job","confirma",{ despacho, dispositivo, llave, endpoint, estado });
       }));
     }
+    await collected;
     return res.status(200).json({ procesadas:batch.length });
   } catch {
     return res.status(503).json({ error:"No se pudo procesar el lote de Web Push." });

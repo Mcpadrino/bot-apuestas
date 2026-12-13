@@ -8,10 +8,20 @@ const time = value => value == null ? "" : [Math.floor(value/60), value%60].map(
 const minutes = value => /^\d\d:\d\d$/.test(value) ? value.split(":").reduce((a,n)=>a*60+Number(n),0) : null;
 const storageKey = "nexo-push-dispositivo";
 
-export function mountPush(root, api, { deviceName, social, navigate }) {
+export function mountPush(root, api, { deviceName, social, navigate, openMatch }) {
   const find = name => root.querySelector("#np-" + name);
   const form = find("preferencias"), devices = find("lista"), status = find("estado");
   const dialog = document.getElementById("np-destino");
+  const linkBlock = document.getElementById("np-enlace-bloque");
+  const link = document.getElementById("np-enlace");
+  const details = (title, summary, secondary = "") => {
+    linkBlock.hidden = true;
+    link.removeAttribute("href");
+    dialog.querySelector("h2").textContent = title;
+    document.getElementById("np-publicacion-texto").textContent = summary;
+    document.getElementById("np-comentario-texto").textContent = secondary;
+    if (!dialog.open) dialog.showModal();
+  };
   const route = (accion, data) => api("push_nexo",{accion,...data});
   const supported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   const browserId = () => { try { return localStorage.getItem(storageKey); } catch { return null; } };
@@ -62,6 +72,9 @@ export function mountPush(root, api, { deviceName, social, navigate }) {
       devices.append(row);
     }
     for (const input of form.querySelectorAll("[name=tipo]")) input.checked = state.tipos.includes(input.value);
+    const extra = find("eventos");
+    extra.hidden = !state.eventos;
+    for (const input of extra.querySelectorAll("[name=tipo]")) input.disabled = !state.eventos;
     find("silencio").checked = state.desde != null;
     find("horas").hidden = state.desde == null;
     find("desde").value = time(state.desde);
@@ -140,15 +153,27 @@ export function mountPush(root, api, { deviceName, social, navigate }) {
       try {
         const destination = await route("destino",{id});
         if (current !== generation) return;
+        if (destination.tipo === "resultado") return openMatch(destination.ruta, destination.id);
+        if (destination.tipo === "cuenta") {
+          navigate("configuracion");
+          return details("Seguridad de la cuenta", "Se actualizó la contraseña de tu cuenta de Nexo.");
+        }
+        if (destination.tipo === "noticia") {
+          const url = new URL(destination.enlace);
+          if (url.protocol !== "https:" || url.username || url.password || url.port
+            || !/^(www|espndeportes)\.espn\.com(\.mx)?$/.test(url.hostname)) throw new Error("Destino no disponible.");
+          navigate("equipo");
+          details("Noticia de tu equipo", destination.titulo);
+          link.href = url.href;
+          linkBlock.hidden = false;
+          return;
+        }
         void api("bandeja_leer",{id:"social:"+id}).catch(()=>{});
         if (destination.tipo === "solicitudes") return social.requests();
         if (destination.tipo === "perfil") return social.person(destination.perfil);
         if (destination.tipo === "comentario") {
           navigate("comunidad");
-          dialog.querySelector("h2").textContent = destination.respuesta ? "Respuesta" : "Comentario";
-          document.getElementById("np-publicacion-texto").textContent = destination.texto;
-          document.getElementById("np-comentario-texto").textContent = destination.comentario;
-          if (!dialog.open) dialog.showModal();
+          details(destination.respuesta ? "Respuesta" : "Comentario", destination.texto, destination.comentario);
         }
       } catch {
         if (current === generation) navigate("avisos");
@@ -163,6 +188,8 @@ export function mountPush(root, api, { deviceName, social, navigate }) {
       status.textContent = "";
       root.removeAttribute("aria-busy");
       if (dialog.open) dialog.close();
+      linkBlock.hidden = true;
+      link.removeAttribute("href");
       document.getElementById("np-publicacion-texto").textContent = "";
       document.getElementById("np-comentario-texto").textContent = "";
     },
