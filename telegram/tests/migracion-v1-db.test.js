@@ -750,6 +750,15 @@ async function verifyBetaPilot(guest,owner,{before}) {
     users.push({id,session,profile:current.perfil.id});
   }
   const [ana,beto,celia]=users;
+  const diagnostic=await readFile(new URL("consolidacion/diagnostico-identidad.sql",root),"utf8");
+  const parity=await get(diagnostic);
+  assert.equal(parity.uuid_en_dos_origenes,0);
+  assert.equal(parity.invitados_con_privilegios_elevados,0);
+  assert.equal(parity.identidades_invitadas,5);
+  assert.ok(parity.capacidades.some(row=>row.dominio==="administracion" && row.capacidad==="invitar"));
+  await db.query("insert into privado.nexo_beta_invitadores(auth_id,activo) values($1,true)",[ana.id]);
+  assert.equal((await get(diagnostic)).invitados_con_privilegios_elevados,1);
+  await db.query("delete from privado.nexo_beta_invitadores where auth_id=$1",[ana.id]);
   await social("social_seguimiento",beto.session,{id:ana.profile,modo:"seguir"});
   const photo="/9j/";
   const postId=randomUUID();
@@ -785,6 +794,9 @@ async function verifyBetaPilot(guest,owner,{before}) {
   assert.equal(await post("foto",beto.session,{id:postId}),null);
   await guest("cerrar_sesiones",{token:owner,id:celia.id});
   assert.equal(await guest("perfil",{token:celia.session}),null);
+  await guest("suspender",{token:owner,id:celia.id});
+  assert.equal((await get(diagnostic)).invitadas_con_acceso,parity.invitadas_con_acceso-1);
+  assert.ok((await get(diagnostic)).permisos_en_cuentas_no_activas>parity.permisos_en_cuentas_no_activas);
   assert.ok((await guest("administracion",{token:owner})).auditoria.some(event=>event.accion==="cerrar_sesiones"));
   assert.equal(await get("select has_function_privilege('anon','public.nexo_fase5_publicaciones(text,jsonb,text)','EXECUTE') as value"),false);
   await db.exec(await readFile(new URL('fase8/desactivar-red-invitados.sql',root),'utf8'));
