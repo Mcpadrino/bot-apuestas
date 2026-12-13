@@ -1,6 +1,6 @@
 # Matriz funcional de Nexo
 
-El estado operativo describe el Preview autorizado posterior al PR #5, SHA `efc168a`. Las pruebas de escritura del Bloque B se ejecutaron en una transacción revertida dentro del proyecto compartido.
+El estado operativo describe el Preview autorizado posterior al PR #6, SHA `441e2ad`. Las pruebas de escritura del Bloque B y las sondas de activación de Web Push se revirtieron dentro del proyecto compartido.
 
 | Ventana o control | API, almacenamiento o proveedor | Estado | Comprobación o límite |
 | --- | --- | --- | --- |
@@ -27,7 +27,8 @@ El estado operativo describe el Preview autorizado posterior al PR #5, SHA `efc1
 | Personalización y estilos históricos | `nexo_fase5_personal`, `nexo_fase7_experiencia`, `localStorage` | Operativa | Cuatro experiencias, persistencia local y sincronización comprobadas en Beta. |
 | Bandeja, contador, marcado individual y masivo | `nexo_fase5_avisos`, `nexo_fase5_social` | Operativa | Conserva historial y lectura heredada. Prueba móvil del contador y el marcado. |
 | Preferencias Push, dispositivos, prueba y resumen | `push_*`, `avisos_set`, `lib/push.js`, `sw.js` | Parcialmente operativa | Beta solo lee configuración y dispositivos heredados. Altas, bajas y cambios bloqueados. El resumen existente puede incluir cifras privadas. |
-| Web Push independiente de Nexo | `push_nexo`, `nexo_fase8_push_job` | Preparado con datos de prueba | Suscripciones, preferencias, prueba programada y avisos sociales. Falta activar el módulo, verificar recepción física y añadir productores deportivos. |
+| Web Push independiente de Nexo | `push_nexo`, `nexo_fase8_push_job`, Cron `nexo-fase8-push` | Habilitado para luis | Dos sesiones autenticadas, VAPID válido y ciclos de Cron con HTTP 200. Las pruebas controladas cubren suscripciones, cancelación, preferencias, silencio, caducidad, deduplicación y avisos sociales. Falta recepción física. |
+| Web Push de resultados, noticias y cambios de contraseña | `nexo_fase8_push_eventos_usuario`, `nexo_fase8_push_eventos_job` | Preparado para revisión | El productor usa la identidad oficial del equipo, evita históricos y controla el reenvío por dispositivo. El cambio de contraseña usa el resultado verificado de Supabase Auth. Migración y bandera adicional pendientes de aprobación y despliegue. |
 | PWA y shell sin conexión | `sw.js`, manifest, aviso de actualización | Operativa | Prueba de actualización y limpieza de caché en Chromium. Recepción Push e instalación física pendientes. |
 | Accesos Hoy, Historial y herramientas en menú e Inicio | `navigation.js`, `data-v`, fragmentos | Redundante | Compartían destinos con la navegación primaria y usaban nombres distintos según la entrada. |
 | Tienda, mascota, minijuegos y LoL | Vistas heredadas y RPC históricas | Obsoleta en la navegación Beta | Sin destinos en el enrutador Liquid. Código de V1 preservado. |

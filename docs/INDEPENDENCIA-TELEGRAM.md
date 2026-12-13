@@ -5,7 +5,7 @@
 | Identidad y autenticación | `web → Supabase Auth → nexo_v1_identidad` | Entrada, salida y sesión probadas en Beta. Comprobar entrega real de recuperación y caducidad con identidad de prueba. |
 | Perfil y comunidad | RPC privadas de Nexo vía `web` | Capacidades individuales. Gestión y moderación social funcionan desde la web. |
 | Notificaciones internas | Bandeja privada y avisos sociales de fase 5 | Lecturas y marcado ya separados. El origen de los eventos deportivos y de cuenta necesita contratos dedicados. |
-| Entrega Push | `lib/push.js`, `api/web.js`, `sw.js` | El cliente y el transporte existen. Las altas, bajas y preferencias en Beta necesitan una autorización separada. |
+| Entrega Push de Nexo | `push_nexo`, `api/automatizacion`, `sw.js` | El canal dedicado está activo para luis y el trabajador respondió en Beta. La recepción en un teléfono físico sigue pendiente. |
 | Resúmenes programados | `resumen-push` usa `/api/telegram`, `resumen-lunes` dispara el workflow histórico | `/api/automatizacion` tiene una entrada protegida para resúmenes. Falta separar el contenido de pantalla bloqueada, probar la entrega y aprobar el corte. |
 | Resultados, pronósticos, Progol y respaldos | Cron, GitHub Actions y scripts Python | Los productores y los envíos históricos comparten ejecución o credenciales. Separar la escritura de la entrega por tarea. |
 | Exportación | Historial personal en el navegador y archivo Gurú en workflow | El historial se descarga desde Nexo. El archivo programado conserva su destino histórico. |

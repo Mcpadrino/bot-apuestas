@@ -1,6 +1,8 @@
 # Fase 8C · Web Push de Nexo
 
-El canal de Nexo usa el service worker del alias Beta y una cola privada. La integración de Telegram y las tareas programadas de Bitácora conservan sus rutas. Esta entrega aún requiere aprobación para aplicar la migración, conceder acceso e iniciar un ciclo real.
+El canal de Nexo usa el service worker del alias Beta y una cola privada. La integración de Telegram y las tareas programadas de Bitácora conservan sus rutas. El [PR #6](https://github.com/Mcpadrino/bot-apuestas/pull/6) se integró como `441e2ad7397cbc6d776ba3197f141011e4a01851` y se publicó en el [alias de Nexo Beta](https://bot-apuestas-telegram-git-nexo-beta-ambarcake.vercel.app).
+
+El corte verificó el respaldo privado previo y la integridad de 100 tablas preexistentes, incluidas las 95 de referencia y las cinco añadidas en el Bloque B. Confirmó 29 capacidades previas y el acceso a Push exclusivo de la cuenta histórica de luis. La tarea `nexo-fase8-push` quedó activa en Supabase bot-apuestas y los 12 Cron anteriores conservaron sus definiciones. Los primeros tres ciclos tuvieron respuesta HTTP 200. Dos sesiones de Beta verificaron acceso y clave pública VAPID. Las pruebas con dispositivos ficticios y preferencias se revirtieron. La recepción en un dispositivo físico sigue pendiente.
 
 ## Qué se implementó
 
@@ -9,7 +11,7 @@ El canal de Nexo usa el service worker del alias Beta y una cola privada. La int
 - Comentarios, respuestas, seguidores, solicitudes y aceptaciones proceden de la bandeja social existente. El trabajador reevalúa el bloqueo, la visibilidad, la lectura y las preferencias. Los identificadores de comentario, perfil y solicitud se resuelven tras iniciar sesión. El contenido privado se lee en la página, tras comprobar acceso al aviso.
 - Los mensajes de pantalla bloqueada tienen texto genérico. No se incluyen autores, comentarios, importes ni datos del diario. El mismo aviso por dispositivo tiene una clave única. El trabajador reserva con bloqueo de fila, usa hasta tres intentos, reintenta fallos transitorios y usa un tema estable del proveedor para agrupar reintentos.
 
-## Activación sujeta a aprobación
+## Procedimiento de activación aplicado a Beta
 
 1. Confirmar el proyecto Supabase bot-apuestas, el respaldo del Bloque B y los cambios posteriores. Aplicar [la migración aditiva de 8C](../supabase/fase8/migrations/20261212223347_nexo_fase8_push.sql). Comprobar RLS, los permisos exclusivos de `service_role`, el inventario previo y los 19+10 permisos de luis. La migración deja el acceso a Push vacío. Para el primer corte, crear una fila activa en `privado.nexo_fase8_push_cuentas` solo para la identidad histórica verificada de luis. Su lista de avisos empieza vacía.
 2. Generar un par VAPID nuevo con el paquete `web-push` del repositorio. Capturar el objeto de `generateVAPIDKeys()` en memoria dentro de una sesión local, transfiérelo directamente a Vercel y descártalo de esa sesión. Evitar mostrar el objeto en consola, guardarlo en texto plano o reutilizar VAPID de Bitácora.
@@ -21,12 +23,18 @@ Para suspender la entrega, desactivar la tarea nueva y retirar `NEXO_FASE8_PUSH_
 
 ## Prueba física
 
-Desde el Samsung, abrir **Perfil → Configuración → Notificaciones**, activar el dispositivo y aceptar el permiso. En un horario fuera del silencio, pulsar **Programar prueba**, confirmar que quedó programada, cerrar Nexo y esperar el siguiente ciclo. Al tocar el aviso debe abrirse Notificaciones. Si el aviso es social, debe abrir el comentario, respuesta, perfil o solicitudes correspondientes previa sesión. Confirmar también baja, reactivación y estado privado en pantalla bloqueada.
+1. En el Galaxy S25+, abre el [alias de Nexo Beta](https://bot-apuestas-telegram-git-nexo-beta-ambarcake.vercel.app) con tu cuenta habitual. Entra en **Perfil → Configuración → Notificaciones**.
+2. Pulsa **Activar este dispositivo**, acepta el permiso del navegador y confirma que aparece como registrado.
+3. Fuera del horario de silencio, pulsa **Programar prueba**. Cuando Nexo confirme la programación, ciérralo y espera hasta dos minutos. Si el aviso llega, tócalo para volver a **Notificaciones**.
 
 En Chromium, las comprobaciones de dispositivo y recepción usan un proveedor simulado. La suite PostgreSQL verifica la programación, deduplicación, silencio, aislamiento, resolución del destino y expiración. Falta recepción real en Samsung, Android, escritorio e iOS instalado. [Push API](https://developer.mozilla.org/en-US/docs/Web/API/Push_API), [Web Push en iOS](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
 
-## Resultados y noticias del equipo
+## Productores adicionales preparados para revisión
 
-El canal preparado entrega eventos sociales. Los avisos deportivos requieren un productor público adicional. Para resultados, usar el identificador estable del encuentro y del equipo del proveedor. El archivo histórico expone nombres y marcador, y su consumidor actual sigue en V1. Para noticias, usar el feed que ya sirve Nexo, asociar solo etiquetas verificadas al identificador de equipo y deduplicar por identificador del proveedor. Ninguno de los dos debe usar los avisos económicos heredados. Sus interruptores aparecerán cuando estén verificados y exista el productor activo.
+La [migración de productores](../supabase/fase8/migrations/20261213060000_nexo_fase8_push_eventos.sql) prepara resultados finales y noticias etiquetadas del equipo favorito por ruta e identificador de ESPN. El primer sondeo registra referencias como base. Los siguientes solo producen eventos nuevos. Las consultas se agrupan por equipo y tipo, con turnos de hasta tres fuentes, quince minutos para resultados y una hora para noticias. El archivo histórico sigue bajo su escritor actual.
+
+El productor de cuenta registra solamente cambios de contraseña confirmados por Supabase Auth. La cola vuelve a comprobar visibilidad, suscripción, preferencias y silencio. La notificación contiene un texto genérico y un identificador opaco. La ficha del partido, el enlace de ESPN y el aviso de cuenta se resuelven tras validar sesión y titularidad.
+
+La migración adicional requiere revisión, respaldo y autorización antes de aplicarse al proyecto compartido. Luego se habilita `NEXO_FASE8_PUSH_EVENTOS=1` exclusivamente en Preview de `nexo/beta`. Aprovecha la tarea y las claves de Web Push actuales. Los tres tipos empiezan desactivados. Para revertir, retirar esa bandera y publicar el SHA autorizado por el procedimiento Beta. Quedan conservados sus registros y continúa el canal social.
 
 La migración gradual de los escritores actuales sigue el [plan de corte](PLAN-CORTE-AUTOMATIZACIONES.md). Se requiere aprobación individual para cambiar sus entradas, horarios, destinatarios o credenciales.
