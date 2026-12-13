@@ -911,6 +911,7 @@ body.menu-abierto .menu { transform: none; opacity: 1; visibility: visible; poin
    19. ACCESO: la marca es la protagonista; el formulario vive sobre la luz, sin tarjeta
    ===================================================================================== */
 #v-login { gap: 8px; }
+body:has(#v-login:not([hidden])) .nx-top { position: relative; }
 #v-login .acc-hero { min-height: min(54svh, 440px); margin: calc(-1 * (var(--top-h) + env(safe-area-inset-top, 0px)) - 16px) calc(-1 * var(--pad-x)) 0;
   padding: calc(var(--top-h) + env(safe-area-inset-top, 0px) + 24px) var(--pad-x) 18px; border: 0; border-radius: 0; background: transparent; color: var(--fg);
   transition: min-height 320ms var(--lq-suave), padding 320ms var(--lq-suave); }
@@ -938,6 +939,13 @@ body.menu-abierto .menu { transform: none; opacity: 1; visibility: visible; poin
 #v-login:has(.acc-panel :focus) .acc-hero { min-height: 0; padding-top: calc(var(--top-h) + env(safe-area-inset-top, 0px) + 6px); padding-bottom: 6px; }
 #v-login:has(.acc-panel :focus) .acc-hero .acc-titulo { font-size: clamp(1.8rem, 8vw, 2.4rem); }
 #v-login:has(.acc-panel :focus) .acc-hero .acc-kicker, #v-login:has(.acc-panel :focus) .acc-hero .acc-txt { display: none; }
+#nexo-auth-dialog {
+  padding: clamp(1rem, 5vw, 1.5rem);
+  max-block-size: calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow: auto;
+}
+#nexo-auth-form { grid-template-columns: minmax(0, 1fr); margin: 0; }
+#nexo-auth-titulo { font-size: var(--t-lg); line-height: 1.25; overflow-wrap: anywhere; }
 @media (min-width: 1024px) {
   #v-login { grid-template-columns: minmax(0, 1.2fr) minmax(340px, .8fr); align-items: center; column-gap: 56px; min-height: calc(100svh - 120px); }
   #v-login .acc-hero { margin: 0; padding: 40px; min-height: 520px; border-radius: 40px; overflow: hidden; }

@@ -432,6 +432,43 @@ test("el enlace de recuperación se limpia y permite elegir contraseña", async 
   await context.close();
 });
 
+test("el acceso y el diálogo de contraseña caben con el teclado en un móvil estrecho", async () => {
+  const context=await browser.newContext({...devices["Pixel 7"],viewport:{width:320,height:360},reducedMotion:"reduce"});
+  try {
+    const page=await context.newPage();
+    await page.route("**/api/web", route=>route.request().postDataJSON().op==="nexo_config"
+      ? route.fulfill({json:{correo:true,disponible:true,solo_consulta:true}}) : route.continue());
+    await page.goto(url);
+    const field=page.locator("#l-user[type=email]");
+    await field.focus();
+    const bounds=await page.evaluate(()=>{
+      const label=document.querySelector('label:has(#l-user) > span');
+      window.scrollTo(0,label.getBoundingClientRect().top+window.scrollY-20);
+      return new Promise(resolve=>requestAnimationFrame(()=>{
+        const text=label.getBoundingClientRect(), brand=document.querySelector("#marca .nx-logo").getBoundingClientRect();
+        resolve({overlap:text.top<brand.bottom && text.bottom>brand.top});
+      }));
+    });
+    assert.equal(bounds.overlap,false);
+    await page.goto(url+"/?fixture=recuperacion#auth=restablecer&codigo="+"x".repeat(64));
+    const dialog=page.locator("#nexo-auth-dialog[open]");
+    await dialog.waitFor({timeout:6000});
+    const fit=await dialog.evaluate(el=>{
+      const title=el.querySelector("h2");
+      const range=document.createRange();
+      range.selectNodeContents(title);
+      const glyphs=range.getBoundingClientRect(), panel=el.getBoundingClientRect();
+      const padding=parseFloat(getComputedStyle(el).paddingInlineStart);
+      return padding>=16 && glyphs.left>=panel.left+padding-1 && glyphs.right<=panel.right-padding+1
+        && el.scrollWidth<=el.clientWidth+1;
+    });
+    assert.equal(fit,true);
+    await page.locator("#nexo-auth-cerrar").scrollIntoViewIfNeeded();
+    await page.locator("#nexo-auth-cerrar").click();
+    await dialog.waitFor({state:"hidden"});
+  } finally {await context.close();}
+});
+
 test("Fase 5 guarda perfil privado y sincroniza cambios de diseño entre dispositivos", { timeout: 45000 }, async () => {
   let owner = { nombre:"Luis de prueba", bio:"Antes", frase:"" };
   let design = { modo:"oscuro" };
