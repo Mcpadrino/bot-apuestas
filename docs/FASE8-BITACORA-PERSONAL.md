@@ -1,11 +1,13 @@
 # Fase 8 · Escrituras personales y sociales
 
+El PR #5 se integró y se publicó como `efc168a` en el alias Beta. Las dos migraciones se aplicaron a Supabase bot-apuestas con autorización expresa y una nueva copia privada. Se cotejaron conteos y huellas de las 95 tablas preexistentes, incluido Cron. Las pruebas transaccionales de escritura y aislamiento se revirtieron. Los 19 permisos anteriores y las 12 tareas Cron siguen activos. Las diez capacidades nuevas son exclusivas de la cuenta histórica de luis.
+
 ## Migraciones y autorización
 
 1. [Bitácora personal](../supabase/fase8/migrations/20261212210149_nexo_fase8_bitacora.sql) agrega un diario privado por persona y su tabla de capacidades. Separa `leer`, `crear`, `editar`, `resultados`, `archivar` y `movimientos`.
 2. [Historias y reacciones](../supabase/fase8/migrations/20261212210818_nexo_fase8_interacciones.sql) agrega sus propias tablas y capacidades `leer`, `publicar`, `archivar` y `reaccionar`.
 
-Aplicar cada migración requiere autorización propia en Supabase bot-apuestas. Después, conceder las capacidades aprobadas exclusivamente al UUID histórico verificado de `luis` y comprobar los 19 permisos anteriores. Las activaciones requieren respectivamente `NEXO_FASE8_BITACORA=1` y `NEXO_FASE8_INTERACCIONES=1` solo en el Preview de `nexo/beta`, con publicación de un SHA revisado. Historias y reacciones también exigen perfil social habilitado. Los archivos de migración son aditivos y dejan las tablas de permisos vacías.
+La activación usa `NEXO_FASE8_BITACORA=1` y `NEXO_FASE8_INTERACCIONES=1` solo en el Preview de `nexo/beta`. Los archivos de migración son aditivos y dejan las tablas de permisos vacías hasta la concesión explícita. Historias y reacciones también exigen un perfil social. La cuenta de luis puede crearlo en Perfil → Configuración → Perfil social.
 
 ## Contratos
 
@@ -19,4 +21,4 @@ Retirar las dos banderas del Preview suspende el acceso desde la web en el sigui
 
 ## Web Push
 
-El corte de entrega se prepara para después de habilitar y probar las escrituras personales. Los tipos nuevos deben salir de eventos deportivos y sociales admitidos, encolar por destinatario con deduplicación y respetar el silencio. La suscripción, renovación, prueba y baja deben estar ligadas a la cuenta y al dispositivo. La pantalla bloqueada solo recibe un mensaje genérico y una ruta que vuelve a comprobar la sesión. La recepción física con Nexo cerrado, el reemplazo de productores y la activación requieren las comprobaciones de [Independencia de Telegram](INDEPENDENCIA-TELEGRAM.md).
+La [implementación de Web Push](FASE8-WEB-PUSH.md) prepara suscripciones por dispositivo, preferencias, una cola de avisos sociales y una prueba que se programa desde Nexo. Su migración, configuración de claves y ciclo físico requieren un corte independiente. Los resultados deportivos y las noticias del equipo necesitan productores verificados propios.
