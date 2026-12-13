@@ -739,6 +739,24 @@ async function verifyBetaPilot(guest,owner,{before}) {
     users.push({id,session,profile:current.perfil.id});
   }
   const [ana,beto,celia]=users;
+  const catalog=await readFile(new URL("consolidacion/catalogo-roles.sql",root),"utf8");
+  const {rows:roles}=await db.query(catalog);
+  const member=roles.filter(row=>row.rol==="miembro").map(({dominio,capacidad})=>({dominio,capacidad}));
+  const elevated=role=>roles.filter(row=>row.rol===role && !member.some(m=>m.dominio===row.dominio && m.capacidad===row.capacidad))
+    .map(({dominio,capacidad})=>dominio+"."+capacidad);
+  assert.deepEqual(elevated("moderador"),["personal_social.social_moderar"]);
+  assert.deepEqual(elevated("administrador"),["administracion.invitar"]);
+  assert.deepEqual(elevated("propietario"),["administracion.invitar","personal_social.social_moderar"]);
+  for (const {id} of users) {
+    const actual=await db.query(`select 'personal_social' dominio,capacidad from privado.nexo_fase5_permisos where auth_id=$1 and activo
+      union all select 'personal_social',capacidad from unnest(array['perfil_texto','tema','fav']) capacidad
+      union all select 'bitacora',capacidad from privado.nexo_fase8_bitacora_permisos where titular=$1 and activo
+      union all select 'interacciones',capacidad from privado.nexo_fase8_interaccion_permisos where titular=$1 and activo
+      union all select 'avisos','push' from privado.nexo_fase8_push_cuentas where titular=$1 and activo
+      union all select 'administracion','invitar' from privado.nexo_beta_invitadores where auth_id=$1 and activo
+      order by dominio,capacidad`,[id]);
+    assert.deepEqual(actual.rows,member);
+  }
   const diagnostic=await readFile(new URL("consolidacion/diagnostico-identidad.sql",root),"utf8");
   const parity=await get(diagnostic);
   assert.equal(parity.uuid_en_dos_origenes,0);
