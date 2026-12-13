@@ -15,6 +15,7 @@ test("el contrato HTTP verifica el correo invitado y revoca las sesiones al recu
   const env={VERCEL:"1",VERCEL_ENV:"preview",VERCEL_GIT_COMMIT_REF:BETA_BRANCH,VERCEL_GIT_COMMIT_SHA:sha,VERCEL_BRANCH_URL:BETA_HOST,
     NEXO_V1_PREVIEW:"1",NEXO_V1_HOST:BETA_HOST,NEXO_V1_COMMIT:sha,NEXO_V1_BACKUP_SHA:proof,NEXO_FASE8_INVITACIONES:"1",
     NEXO_FASE8_ALTAS_INVITADOS:"1",NEXO_FASE8_BUZON_PRUEBA:"",
+    NEXO_FASE8_DATOS_INVITADOS:"1",
     SUPABASE_URL:"https://"+BITACORA_V1_REF+".supabase.co",SUPABASE_KEY:"legacy_fixture",NEXO_V1_SERVICE_KEY:secret,
     NEXO_AUTH_KEY:"public_fixture",BOT_CLAVE:"bot_fixture"};
   const oldEnv=Object.fromEntries(Object.keys(env).map(k=>[k,process.env[k]]));
@@ -46,7 +47,7 @@ test("el contrato HTTP verifica el correo invitado y revoca las sesiones al recu
         assert.match(data.token_hash,/^[a-f]{64}$/);
         return Response.json(signed);
       case "/auth/v1/token":
-        assert.equal(data.password,password);
+        if (data.password!==password) return Response.json({error_code:"invalid_credentials",message:"Credenciales inválidas"},{status:400});
         return Response.json(signed);
       case "/auth/v1/user":
         assert.equal(headers.get("authorization"),"Bearer "+jwt);
@@ -61,6 +62,13 @@ test("el contrato HTTP verifica el correo invitado y revoca las sesiones al recu
       case "/rest/v1/rpc/nexo_v1_identidad":
         assert.equal(data.p_respaldo,proof);
         return Response.json(data.p_accion==="revocar" ? true : null);
+      case "/rest/v1/rpc/nexo_beta_cuenta_datos":
+        assert.equal(headers.get("apikey"),secret);
+        assert.equal(data.p_datos.token,token);
+        assert.equal(data.p_datos.clave,undefined);
+        assert.equal(data.p_datos.verificado,id);
+        assert.equal(data.p_accion,"solicitar_baja");
+        return Response.json({solicitada:"2026-12-13"});
       case "/rest/v1/rpc/nexo_fase8_invitados": {
         assert.equal(headers.get("apikey"),secret);
         assert.equal(data.p_respaldo,proof);
@@ -80,6 +88,7 @@ test("el contrato HTTP verifica el correo invitado y revoca las sesiones al recu
             active=admitted && fields.id===id;
             return Response.json(active ? {token}:null);
           case "perfil":return Response.json(active && fields.token===token ? {invitado:true,nombre:"Invitada"}:null);
+          case "correo":return Response.json(active && fields.token===token ? email:null);
           case "revocar_sesiones":
             assert.equal(fields.id,id);
             active=false;
@@ -122,6 +131,10 @@ test("el contrato HTTP verifica el correo invitado y revoca las sesiones al recu
     assert.match(verified.headers["set-cookie"],/^__Host-nexo=.+HttpOnly; Secure; SameSite=Strict/);
     const cookie=verified.headers["set-cookie"].split(";")[0];
     assert.equal((await request("perfil",{},cookie)).body.invitado,true);
+    assert.equal((await request("nexo_cuenta_datos",{accion:"solicitar_baja",clave:"clave-incorrecta",verificado:id},cookie)).status,403);
+    const deletion=await request("nexo_cuenta_datos",{accion:"solicitar_baja",clave:password,verificado:"otra-cuenta"},cookie);
+    assert.equal(deletion.body.solicitada,"2026-12-13");
+    assert.equal(deletion.headers["cache-control"],"no-store");
     assert.equal((await request("feed",{},cookie)).status,403);
     assert.equal((await request("nexo_recuperar",{email})).status,202);
     assert.equal(recovered,1);

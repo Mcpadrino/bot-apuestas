@@ -722,6 +722,7 @@
         <nav class="nx-lista" aria-label="Cuenta">
           <button type="button" id="cf-editar"><svg class="ico" aria-hidden="true"><use href="#i-editar"/></svg><span><b>Editar perfil</b><small>Nombre, foto, portada y biografía</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
           <button type="button" id="nx-invitado-editar" hidden>Nombre y privacidad</button>
+          <button type="button" id="nx-datos-abrir" hidden>Mis datos personales</button>
           <button type="button" id="nx-abre-invitaciones" hidden>Administrar invitaciones</button>
           <a href="#equipo"><svg class="ico" aria-hidden="true"><use href="#i-escudo"/></svg><span><b>Equipo favorito</b><small>Sus colores, su forma y su próximo partido</small></span><svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></a>
         </nav>
@@ -792,6 +793,18 @@
       <h3>Registro administrativo</h3><ul id="nx-invitaciones-auditoria"></ul>
       <button type="button" id="nx-invitaciones-reportes" hidden>Gestionar reportes de Comunidad</button>
       <button type="button" id="nx-invitaciones-cerrar">Cerrar</button>
+    </section>
+  </dialog>
+  <dialog id="nx-datos-dialogo" class="nx-account-dialog" aria-labelledby="nx-datos-titulo">
+    <section class="login">
+      <h2 id="nx-datos-titulo">Mis datos personales</h2>
+      <button type="button" id="nx-datos-descargar">Descargar mis datos</button>
+      <form id="nx-datos-baja" hidden>
+        <label>Confirma tu contraseña <input type="password" id="nx-datos-clave" autocomplete="current-password" required></label>
+        <button type="submit" id="nx-datos-solicitud"></button>
+      </form>
+      <p role="status" id="nx-datos-estado"></p>
+      <button type="button" id="nx-datos-cerrar">Cerrar</button>
     </section>
   </dialog>
   <dialog id="nx-social-reporte" class="nx-account-dialog" aria-labelledby="nx-social-reporte-titulo">

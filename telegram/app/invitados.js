@@ -96,16 +96,18 @@ export function mountInvitedBeta(api, onSaved, openReports) {
       li.append(" ",button);
   }
 
-  function renderAdmin({invitaciones,cuentas,auditoria=[]}) {
+  function renderAdmin({invitaciones,cuentas,auditoria=[],bajas=[]}) {
     byId("nx-invitaciones-lista").replaceChildren(...invitaciones.map(item=>{
       const state=item.revocada ? "Revocada" : item.utilizada ? "Usada" : Date.parse(item.vence)<=Date.now() ? "Caducada" : "Vigente";
       return row(state+" · vence "+format(item.vence),state==="Vigente"?"revocar":null,item.id,"Revocar");
     }));
     byId("nx-invitaciones-cuentas").replaceChildren(...cuentas.map(item=>{
+      const request=bajas?.find(b=>b.id===item.id);
       const entry=row(
         (item.nombre || "Invitado sin nombre")+" · "+(item.suspendida?"Suspendida":item.bienvenida?"Activa":"En bienvenida"),
         item.suspendida?"reactivar":"suspender",item.id,item.suspendida?"Reactivar cuenta":"Suspender cuenta");
       if (!item.suspendida) addAction(entry,"cerrar_sesiones",item.id,"Cerrar sesiones de Nexo");
+      if (request) entry.append(" · Solicitud de eliminación del "+format(request.solicitada));
       return entry;
     }));
     const labels={crear:"Invitación creada",revocar:"Invitación revocada",suspender:"Cuenta suspendida",

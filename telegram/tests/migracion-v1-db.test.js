@@ -747,6 +747,25 @@ async function verifyBetaPilot(guest,owner,{before}) {
   assert.equal((await interaction("reacciones",ana.session,{ids:[postId]})).reacciones[postId].total,1);
   await social("social_reporte",beto.session,{id:postId,tipo:"publicacion",motivo:"contenido",detalle:"Fixture"});
   await assert.rejects(social("social_moderacion",beto.session,{modo:"pendiente"}),/no autorizada/);
+  await db.exec(await readFile(new URL("fase8/migrations/20261214010000_nexo_fase8_cuenta_datos.sql",root),"utf8"));
+  const portability=(accion,session,params={})=>get("select public.nexo_beta_cuenta_datos($1,$2,$3) as value",
+    [accion,JSON.stringify({...params,token:session}),snapshotSha]);
+  assert.equal(await portability("exportar",owner,{parte:"cuenta"}),null);
+  assert.equal((await portability("exportar",ana.session,{parte:"cuenta"})).cuenta.correo,"piloto_ana@example.test");
+  assert.deepEqual((await portability("exportar",beto.session,{parte:"publicaciones",titular:ana.id})).lista,[]);
+  assert.equal((await portability("exportar",ana.session,{parte:"publicaciones"})).lista[0].foto_jpeg,photo);
+  assert.equal((await portability("exportar",ana.session,{parte:"publicaciones",cursor:postId})).lista.length,0);
+  for(const parte of ["bitacora","comentarios","historias","reacciones","guardados","seguidos","seguidores",
+    "bloqueos","reportes_enviados","avisos","dispositivos"]) {
+    assert.ok(Array.isArray((await portability("exportar",beto.session,{parte})).lista));
+  }
+  assert.equal(await portability("solicitar_baja",ana.session,{verificado:beto.id}),null);
+  assert.ok((await portability("solicitar_baja",ana.session,{verificado:ana.id})).solicitada);
+  assert.equal((await portability("bajas",owner))[0].id,ana.id);
+  await assert.rejects(portability("bajas",beto.session),/Sesión/);
+  assert.equal((await portability("estado",beto.session)).solicitada,null);
+  assert.equal((await portability("cancelar_baja",ana.session,{verificado:ana.id})).solicitada,null);
+  assert.equal(await get("select has_function_privilege('anon','public.nexo_beta_cuenta_datos(text,jsonb,text)','EXECUTE') as value"),false);
   const push=(action,session,data={})=>get("select public.nexo_fase8_push($1,$2,$3) as value",
     [action,JSON.stringify({...data,token:session}),snapshotSha]);
   await push("preferencias",celia.session,{tipos:["respuesta"],zona:"America/Mexico_City",desde:1320,hasta:420});

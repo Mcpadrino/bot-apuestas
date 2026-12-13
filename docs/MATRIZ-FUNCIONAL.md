@@ -1,12 +1,12 @@
 # Matriz funcional de Nexo
 
-El estado operativo describe el [Preview permanente](https://bot-apuestas-telegram-git-nexo-beta-ambarcake.vercel.app), SHA `55b7235`, tras integrar el PR #9. Comunidad para invitados y la administración ampliada están preparadas para revisión en la rama de piloto.
+El estado operativo describe el [Preview permanente](https://bot-apuestas-telegram-git-nexo-beta-ambarcake.vercel.app), SHA `654a539`, tras integrar el PR #10. La administración ampliada está activa para el invitador autorizado. Comunidad y el alta del piloto siguen deshabilitadas.
 
 | Ventana o control | API, almacenamiento o proveedor | Estado | Comprobación o límite |
 | --- | --- | --- | --- |
 | Acceso por correo, salida, sesión | `web → Supabase Auth → nexo_v1_identidad` | Operativa | Dos sesiones reales de la cuenta histórica verificadas en Beta. |
 | Verificación, recuperación y cambio de contraseña | `nexo_confirmar`, `nexo_recuperar`, `nexo_restablecer`, `nexo_cambiar_clave` | Parcialmente operativa | Contratos con pruebas aisladas. Entrega de correo pendiente de una prueba autorizada. |
-| Registro, bienvenida y administración de invitaciones | `registro`, `nexo_activar_invitado`, `nexo_fase8_invitados` | Implementada pero deshabilitada | Migración aplicada y `luis` autorizado como invitador. El alta de Nexo permanece cerrada. Auth del proyecto aún admite altas directas. El código del piloto exige cerrar esa opción y falta comprobar entrega de ambos correos en un buzón externo. |
+| Registro, bienvenida y administración de invitaciones | `registro`, `nexo_activar_invitado`, `nexo_fase8_invitados` | Administración operativa, alta en prueba restringida | `luis` es el único invitador. Auth ya rechaza altas directas. La primera invitación de prueba se solicitó en Beta. Quedan pendientes la recepción y la recuperación reales. |
 | Bitácora propia de invitados | `nexo_beta_bitacora` | Implementada pero deshabilitada | Permiso individual, sesión de invitado y contrato de registros propio. Probada con dos titulares ficticios. La migración ya está aplicada. El acceso de invitados sigue cerrado en Beta. |
 | Acceso heredado | Bot y comandos de cuenta | Dependiente de Telegram | Solo para el flujo heredado. Beta inicia sesión directamente por correo. |
 | Inicio, módulos y equipo favorito | `home.js`, `fav`, preferencias locales | Operativa | Casos de navegación, apariencia y permisos personales cubiertos. Depende de la disponibilidad de las fuentes externas. |
@@ -34,7 +34,7 @@ El estado operativo describe el [Preview permanente](https://bot-apuestas-telegr
 | PWA y shell sin conexión | `sw.js`, manifest, aviso de actualización | Operativa | Prueba de actualización y limpieza de caché en Chromium. Recepción Push e instalación física pendientes. |
 | Accesos Hoy, Historial y herramientas en menú e Inicio | `navigation.js`, `data-v`, fragmentos | Redundante | Compartían destinos con la navegación primaria y usaban nombres distintos según la entrada. |
 | Tienda, mascota, minijuegos y LoL | Vistas heredadas y RPC históricas | Obsoleta en la navegación Beta | Sin destinos en el enrutador Liquid. Código de V1 preservado. |
-| Portabilidad completa y eliminación de cuenta | Onboarding Beta, exportación de Bitácora y suspensión reversible | Preparada | Se documentan identidad, datos a exportar y retención. Falta implementar la portabilidad completa y aprobar el proceso de borrado. |
+| Portabilidad y solicitud de eliminación | `nexo_beta_cuenta_datos`, exportación de Bitácora y suspensión reversible | Probada en entorno aislado | Descarga para invitados, solicitud y cancelación con contraseña y consulta por el invitador. La cuenta histórica conserva su exportación existente. El borrado definitivo y la publicación siguen pendientes. |
 
 Operaciones secundarias agrupadas por responsabilidad, como seleccionar el modo de feed, buscar, paginar, editar, confirmar el archivo y salir de una ventana, quedan bajo su ventana de origen. La presencia en el código o en una pantalla no certifica acceso en Beta.
 
