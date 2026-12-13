@@ -4,9 +4,12 @@ Corre el día 1 de cada mes (GitHub Actions). No gasta créditos de cuotas.
 
 python respaldo.py           -> manda los respaldos
 python respaldo.py --prueba  -> solo genera los archivos en la carpeta respaldos/
+python respaldo.py --entrada-json datos.json --salida-xlsx respaldo.xlsx -> genera un archivo local
 """
+import argparse
 import datetime as dt
 import io
+import json
 import os
 import sys
 from pathlib import Path
@@ -47,6 +50,10 @@ def excel(nombre, apuestas):
                    {"gana": "Ganó", "pierde": "Perdió", "nula": "Nula"}.get(a["resultado"], "Pendiente"),
                    round(ganancia(a), 2), a.get("marcador") or "", a.get("liga") or ""])
         fila = ws.max_row
+        for columna in (4, 5, 6, 12, 13):
+            celda = ws.cell(fila, columna)
+            if isinstance(celda.value, str):
+                celda.data_type = "s"
         color = {"gana": VERDE, "pierde": ROJO}.get(a["resultado"], GRIS)
         for c in ws[fila]:
             c.fill = PatternFill("solid", fgColor=color)
@@ -79,6 +86,7 @@ def excel(nombre, apuestas):
     ]
     for f in filas:
         r.append(f)
+    r["B1"].data_type = "s"
     for i in range(1, len(filas) + 1):
         r.cell(i, 1).font = Font(bold=True)
     for i in (7, 8, 9, 10):
@@ -91,7 +99,31 @@ def excel(nombre, apuestas):
     return buf.getvalue()
 
 
+def generar_archivo(entrada, salida):
+    if salida.suffix.lower() != ".xlsx":
+        raise ValueError("El archivo de salida debe tener extensión .xlsx.")
+    datos = json.loads(entrada.read_text(encoding="utf-8"))
+    if not isinstance(datos.get("nombre"), str) or not isinstance(datos.get("apuestas"), list):
+        raise ValueError("Usa el JSON privado de una sola cuenta con nombre y apuestas.")
+    contenido = excel(datos["nombre"], datos["apuestas"])
+    with salida.open("xb") as archivo:
+        archivo.write(contenido)
+
+
 def main():
+    parser = argparse.ArgumentParser(description="Respaldo mensual de registros personales")
+    parser.add_argument("--prueba", action="store_true")
+    parser.add_argument("--entrada-json", type=Path)
+    parser.add_argument("--salida-xlsx", type=Path)
+    args = parser.parse_args()
+    if args.entrada_json or args.salida_xlsx:
+        if not args.entrada_json or not args.salida_xlsx or args.prueba:
+            parser.error("Indica --entrada-json y --salida-xlsx juntos.")
+        try:
+            generar_archivo(args.entrada_json, args.salida_xlsx)
+        except (AttributeError, KeyError, OSError, ValueError):
+            parser.exit(1, "No se pudo generar el respaldo privado. Revisa el formato y el destino.\n")
+        return
     if not TOKEN:
         sys.exit("Falta TELEGRAM_TOKEN")
     r = requests.post(f"{BOT_URL}/api/telegram", params={"mas": "1"}, headers={"x-bot-token": TOKEN},
