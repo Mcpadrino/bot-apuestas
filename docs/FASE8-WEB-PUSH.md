@@ -48,12 +48,12 @@ Una aceptación HTTP del proveedor confirma que recibió el mensaje. El panel es
 
 Para revertir el código, publicar un PR de reversión con el [procedimiento Beta](NEXO-BETA.md). El Cron original de Push y el contrato anterior siguen funcionando con las columnas añadidas. Los registros del diagnóstico se conservan.
 
-## Resultados y noticias del equipo
+## Productores adicionales en Beta
 
 La [migración de productores](../supabase/fase8/migrations/20261213060000_nexo_fase8_push_eventos.sql) prepara resultados finales y noticias etiquetadas del equipo favorito por ruta e identificador de ESPN. El primer sondeo registra referencias como base. Los siguientes solo producen eventos nuevos. Las consultas se agrupan por equipo y tipo, con turnos de hasta tres fuentes, quince minutos para resultados y una hora para noticias. El archivo histórico sigue bajo su escritor actual.
 
 El productor de cuenta registra solamente cambios de contraseña confirmados por Supabase Auth. La cola vuelve a comprobar visibilidad, suscripción, preferencias y silencio. La notificación contiene un texto genérico y un identificador opaco. La ficha del partido, el enlace de ESPN y el aviso de cuenta se resuelven tras validar sesión y titularidad.
 
-La migración adicional requiere revisión, respaldo y autorización antes de aplicarse al proyecto compartido. Luego se habilita `NEXO_FASE8_PUSH_EVENTOS=1` exclusivamente en Preview de `nexo/beta`. Aprovecha la tarea y las claves de Web Push actuales. Los tres tipos empiezan desactivados. Para revertir, retirar esa bandera y publicar el SHA autorizado por el procedimiento Beta. Quedan conservados sus registros y continúa el canal social.
+El PR #7 aplicó la migración aditiva y se publicó en el SHA `93b5371`. La bandera `NEXO_FASE8_PUSH_EVENTOS=1` vive exclusivamente en Preview de `nexo/beta`. Usa la tarea y las claves de Web Push actuales. Los tres tipos empiezan desactivados. Para revertir, retirar esa bandera y publicar el SHA autorizado por el procedimiento Beta. Quedan conservados sus registros y continúa el canal social.
 
 La migración gradual de los escritores actuales sigue el [plan de corte](PLAN-CORTE-AUTOMATIZACIONES.md). Se requiere aprobación individual para cambiar sus entradas, horarios, destinatarios o credenciales.

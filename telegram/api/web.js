@@ -1,7 +1,8 @@
-import { findMigrationSession, isMigrationRead, migrationCommunity, migrationIdentity } from "../lib/migration-v1.js";
-import { bitacoraEnabled, bitacoraOperation } from "../lib/bitacora-personal.js";
+import { findMigrationSession, isMigrationRead, migrationCommunity, migrationIdentity, migrationRpc } from "../lib/migration-v1.js";
+import { bitacoraEnabled, bitacoraOperation, guestBitacoraEnabled } from "../lib/bitacora-personal.js";
 import { interactionsEnabled, interactionsOperation } from "../lib/interacciones.js";
 import { nexoPushEnabled, nexoPushOperation } from "../lib/push-nexo.js";
+import { guestAdmin, guestIdentity, guestOperation, guestsEnabled } from "../lib/invitados.js";
 import { isPersonalOperation, mergePersonal, personalOperation, readPersonal } from "../lib/personal.js";
 import { inboxOperation, useNexoInbox } from "../lib/inbox.js";
 import { isPermanentPostOperation, permanentPostOperation, permanentPostsEnabled } from "../lib/permanent-posts.js";
@@ -84,6 +85,7 @@ export default async function handler(req, res) {
   if (b.op === "nexo_config" && migration) {
     const disponible = enabled && await migrationIdentity("estado", {}).catch(() => false);
     return res.status(200).json({ correo: true, disponible, solo_consulta: true,
+      ...(disponible && guestsEnabled(req) ? { beta_invitaciones:true } : {}),
       ...(disponible && bitacoraEnabled(req) ? { bitacora_personal:true } : {}),
       ...(disponible && interactionsEnabled(req) ? { interacciones:true } : {}),
       ...(disponible && nexoPushEnabled(req) ? { push_nexo:true } : {}) });
@@ -122,7 +124,10 @@ export default async function handler(req, res) {
     }
     if (b.op === "salir") {
       const token = webSession(req, txt(b.token, 100));
-      if (token && migration) await migrationIdentity("salir", { token });
+      if (token && migration) {
+        await migrationIdentity("salir", { token });
+        if (guestsEnabled(req)) await guestIdentity("salir",{token});
+      }
       else if (token) {
         const endpoint = b.datos?.endpoint;
         if (managed && supportedPushEndpoint(endpoint)) {
@@ -137,7 +142,18 @@ export default async function handler(req, res) {
 
     const session = webSession(req, txt(b.token, 100));
     const usuario = await findSession(session);
+    if (!usuario && session && guestsEnabled(req)) {
+      const guest=await guestIdentity("perfil",{token:session});
+      if (guest) {
+        if (b.op==="bitacora_personal") return await bitacoraOperation(req,res,b.datos,session,{guest:true});
+        if (b.op==="todas" && guestBitacoraEnabled(req)) {
+          guest.bitacora=await migrationRpc("nexo_beta_bitacora","permiso",{token:session}).catch(()=>false)===true;
+        }
+        return await guestOperation(res,b.op,b.datos,session,guest);
+      }
+    }
     if (!usuario) return res.status(401).json({ error: "Tu sesión venció. Vuelve a iniciar sesión." });
+    if (b.op === "invitaciones" && guestsEnabled(req)) return await guestAdmin(res,session,b.datos);
     if (b.op === "bitacora_personal") return await bitacoraOperation(req, res, b.datos, session);
     if (b.op === "interacciones") return await interactionsOperation(req, res, b.datos, session);
     if (b.op === "push_nexo") return await nexoPushOperation(req, res, b.datos, session);

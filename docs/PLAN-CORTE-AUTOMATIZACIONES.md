@@ -16,6 +16,7 @@ Se verificaron las definiciones y el último ciclo exitoso de las 12 tareas acti
 | `resultados-madrugada` | `17 8-11 * * *` | Comparte escritor y credenciales con `resultados-15min`. | Probar cambios de franja, reintento y consistencia de resultados y estadísticas. |
 | `resumen-lunes` | `0 3 * * 1` | `resumen_semanal.py` solicita datos y entrega el resumen con el token del bot. | Separar cálculo y transporte. Comprobar corte semanal y deduplicación por cuenta y periodo. Mantener cifras privadas dentro de la app. |
 | `resumen-push` | `1 * * * *` | El transporte final es Web Push. El disparador sigue en la ruta `/api/telegram?resumen_push=1` y usa la clave del bot. | Comparar con la ruta independiente, aplicar texto genérico, preferencias y silencio. Ensayar el corte del escritor legado por separado. |
+| `nexo-fase8-push` | `* * * * *` | Independiente. Usa la cola y el endpoint de Nexo, con su clave en Vault. | Conservar. Beta registra el HTTP del proveedor. Ya se confirmó recepción en el Galaxy S25+. |
 
 ## Protocolo por tarea
 
@@ -31,6 +32,11 @@ El trabajador nuevo `nexo-fase8-push` consume la bandeja social de Nexo cada min
 
 ## Primera transición candidata
 
-Progol ya implementa un transporte alternativo en `progol.py` con `NEXO_BETA_URL` y `NEXO_JOB_KEY`. La rama de transición actual bloquea esas escrituras en `/api/automatizacion`. Para preparar el corte, usar primero una base de prueba y limitar la ruta a `progol_guardar` y `progol_resultados`. Comparar las salidas con el mismo concurso de fixture. La tabla usa `(juego, concurso)` para evitar dos filas de un mismo concurso. Un reintento idéntico actualmente actualiza el sello temporal. Comprobar y, si corresponde, hacer idempotente ese caso preservando una corrección legítima del resultado. El cierre requiere aprobación independiente y un único escritor.
+Progol implementa un transporte alternativo en `progol.py` con `NEXO_BETA_URL` y `NEXO_JOB_KEY`. La alternativa preparada en `/api/automatizacion` exige el Preview autorizado, la bandera `NEXO_PROGOL_OPERATIVO=1`, la clave de tarea y una fila de control activa. La [migración](../supabase/fase8/migrations/20261213073000_nexo_fase8_progol_operacion.sql) deja el control apagado. Las pruebas aisladas comparan el concurso con la misma entrada en V1, verifican idempotencia de altas y resultados, aplican una corrección legítima y comprueban que un concurso cerrado conserva su pronóstico.
+
+1. Antes de un corte autorizado, cotejar las filas históricas de Progol por `(juego, concurso)` y guardar la definición de la tarea 12.
+2. Publicar la ruta con su control apagado, pausar solo la tarea 12 y comprobar que el último workflow histórico terminó.
+3. Activar su reemplazo con las mismas cuatro horas UTC. Usar exclusivamente el modo alternativo de `progol.py`. Verificar el primer ciclo y los cambios esperados en las filas.
+4. Para volver, apagar la fila `privado.nexo_progol_control`, retirar la bandera y esperar el fin de ejecuciones. Restaurar la definición original. Conservar lo ya escrito y cotejar los mismos concursos.
 
 Melate ya se distingue por `(juego, concurso, teoria)` y su inserción ignora un concurso repetido. Su Cron actual continúa en la ruta HTTP. Para los dos horarios de resultados se conserva un único plan de escritor. La validación debe comparar el archivo por ID de evento y los derivados de Bitácora por su estado final antes de mover cualquiera de las franjas.

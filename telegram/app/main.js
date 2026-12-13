@@ -12,6 +12,7 @@ import { mountReports, mountSocial } from "./social.js";
 import { mountBitacora } from "./bitacora-personal.js";
 import { mountStories } from "./historias-nexo.js";
 import { mountPush } from "./push-nexo.js";
+import { invitedRoutes, mountInvitedBeta } from "./invitados.js";
 import { mountLiquid, transition } from "./liquid.js";
 import { AMBIENTES, FX, NIVELES, animacionesActivas, ajustarConPerfil, aplicarExperiencia, cargarExperienciaCuenta, decidirExperiencia, elegirExperiencia, guardar as guardarExperiencia, leer as leerExperiencia, paraCuenta as experienciaParaCuenta, tonoForzado } from "./experiencia.js";
 
@@ -43,6 +44,14 @@ const pushCenter = mountPush($("np-panel"),api,{
     abrirModalFicha("Partido");
     void abrirFicha(ruta,id);
   },
+});
+const invitedBeta=mountInvitedBeta(api,async()=>{
+  await cargarPerfil();
+  irA("inicio");
+},async()=>{
+  await social.person();
+  const reports=$("nx-social-mod");
+  if (!reports.hidden) {reports.open=true;reports.scrollIntoView();}
 });
 $("nx-social-buscar-comunidad").onclick = social.search;
 const fmt = n => (n < 0 ? "-$" : "$") + Math.abs(n).toFixed(2);
@@ -78,6 +87,9 @@ let apuestas = [], bancaInicial = 200, listo = false, confirmando = null, cobran
 let vista = "bot", filtro = "todas";
 let token = sessionToken();
 let sesionGeneracion = 0;
+let guestAccount=false;
+let guestJournal=false;
+const guestCanOpen = view => invitedRoutes.has(view) || (guestJournal && ["resultados","normal"].includes(view));
 resetPostImages(token);
 
 function guardarSesion(next) {
@@ -103,6 +115,12 @@ async function api(op, datos) {
 }
 function estado(msg) { const s = $("status"); s.textContent = msg || ""; s.hidden = !msg; }
 function mostrarLogin(msg) {
+  guestAccount=false;
+  guestJournal=false;
+  $("normal-historico").hidden=false;
+  $("bp-nota-historica").hidden=false;
+  invitedBeta.reset();
+  document.querySelectorAll("[data-v2]").forEach(button=>{button.disabled=false;button.removeAttribute("title");});
   $("v2-nav").hidden = true;
   $("menu-admin").hidden = true;
   window.__dueno = false;
@@ -144,6 +162,24 @@ async function cargar() {
     const requestedWith = token;
     const [r, mv] = await Promise.all([api("todas"), api("movimientos").catch(() => null)]);
     if (requestedWith !== token) return;
+    if (r.invitado) {
+      guestAccount=true;
+      guestJournal=r.bitacora===true;
+      $("normal-historico").hidden=true;
+      $("bp-nota-historica").hidden=true;
+      apuestas=[];
+      listo=true;estado("");
+      $("v-login").hidden=true;$("quien").hidden=false;$("abrir-menu").hidden=false;
+      $("marca").hidden=true;$("sec-actual").hidden=false;$("menu-nombre").textContent=r.nombre||"Invitado";
+      document.querySelectorAll("[data-v2]").forEach(button=>{
+        button.disabled=!guestCanOpen(button.dataset.v2);
+        if (button.disabled) button.title="Aún en preparación para invitados";
+      });
+      await cargarPerfil();
+      irA(vista);
+      if (perfil) invitedBeta.show(perfil);
+      return;
+    }
     bancaInicial = Number(r.banca) || 200;          // ya incluye retiros y depósitos
     limiteSemanal = Number(r.limite) || 0;
     movs = mv || { neto: 0, libre: { depositado: 0, retirado: 0 }, lista: [] };
@@ -189,6 +225,10 @@ const SECCIONES = {
   practica: ["🎮", "Práctica"], juegos: ["🕹️", "Minijuegos"], equipo: ["⭐", "Mi equipo"], opiniones: ["📝", "Opiniones"], avisos: ["🔔", "Notificaciones"], configuracion: ["⚙️", "Configuración"], admin: ["🛠️", "Administrador"] };
 function irA(v) {
   vista = resolveRoute(v, SECCIONES, yo?.dueno);
+  if (guestAccount) {
+    if (!guestCanOpen(vista)) vista="inicio";
+    if (vista==="resultados") vista="normal";
+  }
   if (vista !== "comunidad") cerrarHoja(false);
   if (vista !== "comunidad" && document.body.classList.contains("pub-hoja")) cerrarHoja();
   if (!listo) return;
@@ -196,7 +236,7 @@ function irA(v) {
   const cambio = !$("v-" + vista) || $("v-" + vista).hidden;
   document.querySelectorAll(".menu-item").forEach(t => t.dataset.v === vista ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current"));
   Object.keys(SECCIONES).forEach(k => { const d = $("v-" + k); if (d) d.hidden = k !== vista; });
-  $("v-reg").hidden = !["bot", "normal"].includes(vista);
+  $("v-reg").hidden = guestAccount || !["bot", "normal"].includes(vista);
   pintarShell();
   if (cambio) {
     [$("v-" + vista), $("sec-actual")].forEach(d => { d.classList.remove("vista-anim"); void d.offsetWidth; d.classList.add("vista-anim"); });
@@ -208,7 +248,7 @@ function irA(v) {
   if (vista === "comunidad") { cargarFeed(); ownStories.enter(); }
   if (vista === "perfil" && perfil?.social) social.enter();
   if (vista === "configuracion") pintarConfiguracion();
-  hzRefrescar();
+  if (!guestAccount) hzRefrescar();
   if (vista === "lineas") cargarLineas();
   if (vista === "conviene") cargarConviene();
   if (vista === "guru" || vista === "duelo") cargarGuru();
@@ -226,7 +266,7 @@ function irA(v) {
     else cargarAvisos();
   }
   if (vista === "admin") cargarAdmin();
-  registrarUso(vista);
+  if (!guestAccount) registrarUso(vista);
   if (vista === "diseno") pintarDiseno();
   if (vista === "quiniela") cargarQuiniela();
   if (vista === "retos") cargarRetos();
@@ -268,6 +308,14 @@ async function pintarPerfilPagina() {
   const chip = $("pf-tj-eq"); chip.replaceChildren();
   if (eq && eq.nombre) { if (okUrl(eq.logo)) chip.append(imagen(eq.logo)); chip.append("Le va a " + eq.nombre); }
   else chip.append("Sin equipo favorito todavía");
+  if (guestAccount) {
+    miPerfilDatos=null;miPerfilUid=null;ponerCara($("pf-tj-av"),null,nombre);
+    $("pf-tj-portada").style.backgroundImage="";
+    $("nx-perfil-identidad").classList.remove("con-portada");
+    for (const id of ["pf-tj-frase","pf-tj-bio","pf-tj-cifras","pf-tj-actividad"]) $(id).hidden=true;
+    $("pf-tj-nota").textContent=perfil?.privado === false ? "Elegiste un perfil visible." : "Tu perfil es privado.";
+    return;
+  }
   let propio = null, detalle = null;
   try {
     const a = await cargarAvatares();
@@ -325,6 +373,9 @@ async function abrirMiPerfil({ editar = false } = {}) {
 }
 function pintarConfiguracion() {
   $("cf-privacidad").hidden = $("cf-bloqueados").hidden = !perfil?.social;
+  $("cf-editar").hidden=$("cf-cantidades").hidden=guestAccount;
+  $("v-configuracion").querySelector('a[href="#avisos"]').hidden=guestAccount;
+  void invitedBeta.config(guestAccount);
 }
 function pintarShell() {
   if (vista === "perfil" && token) pintarPerfilPagina();
@@ -5622,7 +5673,10 @@ function pintarMenuFavs() {
     cont.append(c);
   });
   $("grupo-favs").hidden = !favs.length;
-  document.querySelectorAll("#menu-items > .menu-item[data-v]").forEach(it => { it.hidden = (tema.ocultos || []).includes(it.dataset.v) || (it.id === "menu-admin" && !window.__dueno); });
+  document.querySelectorAll("#menu-items > .menu-item[data-v]").forEach(it => {
+    it.hidden=(tema.ocultos||[]).includes(it.dataset.v) || (it.id==="menu-admin" && !window.__dueno)
+      || (guestAccount && !guestCanOpen(it.dataset.v));
+  });
 }
 let estadiosDatos = null;
 async function cargarEstadios() {
@@ -5832,7 +5886,8 @@ async function pintarInicio() {
   const ahora = new Date(), hora = ahora.getHours();
   $("ini-dia").textContent = ahora.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
   $("ini-fecha").textContent = `${hora < 12 ? "Buenos días" : hora < 19 ? "Buenas tardes" : "Buenas noches"}${perfil && perfil.nombre ? ", " + perfil.nombre : ""}.`;
-  const orden = ordenInicio(), ocultas = orden.filter(key => hiddenCard(key, tema));
+  const orden = ordenInicio().filter(key=>!guestAccount || ["hoy","equipo","noticias","laboratorio"].includes(key));
+  const ocultas = orden.filter(key => hiddenCard(key, tema));
   pintarPortada(!ocultas.includes("noticias"));
   orden.forEach((k, i) => {
     if (!editandoInicio && ocultas.includes(k)) return;
@@ -6441,7 +6496,7 @@ $("salto-mis").onclick = () => $("mis-apuestas").scrollIntoView({ behavior: "smo
     try {
       const result = await webRequest("registro", { datos: {
         codigo: $("r-cod").value.trim(), nombre: $("r-nom").value.trim(),
-        usuario: $("r-user").value.trim(), pass: $("r-pass").value, v: TERM_V,
+        usuario: ($("nx-reg-email").disabled ? $("r-user") : $("nx-reg-email")).value.trim(), pass: $("r-pass").value, v: TERM_V,
       } });
       $("r-pass").value = "";
       if (result.aviso) {
@@ -7333,6 +7388,10 @@ cargar();
 bindBetaAccess(message => {
   salirLocal();
   mostrarLogin(message);
+}, next => {
+  guardarSesion(next);
+  history.replaceState(null,"","#inicio");
+  location.reload();
 }).then(() => {
   if (listo && vista === "normal") bitacora.enter();
   if (listo && vista === "comunidad") ownStories.enter();

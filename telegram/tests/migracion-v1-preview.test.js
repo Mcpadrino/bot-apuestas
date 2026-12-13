@@ -109,6 +109,25 @@ before(() => {
       assert.equal(data.p_datos.titular,undefined);
       return Response.json({ dispositivos:[],tipos:[] });
     }
+    if (fn === "nexo_progol_operacion") {
+      assert.equal(data.p_respaldo,proof);
+      assert.equal(data.p_accion,"guardar");
+      assert.deepEqual(data.p_datos,{juego:"progol",concurso:42,datos:{}});
+      return Response.json({cambios:1});
+    }
+    if (fn === "nexo_fase8_invitados") {
+      assert.equal(data.p_respaldo,proof);
+      if (data.p_accion==="perfil" && data.p_datos.token==="d".repeat(64)) return Response.json({invitado:true,nombre:"Invitada",privado:true});
+      if (data.p_accion==="administracion" && data.p_datos.token===token) return Response.json({invitaciones:[],cuentas:[]});
+      return Response.json(null);
+    }
+    if (fn === "nexo_beta_bitacora") {
+      assert.equal(data.p_respaldo,proof);
+      assert.equal(data.p_datos.token,"d".repeat(64));
+      assert.equal(data.p_datos.titular,undefined);
+      assert.equal(data.p_datos.usuario,undefined);
+      return Response.json(data.p_accion==="permiso" ? true : {registros:[],permisos:["leer"]});
+    }
     if (fn === "nexo_fase5_personal") {
       assert.equal(data.p_respaldo, proof);
       assert.equal(data.p_datos.token, token);
@@ -301,6 +320,50 @@ test("el Web Push propio solo acepta sesiones y trabajadores en el alias Beta au
     for (const [k,v] of Object.entries(saved)) {
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
+    }
+  }
+});
+
+test("las invitaciones separan identidades de Bitácora y el escritor Progol exige activación y clave", async () => {
+  const override={VERCEL_GIT_COMMIT_REF:BETA_BRANCH,VERCEL_BRANCH_URL:BETA_HOST,NEXO_V1_HOST:BETA_HOST,
+    NEXO_FASE8_INVITACIONES:"1",NEXO_JOB_KEY:"q".repeat(36)};
+  const saved=Object.fromEntries([...Object.keys(override),"NEXO_PROGOL_OPERATIVO","NEXO_FASE8_BITACORA",
+    "NEXO_FASE8_BITACORA_INVITADOS"].map(name=>[name,process.env[name]]));
+  Object.assign(process.env,override);
+  const account="__Host-nexo="+"d".repeat(64);
+  const call=(op,options={})=>request(web,{op,host:BETA_HOST,...options});
+  const progol=async (key,host=BETA_HOST) => {
+    const output={};
+    await automation({method:"POST",headers:{host,"x-nexo-job-key":key},
+      body:{op:"progol_guardar",datos:{juego:"progol",concurso:42,datos:{}}}},
+    {setHeader(){},status(value){output.status=value;return this;},json(value){output.body=value;}});
+    return output;
+  };
+  try {
+    assert.equal((await call("nexo_config")).body.beta_invitaciones,true);
+    assert.equal((await call("registro",{origin:"https://otro.example.test"})).status,403);
+    assert.equal((await call("perfil",{session:account})).body.capacidades_personales.includes("social_moderar"),false);
+    const start=events.length;
+    assert.deepEqual((await call("todas",{session:account})).body,{invitado:true,nombre:"Invitada"});
+    for (const op of ["movimientos","feed","perfil_ver","social_moderar","push_nexo","invitaciones","bitacora_personal"]) {
+      assert.equal((await call(op,{session:account,datos:{usuario:"owner-history",accion:"administracion"}})).status,403);
+    }
+    assert.ok(events.slice(start).every(([fn])=>["nexo_v1_identidad","nexo_fase8_invitados"].includes(fn)));
+    process.env.NEXO_FASE8_BITACORA="1";
+    process.env.NEXO_FASE8_BITACORA_INVITADOS="1";
+    assert.equal((await call("todas",{session:account})).body.bitacora,true);
+    const own=await call("bitacora_personal",{session:account,datos:{accion:"listar",archivado:false,titular:"otro"}});
+    assert.deepEqual(own.body,{registros:[],permisos:["leer"]});
+    assert.equal((await call("invitaciones",{datos:{accion:"administracion"}})).status,200);
+    assert.equal((await progol(override.NEXO_JOB_KEY)).status,503);
+    process.env.NEXO_PROGOL_OPERATIVO="1";
+    assert.equal((await progol("otra")).status,401);
+    assert.equal((await progol(override.NEXO_JOB_KEY,alias)).status,503);
+    assert.deepEqual(await progol(override.NEXO_JOB_KEY),{status:200,body:{cambios:1}});
+  } finally {
+    for (const [name,value] of Object.entries(saved)) {
+      if (value===undefined) delete process.env[name];
+      else process.env[name]=value;
     }
   }
 });
