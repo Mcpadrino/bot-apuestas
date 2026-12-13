@@ -327,6 +327,7 @@
         </div>
         <label for="nx-posts-texto" class="sr-only">Escribe tu publicación</label>
         <textarea id="nx-posts-texto" maxlength="1000" rows="2" placeholder="Comparte tu análisis del partido"></textarea>
+        <label id="nx-posts-foto-campo" hidden>Foto opcional<input id="nx-posts-foto" type="file" accept="image/*"></label>
         <label for="nx-posts-enlace" class="sr-only">Enlace</label>
         <input id="nx-posts-enlace" type="url" inputmode="url" maxlength="500" placeholder="Enlace (https://…)" autocomplete="off">
         <div class="cmp-barra">
@@ -765,6 +766,12 @@
         </select>
       </label>
       <label class="interruptor"><input type="checkbox" id="nx-bienvenida-privado" role="switch" checked><span>Perfil privado</span></label>
+      <fieldset id="nx-bienvenida-medios" hidden>
+        <legend>Imagen y biografía</legend>
+        <label>Biografía <textarea id="nx-bienvenida-bio" maxlength="140"></textarea></label>
+        <label>Avatar <input id="nx-bienvenida-avatar" type="file" accept="image/*"></label>
+        <label>Portada <input id="nx-bienvenida-portada" type="file" accept="image/*"></label>
+      </fieldset>
       <p class="hint" role="status" id="nx-bienvenida-estado"></p>
       <div class="reacciones"><button type="submit" class="primary">Guardar y continuar</button><button type="button" id="nx-bienvenida-cerrar">Cerrar</button></div>
     </form>
@@ -779,8 +786,10 @@
       </form>
       <p id="nx-invitaciones-estado" role="status"></p>
       <code id="nx-invitaciones-codigo" hidden></code>
+      <button type="button" id="nx-invitaciones-copiar" hidden>Copiar enlace de invitación</button>
       <h3>Invitaciones</h3><ul id="nx-invitaciones-lista"></ul>
       <h3>Cuentas invitadas</h3><ul id="nx-invitaciones-cuentas"></ul>
+      <h3>Registro administrativo</h3><ul id="nx-invitaciones-auditoria"></ul>
       <button type="button" id="nx-invitaciones-reportes" hidden>Gestionar reportes de Comunidad</button>
       <button type="button" id="nx-invitaciones-cerrar">Cerrar</button>
     </section>

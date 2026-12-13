@@ -1,7 +1,8 @@
 import { findMigrationSession, migrationCommunity, migrationRpc } from "../lib/migration-v1.js";
 import { webSession } from "../lib/beta-auth.js";
-import { backendEnabled, migrationMode } from "../lib/runtime.js";
-import { socialEnabled } from "../lib/social.js";
+import { backendEnabled, config, migrationMode } from "../lib/runtime.js";
+import { socialEnabled, socialId } from "../lib/social.js";
+import { guestSocialEnabled } from "../lib/invitados.js";
 
 const env = (key) => (process.env[key] || "").trim();
 
@@ -22,13 +23,27 @@ export default async function handler(req, res) {
   if (!backendEnabled(req)) return res.status(503).end();
   if (req.method !== "GET") return res.status(405).end();
 
+  const post=req.query?.post;
+  const legacyToken = /^Bearer ([a-f0-9]{64})$/i.exec(req.headers.authorization || "")?.[1];
+  const token = webSession(req, legacyToken);
+  if (post!=null) {
+    if (!socialId(post)) return res.status(400).end();
+    if (!token) return res.status(401).end();
+    if (config("NEXO_FASE8_SOCIAL_INVITADOS")!=="1" || !socialEnabled(req)) return res.status(404).end();
+    try {
+      if (!guestSocialEnabled(req) && !await findMigrationSession(token)) return res.status(404).end();
+      const jpeg=await migrationRpc("nexo_fase5_publicaciones","foto",{token,id:post});
+      if (typeof jpeg!=="string" || jpeg.length>240000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(jpeg)) return res.status(404).end();
+      res.setHeader("content-type","image/jpeg");
+      return res.status(200).send(Buffer.from(jpeg,"base64"));
+    } catch {return res.status(404).end();}
+  }
+
   const rawId = req.query?.id;
   if (typeof rawId !== "string" || !/^[1-9]\d*$/.test(rawId)) return res.status(400).end();
   const id = Number(rawId);
   if (!Number.isSafeInteger(id)) return res.status(400).end();
 
-  const legacyToken = /^Bearer ([a-f0-9]{64})$/i.exec(req.headers.authorization || "")?.[1];
-  const token = webSession(req, legacyToken);
   if (!token) return res.status(401).end();
 
   try {

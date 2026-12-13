@@ -58,7 +58,7 @@ export function mountReports(dialog, api) {
   };
 }
 
-export function mountSocial(root, { api, goProfile, report, invalidateFeed, setOwnLayout }) {
+export function mountSocial(root, { api, goProfile, report, invalidateFeed, setOwnLayout, showPhoto }) {
   const find = part => root.querySelector("#nx-social-" + part);
   const summary = find("resumen"), section = find("secciones"), mode = find("modo"), list = find("lista");
   const status = find("estado"), config = find("privacidad"), form = find("config"), search = find("busqueda");
@@ -107,6 +107,12 @@ export function mountSocial(root, { api, goProfile, report, invalidateFeed, setO
     const name = node("b", post.mio ? "Tú" : post.autor);
     card.append(name);
     if (post.texto) card.append(node("p", post.texto));
+    if (post.tiene_foto) {
+      const image=node("img","","nx-foto-publicacion");
+      image.alt="Foto adjunta a la publicación";
+      card.append(image);
+      showPhoto?.(image,post.id);
+    }
     if (post.enlace && /^https:\/\//.test(post.enlace)) {
       const link = node("a", "Abrir enlace", "ir");
       link.href = post.enlace;
@@ -230,7 +236,16 @@ export function mountSocial(root, { api, goProfile, report, invalidateFeed, setO
       find("descubrible").checked = perfil.descubrible;
     }
     const card = node("section", "", "msg");
-    if (!mio) card.append(node("h2", perfil.nombre));
+    if (!mio) {
+      for (const [kind,style] of [["portada","nx-foto-publicacion"],["foto","nx-avatar-social"]]) {
+        if (!perfil.puede_ver || !/^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(perfil[kind] || "")) continue;
+        const image=node("img","",style);
+        image.alt="";
+        image.src=perfil[kind];
+        card.append(image);
+      }
+      card.append(node("h2", perfil.nombre));
+    }
     card.append(node("b", "@" + perfil.alias), node("p", perfil.privado ? "Perfil privado" : "Perfil visible en Comunidad"));
     if (perfil.puede_ver && perfil.seguidores != null) {
       card.append(node("p", `${perfil.seguidores} seguidores · ${perfil.seguidos} seguidos`));

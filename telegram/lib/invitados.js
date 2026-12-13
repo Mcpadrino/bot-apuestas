@@ -7,11 +7,26 @@ import { socialId } from "./social.js";
 
 export const guestsEnabled = req => config("NEXO_FASE8_INVITACIONES") === "1"
   && config("VERCEL_GIT_COMMIT_REF") === BETA_BRANCH && migrationPreviewAuthorized(req);
+export const guestEnrollmentEnabled = req => guestsEnabled(req) && config("NEXO_FASE8_ALTAS_INVITADOS")==="1";
+const testRecipient = () => config("NEXO_FASE8_BUZON_PRUEBA").toLowerCase();
+export const guestTrialEnabled = req => guestsEnabled(req) && emailValid(testRecipient());
+export const guestMayEnroll = (req,email) => guestEnrollmentEnabled(req)
+  || (guestTrialEnabled(req) && typeof email==="string" && email.toLowerCase()===testRecipient());
+export const guestSocialEnabled = req => guestsEnabled(req) && config("NEXO_FASE8_SOCIAL_INVITADOS")==="1";
 export const guestIdentity = (action,data) => migrationRpc("nexo_fase8_invitados",action,data);
 
 const emailValid = value => typeof value === "string" && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 const welcomeFields = ["nombre","privado"];
 const personalCapabilities = ["perfil_texto","tema","fav"];
+
+async function publicSignupClosed() {
+  try {
+    const response=await fetch(config("SUPABASE_URL")+"/auth/v1/settings",{
+      headers:{apikey:config("NEXO_AUTH_KEY")},cache:"no-store",signal:AbortSignal.timeout(5000),
+    });
+    return response.ok && (await response.json()).disable_signup===true;
+  } catch {return false;}
+}
 
 export async function requestInvitation(res, data, admin) {
   const email = typeof data.usuario === "string" ? data.usuario.trim().toLowerCase() : "";
@@ -19,6 +34,7 @@ export async function requestInvitation(res, data, admin) {
   if (!emailValid(email) || !/^[A-F0-9]{32}$/.test(code) || data.v !== "2026-11-10") {
     return res.status(400).json({ error:"Revisa el correo, el código de invitación y los términos." });
   }
+  if (!await publicSignupClosed()) return res.status(503).json({ error:"Las invitaciones están en pausa. Contacta al administrador." });
   const response = { aviso:"Si la invitación es válida, recibirás un enlace para verificar el correo y elegir tu contraseña." };
   const intento = await guestIdentity("reservar", { email, codigo:code });
   if (!intento) return res.status(202).json(response);
@@ -32,13 +48,13 @@ export async function requestInvitation(res, data, admin) {
 }
 
 export async function guestAdmin(res, token, data) {
-  if (!["administracion","crear","revocar","suspender","reactivar"].includes(data?.accion)) {
+  if (!["administracion","crear","revocar","suspender","reactivar","cerrar_sesiones"].includes(data?.accion)) {
     return res.status(400).json({ error:"Acción administrativa inválida." });
   }
   const { accion, id, dias } = data;
   const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
   if ((accion === "crear" && (!emailValid(email) || !Number.isInteger(dias) || dias<1 || dias>7))
-    || (["revocar","suspender","reactivar"].includes(accion) && !socialId(id))) {
+    || (["revocar","suspender","reactivar","cerrar_sesiones"].includes(accion) && !socialId(id))) {
     return res.status(400).json({ error:"Revisa el correo, el estado y la vigencia." });
   }
   const result = await guestIdentity(accion,{ token,id,email,dias });
@@ -48,9 +64,12 @@ export async function guestAdmin(res, token, data) {
 }
 
 export async function guestOperation(res, op, data, token, profile) {
-  if (op === "todas") return res.status(200).json({invitado:true,nombre:profile.nombre,...(profile.bitacora ? {bitacora:true} : {})});
+  if (op === "todas") return res.status(200).json({invitado:true,nombre:profile.nombre,
+    ...(profile.bitacora ? {bitacora:true} : {}),...(profile.social ? {social:true} : {})});
   if (op === "perfil") return res.status(200).json({ ...profile,
-    capacidades_personales:personalCapabilities, experiencia_sincronizable:true });
+    ...(profile.social ? {publicaciones_permanentes:true} : {}),
+    capacidades_personales:[...personalCapabilities,...(profile.social ? ["avatar","portada"] : [])],
+    experiencia_sincronizable:true });
   if (op === "terminos") return res.status(200).json({v:"2026-11-10"});
   if (op === "yo") return res.status(200).json({dueno:false,solo_web:true});
   if (op === "sugerir") {

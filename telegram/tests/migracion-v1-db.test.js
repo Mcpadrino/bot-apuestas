@@ -692,6 +692,73 @@ async function verifyOperationalBeta(token,before) {
   await assert.rejects(betaJournal("listar",firstGuest),/no autorizada/);
   assert.equal(await get("select count(*)::int as value from privado.nexo_fase8_bitacora where id=$1",[record.id]),1);
   assert.deepEqual(await get("select public.nexo_fase8_bitacora('listar',$1,$2) as value",[JSON.stringify({token}),snapshotSha]),historical);
+  await verifyBetaPilot(guest,token,{before});
   assert.deepEqual(await preserved(),before);
 
+}
+
+async function verifyBetaPilot(guest,owner,{before}) {
+  for(const file of ["20261213162000_nexo_fase8_beta_administracion.sql","20261213163000_nexo_fase8_beta_social.sql"]) {
+    await db.exec(await readFile(new URL("fase8/migrations/"+file,root),"utf8"));
+  }
+  assert.deepEqual(await preserved(),before);
+  assert.equal(await get("select altas_sociales as value from privado.nexo_beta_piloto_control"),false);
+  await db.exec("update privado.nexo_beta_piloto_control set altas_sociales=true,altas_bitacora=true");
+  const users=[];
+  const social=(action,session,data={})=>get("select public.nexo_fase5_social($1,$2,$3) as value",
+    [action,JSON.stringify({...data,token:session}),snapshotSha]);
+  for (const name of ["piloto_ana","piloto_beto","piloto_celia"]) {
+    const id=randomUUID(), email=name+"@example.test";
+    const inv=await guest("crear",{email,dias:1,token:owner});
+    const intento=await guest("reservar",{email,codigo:inv.codigo});
+    await db.query("insert into auth.users(id,email,invited_at,email_confirmed_at) values($1,$2,now(),now())",[id,email]);
+    assert.equal(await guest("preparar",{id,intento}),true);
+    const session=(await guest("activar",{id})).token;
+    await guest("bienvenida",{token:session,valor:{nombre:name,privado:true}});
+    await social("social_perfil_guardar",session,{consulta:name,privado:name==="piloto_ana",descubrible:true});
+    const current=await social("social_perfil_leer",session);
+    assert.equal(current.permisos.includes("social_moderar"),false);
+    users.push({id,session,profile:current.perfil.id});
+  }
+  const [ana,beto,celia]=users;
+  await social("social_seguimiento",beto.session,{id:ana.profile,modo:"seguir"});
+  const photo="/9j/";
+  const postId=randomUUID();
+  await post("publicar_permanente",ana.session,{id:postId,texto:"Análisis de Ana",visibilidad:"comunidad",foto:photo});
+  assert.equal(await post("foto",beto.session,{id:postId}),null);
+  await social("social_responder",ana.session,{id:beto.profile,modo:"aceptar"});
+  assert.equal(await post("foto",beto.session,{id:postId}),photo);
+  assert.equal(await post("foto",celia.session,{id:postId}),null);
+  await social("social_guardado",beto.session,{id:postId,modo:"guardar"});
+  const search=await social("social_personas",celia.session,{modo:"buscar",consulta:"piloto"});
+  assert.deepEqual(search.lista.map(profile=>profile.alias),["piloto_ana","piloto_beto"]);
+  const commentId=randomUUID();
+  await comment("comentar",beto.session,{id:commentId,publicacion:postId,texto:"Comentario visible"});
+  await comment("comentar",ana.session,{id:randomUUID(),publicacion:postId,padre:commentId,texto:"Respuesta visible"});
+  assert.equal((await comment("comentarios_nexo",beto.session,{publicacion:postId})).lista[0].id,commentId);
+  assert.match((await inbox("bandeja",beto.session)).lista.map(n=>n.titulo).join(" "),/Respondieron a tu comentario/);
+  const interaction=(action,session,data={})=>get("select public.nexo_fase8_interacciones($1,$2,$3) as value",
+    [action,JSON.stringify({...data,token:session}),snapshotSha]);
+  const storyId=randomUUID();
+  await interaction("publicar",ana.session,{id:storyId,texto:"Historia temporal",visibilidad:"seguidores"});
+  assert.deepEqual((await interaction("historias",beto.session)).historias.map(s=>s.id),[storyId]);
+  assert.deepEqual((await interaction("historias",celia.session)).historias,[]);
+  await interaction("reaccionar",beto.session,{id:postId,activa:true});
+  assert.equal((await interaction("reacciones",ana.session,{ids:[postId]})).reacciones[postId].total,1);
+  await social("social_reporte",beto.session,{id:postId,tipo:"publicacion",motivo:"contenido",detalle:"Fixture"});
+  await assert.rejects(social("social_moderacion",beto.session,{modo:"pendiente"}),/no autorizada/);
+  const push=(action,session,data={})=>get("select public.nexo_fase8_push($1,$2,$3) as value",
+    [action,JSON.stringify({...data,token:session}),snapshotSha]);
+  await push("preferencias",celia.session,{tipos:["respuesta"],zona:"America/Mexico_City",desde:1320,hasta:420});
+  assert.deepEqual((await push("estado",celia.session)).tipos,["respuesta"]);
+  assert.notDeepEqual((await push("estado",ana.session)).tipos,["respuesta"]);
+  await social("social_bloqueo",ana.session,{id:beto.profile,modo:"bloquear"});
+  assert.equal(await post("foto",beto.session,{id:postId}),null);
+  await guest("cerrar_sesiones",{token:owner,id:celia.id});
+  assert.equal(await guest("perfil",{token:celia.session}),null);
+  assert.ok((await guest("administracion",{token:owner})).auditoria.some(event=>event.accion==="cerrar_sesiones"));
+  assert.equal(await get("select has_function_privilege('anon','public.nexo_fase5_publicaciones(text,jsonb,text)','EXECUTE') as value"),false);
+  await db.exec(await readFile(new URL('fase8/desactivar-red-invitados.sql',root),'utf8'));
+  await assert.rejects(social('social_perfil_leer',ana.session),/Sesión/);
+  assert.equal(await get('select count(*)::int as value from privado.nexo_fase5_publicaciones where id=$1',[postId]),1);
 }

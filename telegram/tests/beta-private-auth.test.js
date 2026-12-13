@@ -14,6 +14,7 @@ const sha="b".repeat(40);
 test("el contrato HTTP verifica el correo invitado y revoca las sesiones al recuperar la contraseña",async()=>{
   const env={VERCEL:"1",VERCEL_ENV:"preview",VERCEL_GIT_COMMIT_REF:BETA_BRANCH,VERCEL_GIT_COMMIT_SHA:sha,VERCEL_BRANCH_URL:BETA_HOST,
     NEXO_V1_PREVIEW:"1",NEXO_V1_HOST:BETA_HOST,NEXO_V1_COMMIT:sha,NEXO_V1_BACKUP_SHA:proof,NEXO_FASE8_INVITACIONES:"1",
+    NEXO_FASE8_ALTAS_INVITADOS:"1",NEXO_FASE8_BUZON_PRUEBA:"",
     SUPABASE_URL:"https://"+BITACORA_V1_REF+".supabase.co",SUPABASE_KEY:"legacy_fixture",NEXO_V1_SERVICE_KEY:secret,
     NEXO_AUTH_KEY:"public_fixture",BOT_CLAVE:"bot_fixture"};
   const oldEnv=Object.fromEntries(Object.keys(env).map(k=>[k,process.env[k]]));
@@ -24,13 +25,15 @@ test("el contrato HTTP verifica el correo invitado y revoca las sesiones al recu
   const jwt=encode({alg:"HS256"})+"."+encode({sub:id,exp:Math.floor(Date.now()/1000)+3600})+".fixture";
   const signed={user:person,access_token:jwt,refresh_token:"fixture",expires_in:3600,token_type:"bearer"};
   let active=false, admitted=false, appointments=0, recovered=0, failMail=false, prepared=false;
-  let password="invited-fixture-password";
+  let publicSignupOpen=false, password="invited-fixture-password";
   globalThis.fetch=async(input,opts={})=>{
     const target=new URL(input);
     assert.equal(target.origin,env.SUPABASE_URL);
     const data=opts.body ? JSON.parse(opts.body) : {};
     const headers=new Headers(opts.headers);
     switch(target.pathname) {
+      case "/auth/v1/settings":
+        return Response.json({disable_signup:!publicSignupOpen});
       case "/auth/v1/invite":
         assert.equal(headers.get("apikey"),secret);
         assert.equal(data.email,email);
@@ -96,6 +99,14 @@ test("el contrato HTTP verifica el correo invitado y revoca las sesiones al recu
   }
   try {
     const data={codigo:"C".repeat(32),usuario:email,v:"2026-11-10"};
+    process.env.NEXO_FASE8_ALTAS_INVITADOS="0";
+    assert.equal((await request("registro",data)).status,403);
+    process.env.NEXO_FASE8_BUZON_PRUEBA=email;
+    assert.equal((await request("registro",{...data,usuario:"otra@example.test"})).status,403);
+    publicSignupOpen=true;
+    assert.equal((await request("registro",data)).status,503);
+    assert.equal(appointments,0);
+    publicSignupOpen=false;
     const invalid=await request("registro",{...data,codigo:"B".repeat(32)});
     assert.equal(invalid.status,202);
     assert.equal(appointments,0);

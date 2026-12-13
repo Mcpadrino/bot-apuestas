@@ -24,6 +24,7 @@ const social = mountSocial($("nx-social"), {
   goProfile: () => irA("perfil"),
   report: socialReports.open,
   invalidateFeed: () => permanentPosts.reset(),
+  showPhoto: (element,id) => showPostImage(element,id,token,{ lazy:true, permanent:true }),
   setOwnLayout(own) {
     // perfil propio: portada, edición y configuración; perfil ajeno: solo lo que muestra el módulo social
     $("nx-perfil-identidad").hidden = !own;
@@ -33,6 +34,8 @@ const social = mountSocial($("nx-social"), {
 });
 const permanentPosts = mountPermanentPosts($("publicaciones-nexo"), api, {
   onPublished: () => cerrarHoja(false),
+  preparePhoto: comprimir,
+  showPhoto: (element,id) => showPostImage(element,id,token,{ lazy:true, permanent:true }),
   openProfile: social.person,
   report: socialReports.open,
 });
@@ -89,7 +92,9 @@ let token = sessionToken();
 let sesionGeneracion = 0;
 let guestAccount=false;
 let guestJournal=false;
-const guestCanOpen = view => invitedRoutes.has(view) || (guestJournal && ["resultados","normal"].includes(view));
+let guestCommunity=false;
+const guestCanOpen = view => invitedRoutes.has(view) || (guestJournal && ["resultados","normal"].includes(view))
+  || (guestCommunity && ["comunidad","avisos"].includes(view));
 resetPostImages(token);
 
 function guardarSesion(next) {
@@ -117,6 +122,8 @@ function estado(msg) { const s = $("status"); s.textContent = msg || ""; s.hidde
 function mostrarLogin(msg) {
   guestAccount=false;
   guestJournal=false;
+  guestCommunity=false;
+  $("nx-feed-historico-titulo").hidden=$("feed").hidden=$("pub").hidden=false;
   $("normal-historico").hidden=false;
   $("bp-nota-historica").hidden=false;
   invitedBeta.reset();
@@ -165,6 +172,8 @@ async function cargar() {
     if (r.invitado) {
       guestAccount=true;
       guestJournal=r.bitacora===true;
+      guestCommunity=r.social===true;
+      $("nx-feed-historico-titulo").hidden=$("feed").hidden=$("pub").hidden=true;
       $("normal-historico").hidden=true;
       $("bp-nota-historica").hidden=true;
       apuestas=[];
@@ -263,7 +272,7 @@ function irA(v) {
   if (vista === "opiniones") cargarOpiniones();
   if (vista === "avisos") {
     if (document.documentElement.dataset.pushNexo === "1") pushCenter.enter();
-    else cargarAvisos();
+    else if (!guestAccount) cargarAvisos();
   }
   if (vista === "admin") cargarAdmin();
   if (!guestAccount) registrarUso(vista);
@@ -309,9 +318,11 @@ async function pintarPerfilPagina() {
   if (eq && eq.nombre) { if (okUrl(eq.logo)) chip.append(imagen(eq.logo)); chip.append("Le va a " + eq.nombre); }
   else chip.append("Sin equipo favorito todavía");
   if (guestAccount) {
-    miPerfilDatos=null;miPerfilUid=null;ponerCara($("pf-tj-av"),null,nombre);
-    $("pf-tj-portada").style.backgroundImage="";
-    $("nx-perfil-identidad").classList.remove("con-portada");
+    const personal = perfil?.perfil_social;
+    miPerfilDatos=null;miPerfilUid=null;ponerCara($("pf-tj-av"),personal,nombre);
+    const portada = /^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(personal?.portada || "") ? personal.portada : "";
+    $("pf-tj-portada").style.backgroundImage=portada ? `url("${portada}")` : "";
+    $("nx-perfil-identidad").classList.toggle("con-portada",Boolean(portada));
     for (const id of ["pf-tj-frase","pf-tj-bio","pf-tj-cifras","pf-tj-actividad"]) $(id).hidden=true;
     $("pf-tj-nota").textContent=perfil?.privado === false ? "Elegiste un perfil visible." : "Tu perfil es privado.";
     return;
@@ -374,7 +385,7 @@ async function abrirMiPerfil({ editar = false } = {}) {
 function pintarConfiguracion() {
   $("cf-privacidad").hidden = $("cf-bloqueados").hidden = !perfil?.social;
   $("cf-editar").hidden=$("cf-cantidades").hidden=guestAccount;
-  $("v-configuracion").querySelector('a[href="#avisos"]').hidden=guestAccount;
+  $("v-configuracion").querySelector('a[href="#avisos"]').hidden=guestAccount && !guestCommunity;
   void invitedBeta.config(guestAccount);
 }
 function pintarShell() {
@@ -992,6 +1003,7 @@ const quedan = t => { const h = Math.max(0, Math.round((t - Date.now()) / 360000
 async function cargarFeed() {
   if (!token) return;
   if (perfil?.publicaciones_permanentes) permanentPosts.open();
+  if (guestAccount) return;
   await cargarAvatares();
   try { pintarFeed(await api("feed")); }
   catch (e) { if (e.auth) mostrarLogin(e.message); else estado(e.message || "No se pudo cargar la comunidad."); }
@@ -2485,7 +2497,7 @@ const pubFlotante = $("pub-flotante");
 let hojaActiva = null;
 const pubVacio = () => !$("p-texto").value.trim() && !$("p-link").value.trim() && !fotoData;
 function compositorActivo() {
-  if (document.documentElement.dataset.consultaV1 === "1") return pubPermanente.hidden ? null : pubPermanente;
+  if (guestAccount || document.documentElement.dataset.consultaV1 === "1") return pubPermanente.hidden ? null : pubPermanente;
   return pubForm;
 }
 function actualizarPublicarFlotante() {
@@ -2586,7 +2598,6 @@ async function cargarPerfil() {
     const revisionVisual = revisionExperiencia;
     const actual = await api("perfil");
     if (generacion !== sesionGeneracion) return;
-    const socialPreviouslyEnabled = perfil?.social;
     perfil = actual;
     permanentPosts.configure(Boolean(perfil?.social));
     $("nx-social-buscar-comunidad").hidden = !perfil?.social;
@@ -7396,4 +7407,5 @@ bindBetaAccess(message => {
   if (listo && vista === "normal") bitacora.enter();
   if (listo && vista === "comunidad") ownStories.enter();
   if (listo && vista === "avisos") pushCenter.enter();
+  if (listo && vista === "configuracion") pintarConfiguracion();
 }).catch(() => {});

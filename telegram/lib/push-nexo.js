@@ -48,10 +48,13 @@ function dataFor(body) {
   return null;
 }
 
-export async function nexoPushOperation(req, res, body, token) {
+export async function nexoPushOperation(req, res, body, token, {guest=false}={}) {
   if (!nexoPushEnabled(req)) return res.status(409).json({ error:"Web Push aún no está habilitado." });
   const data = dataFor(body);
   if (!data) return res.status(400).json({ error:"Revisa el dispositivo y las preferencias." });
+  if (guest && data.tipos?.some(type=>!pushTypes.includes(type))) {
+    return res.status(400).json({ error:"Solo puedes seleccionar avisos sociales." });
+  }
   if (["prueba","programar"].includes(body.accion) && !workerConfigured()) return res.status(409).json({ error:"El envío de pruebas aún no está habilitado." });
   try {
     if (body.accion === "diagnostico" || body.accion === "programar") {
@@ -68,7 +71,7 @@ export async function nexoPushOperation(req, res, body, token) {
       waitUntil(delay(untilDue).then(() => processQueue("prueba", { prueba:diagnostic.id })).catch(reportDeferredRetry));
       return res.status(202).json(diagnostic);
     }
-    const enhanced = eventProducersEnabled() && ["estado","preferencias","destino"].includes(body.accion);
+    const enhanced = !guest && eventProducersEnabled() && ["estado","preferencias","destino"].includes(body.accion);
     const result = await migrationRpc(enhanced ? "nexo_fase8_push_eventos_usuario" : "nexo_fase8_push",body.accion,{ ...data, token });
     if (!result) return res.status(404).json({ error:"El dispositivo o aviso ya no está disponible." });
     if (result.limite) return res.status(429).json({ error:"Hay demasiados dispositivos o pruebas recientes." });
