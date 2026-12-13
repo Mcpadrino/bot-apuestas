@@ -1,6 +1,6 @@
 // Service worker mínimo: permite instalar la app. Guarda solo la página e íconos para que abra
 // rápido; los datos (/api) siempre van a internet para que nunca veas apuestas viejas.
-const CACHE = "nexo-shell-19";
+const CACHE = "nexo-shell-20";
 const PRUEBAS_PUSH = "nexo-push-pruebas";
 const CLAVE_PRUEBA = "/__nexo_push_prueba";
 const pruebaValida = value => typeof value === "string" && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);

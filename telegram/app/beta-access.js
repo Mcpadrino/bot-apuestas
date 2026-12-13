@@ -1,14 +1,29 @@
 import { webRequest } from "./api.js";
 
+const modes=new Set(["confirmar","restablecer","activar-invitado"]);
+const callbackKeys=["access_token","refresh_token","provider_token","provider_refresh_token","token_type",
+  "expires_in","expires_at","code","token_hash","error","error_code","error_description"];
+
+export function consumeAuthLink(location, history) {
+  const fragment=new URLSearchParams(location.hash.slice(1));
+  const query=new URLSearchParams(location.search);
+  const flow=fragment.get("auth");
+  const emailCode=fragment.get("codigo");
+  const invitation=fragment.get("invita");
+  const standard=callbackKeys.some(key=>query.has(key) || fragment.has(key));
+  if (standard || modes.has(flow) || invitation!==null) {
+    for (const key of [...callbackKeys,"type","auth","codigo"]) query.delete(key);
+    const search=query.toString();
+    history.replaceState(null,"",location.pathname+(search ? "?"+search : ""));
+  }
+  return {flow:!standard && modes.has(flow) ? flow : null,
+    emailCode:!standard && /^[a-zA-Z0-9_-]{32,256}$/.test(emailCode || "") ? emailCode : null,
+    invitation:standard ? null : invitation,standard};
+}
+
 export async function bindBetaAccess(onChanged, onInvited) {
   const byId = (id) => document.getElementById(id);
-  const link = new URLSearchParams(location.hash.slice(1));
-  const flow = link.get("auth");
-  const emailCode = link.get("codigo");
-  const invitation = link.get("invita");
-  if (["confirmar","restablecer","activar-invitado"].includes(flow) || invitation) {
-    history.replaceState(null, "", location.pathname + location.search);
-  }
+  const {flow,emailCode,invitation,standard}=consumeAuthLink(location,history);
 
   let status;
   try { status = await webRequest("nexo_config"); }
@@ -126,4 +141,8 @@ export async function bindBetaAccess(onChanged, onInvited) {
   });
   if (status.disponible && emailCode && ["confirmar", "restablecer"].includes(flow)) open(flow);
   if (status.disponible && status.beta_invitaciones && emailCode && flow === "activar-invitado") open(flow);
+  if (status.disponible && (standard || (flow && !emailCode))) {
+    open("recuperar");
+    message.textContent="Este enlace ya no abre el alta directamente. Solicita una recuperación de contraseña. Si tu invitación venció, pide una nueva.";
+  }
 }
