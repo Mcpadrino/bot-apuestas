@@ -10,6 +10,8 @@ El catálogo privado centraliza el rol y las capacidades. El servidor obtiene el
 
 Se mantiene la cookie `__Host-nexo`, HttpOnly, Secure y SameSite=Strict, la comprobación de origen y la huella de sesión revocable. El objetivo es un solo almacén de sesión. Reautenticar al cambiar de almacén evita copiar tokens viejos. Activación transaccional valida invitación, identidad verificada y cupo, y asigna ordinarios en la misma operación. Las RPC de servicio mantienen control de actor y titular.
 
+El [diagnóstico de paridad](../../supabase/consolidacion/diagnostico-identidad.sql) coteja UUID compartidos, concesiones sin titular, cuentas suspendidas, roles elevados inesperados en invitaciones y firmas de las RPC heredadas. Su salida es agregada. Se ejecuta primero en modo de solo lectura y sirve de referencia para comparar el futuro catálogo central con los permisos efectivos de origen.
+
 ## Secuencia de integración
 
 1. Estabilizar correo y sesión. La corrección de reanudación se apoya temporalmente en las invitaciones actuales.

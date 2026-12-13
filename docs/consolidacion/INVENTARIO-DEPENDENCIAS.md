@@ -30,6 +30,8 @@ Base revisada `nexo/beta@654a539`. Auditoría de origen [94801e1](https://github
 
 Basado en el catálogo y el [inventario de cortes previos](../PLAN-CORTE-AUTOMATIZACIONES.md). El éxito de pg_cron no prueba la respuesta HTTP ni la escritura. Antes de cada sustitución deben verse el resultado del trabajador y su efecto en la base.
 
+En resultados, la función `propuestas` separa el cálculo de los envíos y cambios de estado. Se contrastó con el escritor de Beta en modo de prueba y con destinos simulados, incluyendo propuesta repetida y pago anticipado. El siguiente paso es pasar entradas de un origen autenticado de Nexo y cotejar los cambios por evento en una base restaurada antes de tocar los dos Cron.
+
 ## Límite de revocación
 
 Las RPC a inventariar por consumidor son `web`, `admin`, `bot`, `comunidad`, `mas`, `guru`, `jugar`, `melate`, `notif`, `opinion`, `perfiles`, `resultados`, `senal`, `terminos`, `torneo`, `extras` y `conviene`. Para cada firma, registrar el rol de la cabecera REST, la operación interna y el origen: Beta, producción, workflow o Cron. Verificar en el ensayo el acceso desde el servidor dedicado, la denegación desde anon y el acceso a datos del titular. Un resultado correcto en Beta por sí solo no valida resultados, Melate ni los jobs del bot. Las revocaciones quedan pendientes de esas pruebas y autorización.
