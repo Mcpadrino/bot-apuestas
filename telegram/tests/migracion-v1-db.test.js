@@ -399,6 +399,42 @@ test("consulta aditiva conserva registros y permisos, vincula una identidad y re
   assert.equal(event.tipo,"comentario");
   await worker("confirma",{...event,estado:"expirado"});
   assert.deepEqual((await push("estado",token)).dispositivos,[]);
+  await db.exec(await readFile(new URL("fase8/migrations/20261213061000_nexo_fase8_push_diagnostico.sql",root),"utf8"));
+  await push("alta",token,device);
+  await db.query("update privado.nexo_fase8_push_cuentas set prueba_programada=null where titular=$1",[account]);
+  const huella = await get("select encode(extensions.digest($1,'sha256'),'hex') as value",
+    [device.endpoint+"\n"+device.p256dh+"\n"+device.auth]);
+  const diagnostics = (action, session, params) => get(
+    "select public.nexo_fase8_push_diagnostico($1,$2,$3) as value",[action,JSON.stringify({token:session,id:device.id,...params}),snapshotSha]);
+  const past = await diagnostics("estado",token,{huella});
+  assert.equal(past.coincide,true);
+  assert.equal(past.prueba.estado,"procesada_sin_respuesta");
+  assert.equal((await diagnostics("estado",otherToken,{huella})).prueba,null);
+  assert.deepEqual(await diagnostics("programar",otherToken,{huella,demora:0}),{sin_suscripcion:true});
+  assert.deepEqual(await diagnostics("programar",token,{huella:"0".repeat(64),demora:30}),{sin_suscripcion:true});
+  const scheduled = await diagnostics("programar",token,{huella,demora:30});
+  const pending = await diagnostics("estado",token,{huella});
+  assert.equal((Date.parse(scheduled.programada)-Date.parse(pending.prueba.creada))/1000,30);
+  assert.equal(pending.prueba.estado,"programada");
+  assert.deepEqual(await worker("prueba",{prueba:scheduled.id}),[]);
+  await db.query("update privado.nexo_fase8_push_cola set siguiente=now() where llave=$1",["prueba:"+scheduled.id]);
+  const [scheduledItem] = await worker("prueba",{prueba:scheduled.id});
+  assert.equal((await diagnostics("estado",token,{huella})).prueba.estado,"procesando");
+  assert.deepEqual(await worker("prueba",{prueba:scheduled.id}),[]);
+  await worker("confirma",{...scheduledItem,estado:"enviado",http:201});
+  const accepted = (await diagnostics("estado",token,{huella})).prueba;
+  assert.equal(accepted.estado,"aceptada");
+  assert.equal(accepted.http,201);
+  assert.ok(accepted.intento);
+  await db.query("update privado.nexo_fase8_push_cuentas set prueba_programada=null where titular=$1",[account]);
+  const immediate = await diagnostics("programar",token,{huella,demora:0});
+  const [immediateItem] = await worker("prueba",{prueba:immediate.id});
+  await worker("confirma",{...immediateItem,estado:"expirado",http:410});
+  const expired = await diagnostics("estado",token,{huella});
+  assert.equal(expired.suscrito,false);
+  assert.equal(expired.prueba.estado,"expirada");
+  assert.equal(expired.prueba.http,410);
+  assert.equal(await get("select has_function_privilege('authenticated','public.nexo_fase8_push_diagnostico(text,jsonb,text)','EXECUTE') as value"),false);
   await db.exec(await readFile(new URL("fase8/desactivar-push.sql",root),"utf8"));
   await assert.rejects(push("estado",token),/no autorizado/);
 
