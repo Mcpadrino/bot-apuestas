@@ -12,6 +12,7 @@ const sha = "a".repeat(40);
 const proof = "b".repeat(64);
 const alias = "nexo-approved-fixture.vercel.app";
 const token = "c".repeat(64);
+const photoPost = "e6af6d90-422d-4453-bddd-1c951d526b55";
 const cookie = "__Host-nexo=" + token;
 const source = "https://" + BITACORA_V1_REF + ".supabase.co";
 const events = [];
@@ -63,6 +64,7 @@ before(() => {
       assert.equal(data.p_datos.token, token);
       assert.equal(data.p_datos.usuario, undefined);
       assert.equal(data.p_datos.auth_id, undefined);
+      if (data.p_accion === "foto") return Response.json(data.p_datos.id === photoPost ? "/9j/" : null);
       if (data.p_accion === "publicaciones_nexo") return Response.json({ lista:[], siguiente:null, permisos:[] });
       if (data.p_accion === "publicar_permanente") {
         assert.equal(data.p_datos.enlace, "https://example.test/nota");
@@ -186,6 +188,15 @@ test("Nexo Social exige flags aprobados y limita las rutas históricas al propie
     assert.deepEqual((await request(web, { op:"feed" })).body,[{mio:true}]);
     assert.equal((await request(web, { op:"perfil_ver", datos:{ uid:"other" } })).status,404);
     assert.equal((await request(img, { query:{ id:"1" } })).status,404);
+    assert.notEqual(process.env.NEXO_FASE8_SOCIAL_INVITADOS,"1");
+    const picture=await request(img,{query:{post:photoPost}});
+    assert.equal(picture.status,200);
+    assert.equal(picture.headers["cache-control"],"private, no-store");
+    assert.equal(picture.headers["content-type"],"image/jpeg");
+    assert.equal((await request(img,{query:{post:photoPost},session:"__Host-nexo="+"d".repeat(64)})).status,404);
+    assert.equal((await request(img,{query:{post:photoPost},session:""})).status,401);
+    assert.equal((await request(img,{query:{post:photoPost},host:"otro.vercel.app"})).status,503);
+    assert.equal((await request(img,{query:{post:"986dd7e3-c435-4644-8338-e96b5d6d0b70"}})).status,404);
     process.env.NEXO_FASE5_AVISOS = "1";
     assert.equal((await request(web, { op:"bandeja_leer", datos:{ id:"social:" + id } })).status,200);
     assert.equal((await request(web, { op:"bandeja_leer", datos:{ id:"social:no" } })).status,400);

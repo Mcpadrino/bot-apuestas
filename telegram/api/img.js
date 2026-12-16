@@ -1,6 +1,6 @@
 import { findMigrationSession, migrationCommunity, migrationRpc } from "../lib/migration-v1.js";
 import { webSession } from "../lib/beta-auth.js";
-import { backendEnabled, config, migrationMode } from "../lib/runtime.js";
+import { backendEnabled, migrationMode } from "../lib/runtime.js";
 import { socialEnabled, socialId } from "../lib/social.js";
 import { guestSocialEnabled } from "../lib/invitados.js";
 
@@ -29,7 +29,7 @@ export default async function handler(req, res) {
   if (post!=null) {
     if (!socialId(post)) return res.status(400).end();
     if (!token) return res.status(401).end();
-    if (config("NEXO_FASE8_SOCIAL_INVITADOS")!=="1" || !socialEnabled(req)) return res.status(404).end();
+    if (!socialEnabled(req)) return res.status(404).end();
     try {
       if (!guestSocialEnabled(req) && !await findMigrationSession(token)) return res.status(404).end();
       const jpeg=await migrationRpc("nexo_fase5_publicaciones","foto",{token,id:post});
