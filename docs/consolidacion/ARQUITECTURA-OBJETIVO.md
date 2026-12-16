@@ -10,6 +10,17 @@ El catálogo privado centraliza el rol y las capacidades. El servidor obtiene el
 
 Se mantiene la cookie `__Host-nexo`, HttpOnly, Secure y SameSite=Strict, la comprobación de origen y la huella de sesión revocable. El objetivo es un solo almacén de sesión. Reautenticar al cambiar de almacén evita copiar tokens viejos. Activación transaccional valida invitación, identidad verificada y cupo, y asigna ordinarios en la misma operación. Las RPC de servicio mantienen control de actor y titular.
 
+El [diagnóstico de paridad](../../supabase/consolidacion/diagnostico-identidad.sql) coteja UUID compartidos, concesiones sin titular, cuentas suspendidas, roles elevados inesperados en invitaciones y firmas de las RPC heredadas. Su salida es agregada. Se ejecuta primero en modo de solo lectura y sirve de referencia para comparar el futuro catálogo central con los permisos efectivos de origen.
+
+El [catálogo propuesto](../../supabase/consolidacion/catalogo-roles.sql) define el conjunto ordinario de Miembro y añade solo las capacidades específicas de Moderador, Administrador y Propietario. El ensayo compara la lista completa con las tres altas automáticas ficticias y detecta diferencias de permisos por capacidad. La asignación real sigue siendo responsabilidad de la activación transaccional. La instalación del catálogo como fuente única requiere comprobar cómo se traducen las excepciones del propietario y el vínculo histórico.
+
+## Orden de simplificación de la configuración
+
+1. Mantener las guardas actuales por host, rama, SHA y proyecto durante el piloto. Mantener la autorización en el servidor.
+2. Consolidar las capacidades según el rol y comprobar paridad antes de dejar de consultar las tablas por fase. Asegurar que una suspensión invalida tanto la sesión como las mutaciones pendientes.
+3. Cortar la emisión al almacén de sesiones único y requerir reautenticación. En el periodo de observación se miden las entradas por ruta antigua y se conserva el mecanismo de reversión del emisor.
+4. Retirar primero las banderas de fase cuyo efecto se haya trasladado a la política de capacidades. Conservar banderas de producto para altas, Comunidad y avisos mientras requieran corte selectivo. Las credenciales, la autorización del destino y la comprobación de visibilidad conservan su alcance.
+
 ## Secuencia de integración
 
 1. Estabilizar correo y sesión. La corrección de reanudación se apoya temporalmente en las invitaciones actuales.
