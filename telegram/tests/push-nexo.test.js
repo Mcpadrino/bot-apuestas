@@ -1,12 +1,26 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deliverPush, notificationPayload } from "../lib/push-nexo.js";
+import { deliverPush, drainBatch, notificationPayload } from "../lib/push-nexo.js";
 import { favoriteTeamEvents } from "../lib/push-eventos.js";
 
 const id = "708b8da9-0537-4539-a72d-5e8bdb303be3";
 const item = { tipo:"comentario", aviso:id, llave:"social:"+id, texto:"Contenido privado", monto:"$850",
   endpoint:"https://fcm.googleapis.com/fcm/send/fixture", p256dh:Buffer.concat([Buffer.from([4]),Buffer.alloc(64)]).toString("base64url"),
   auth:Buffer.alloc(16).toString("base64url") };
+
+test("un fallo de confirmación no abandona el lote ni repite entregas en la misma ejecución",async()=>{
+  const batch=Array.from({length:12},(_,despacho)=>({...item,despacho}));
+  const delivered=[], confirmed=[];
+  await assert.rejects(drainBatch(batch,async entry=>{
+    delivered.push(entry.despacho);
+    return {estado:"enviado",http:201};
+  },async receipt=>{
+    if (receipt.despacho===1) throw new Error("sin conexión");
+    confirmed.push(receipt.despacho);
+  }),/sin confirmar/);
+  assert.deepEqual(delivered,batch.map(entry=>entry.despacho));
+  assert.deepEqual(confirmed,delivered.filter(n=>n!==1));
+});
 
 test("Push transmite aviso genérico y abre el destino autorizado sin incluir valores privados", async () => {
   assert.equal(notificationPayload(item).u,"/?push="+id+"#inicio");

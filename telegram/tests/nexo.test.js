@@ -281,10 +281,15 @@ test("flujo móvil: acceso, portada, publicación, historia, perfil, registro y 
 
   await click('[data-v2="perfil"]');
   await click("#pf-config-abrir");
+  const secondTab = await context.newPage();
+  await secondTab.goto(url+"/#inicio");
+  await secondTab.locator("#v-inicio").waitFor({state:"visible"});
   const revoked = page.waitForResponse(r => r.url().endsWith("/api/web") && r.request().postDataJSON().op === "salir");
   await click("#perfil-salir");
   await revoked;
   await visible("#v-login");
+  await secondTab.locator("#v-login").waitFor({state:"visible"});
+  assert.equal(await secondTab.locator("#v-inicio").isHidden(),true);
   assert.equal(await page.evaluate(() => localStorage.getItem("bitacora-token")), null);
   assert.deepEqual(errors, []);
   await context.close();
