@@ -414,6 +414,7 @@ button.nx-score:hover { background: color-mix(in srgb, var(--fg) 3%, transparent
 .msg.mio { box-shadow: inset 3px 0 0 var(--accent); }
 .msg img { border-radius: var(--lq-r-contenido); }
 .reacciones button { border: 0; background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.reacciones button.primary { background: var(--accent); color: var(--accent-ink); }
 .msg a.ir { border: 0; background: color-mix(in srgb, var(--fg) 6%, transparent); }
 #nx-posts-modo, #nx-social-secciones select { min-height: 42px; padding: 0 36px 0 16px; border-radius: var(--lq-r-control); --lq-desenfoque: var(--lq-blur-1); color: var(--fg); }
 
@@ -939,7 +940,27 @@ body:has(#v-login:not([hidden])) .nx-top { position: relative; }
 #v-login:has(.acc-panel :focus) .acc-hero { min-height: 0; padding-top: calc(var(--top-h) + env(safe-area-inset-top, 0px) + 6px); padding-bottom: 6px; }
 #v-login:has(.acc-panel :focus) .acc-hero .acc-titulo { font-size: clamp(1.8rem, 8vw, 2.4rem); }
 #v-login:has(.acc-panel :focus) .acc-hero .acc-kicker, #v-login:has(.acc-panel :focus) .acc-hero .acc-txt { display: none; }
-#nexo-auth-dialog, #nx-bienvenida {
+/* Los formularios largos siguen el flujo normal. Solo el compositor usa el anclaje. */
+#np-preferencias, #bp-form, #nx-social-config, #nx-social-busqueda {
+  position: static;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+  padding: clamp(.75rem, 3vw, 1rem);
+  margin-block-start: .75rem;
+}
+#np-panel :is(button, summary), #np-preferencias input:not([type=checkbox]) { min-block-size: 44px; }
+#np-panel :is(p,button,label,summary,b) { overflow-wrap: anywhere; white-space: normal; }
+#np-panel :is(button,input,label) { max-inline-size: 100%; min-inline-size: 0; }
+#np-panel .reacciones { flex-wrap: wrap; gap: .5rem; }
+#np-panel .reacciones > button { flex: 1 1 auto; }
+#np-panel :is(.hint, .reacciones):empty { display: none; }
+#nx-invitaciones :is(li, code, h2), #np-destino p { overflow-wrap: anywhere; }
+#nx-invitaciones-form { grid-template-columns: minmax(0,1fr); }
+#nx-invitaciones button, #nexo-config-reintentar { min-block-size: 44px; white-space: normal; }
+#nexo-auth-dialog, #nx-bienvenida, #nx-invitaciones, #np-destino {
+  max-inline-size: calc(100vw - 2rem);
+  scroll-padding-block: 1rem;
+  overscroll-behavior: contain;
   padding: clamp(1rem, 5vw, 1.5rem);
   max-block-size: calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   overflow: auto;

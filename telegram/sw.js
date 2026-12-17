@@ -1,6 +1,6 @@
 // Service worker mínimo: permite instalar la app. Guarda solo la página e íconos para que abra
 // rápido; los datos (/api) siempre van a internet para que nunca veas apuestas viejas.
-const CACHE = "nexo-shell-21";
+const CACHE = "nexo-shell-22";
 const PRUEBAS_PUSH = "nexo-push-pruebas";
 const CLAVE_PRUEBA = "/__nexo_push_prueba";
 const pruebaValida = value => typeof value === "string" && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
@@ -48,17 +48,21 @@ self.addEventListener("message", event => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   // 📤 "Compartir" desde otra app (Draftea, Caliente, galería…): guardamos la captura y el link y abrimos la app
-  if (e.request.method === "POST" && url.pathname === "/compartir") {
+  if (e.request.method === "POST" && url.origin === self.location.origin && url.pathname === "/compartir") {
     e.respondWith((async () => {
       try {
         const fd = await e.request.formData(), imgs = fd.getAll("imagen").filter((f) => f && f.size).slice(0, 20);
         const texto = ["title", "text", "url"].map((k) => fd.get(k)).filter(Boolean).join(" ").slice(0, 2000);
+        await caches.delete("compartido");
         const c = await caches.open("compartido");
-        await c.put("/compartido/meta", new Response(JSON.stringify({ texto, img: imgs.length > 0, n: imgs.length, t: Date.now() })));
         for (let i = 0; i < imgs.length; i++)
           await c.put("/compartido/img/" + i, new Response(imgs[i], { headers: { "content-type": imgs[i].type || "image/jpeg" } }));
-      } catch (err) {}
-      return Response.redirect("/?compartido=1#comunidad", 303);
+        await c.put("/compartido/meta", new Response(JSON.stringify({ texto, img: imgs.length > 0, n: imgs.length, t: Date.now() })));
+      } catch {
+        await caches.delete("compartido").catch(()=>{});
+        return Response.redirect(new URL("/?compartido=error#comunidad",url),303);
+      }
+      return Response.redirect(new URL("/?compartido=1#comunidad",url), 303);
     })());
     return;
   }
@@ -74,6 +78,11 @@ self.addEventListener("fetch", (e) => {
 
 // 🔔 Notificaciones al celular: llegan aunque la app esté cerrada.
 // Cada tipo trae su ícono, una tarjeta grande (se ve al desplegarla), botones de acción y su propia vibración.
+self.addEventListener("pushsubscriptionchange", event => {
+  event.waitUntil(self.clients.matchAll({ type:"window", includeUncontrolled:true }).then(clients => {
+    for (const client of clients) client.postMessage({ tipo:"suscripcion" });
+  }));
+});
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { t: "Nexo", b: e.data ? e.data.text() : "" }; }

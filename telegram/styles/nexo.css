@@ -645,6 +645,9 @@ body.equipo-mucho .nx-top::after { content: ""; position: absolute; left: 0; rig
 :root[data-consulta-v1="1"] .nx-consulta-aviso { display: block; }
 #av-preferencias { display: contents; }
 :root[data-consulta-v1="1"] #av-preferencias { display: none; }
+/* Sin operaciones autorizadas en el perfil de transición. Los enlaces antiguos siguen resolviendo. */
+:root[data-consulta-v1="1"] :is(.menu-item[data-v="quiniela"],.menu-item[data-v="retos"],
+  .menu-item[data-v="practica"],.menu-item[data-v="opiniones"],a[href="#practica"]) { display:none !important; }
 :root[data-consulta-v1="1"] #pub,
 :root[data-consulta-v1="1"] .bitacora-escritura,
 :root[data-consulta-v1="1"] #v-bot .mov-btns,

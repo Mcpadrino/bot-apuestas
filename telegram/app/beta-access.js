@@ -26,8 +26,25 @@ export async function bindBetaAccess(onChanged, onInvited) {
   const {flow,emailCode,invitation,standard}=consumeAuthLink(location,history);
 
   let status;
-  try { status = await webRequest("nexo_config"); }
-  catch { return; }
+  const retry = byId("nexo-config-reintentar");
+  // El código del enlace ya se quitó de la URL. Mantenerlo solo en esta llamada.
+  while (true) {
+    try { status = await webRequest("nexo_config"); break; }
+    catch {
+      if (!retry) return;
+      retry.hidden = false;
+      await new Promise(resolve => {
+        function resume() {
+          retry.hidden = true;
+          retry.removeEventListener("click",resume);
+          window.removeEventListener("online",resume);
+          resolve();
+        }
+        retry.addEventListener("click",resume);
+        window.addEventListener("online",resume);
+      });
+    }
+  }
   if (!status?.correo) return;
   if (status.bitacora_personal) document.documentElement.dataset.bitacoraPersonal = "1";
   if (status.interacciones) document.documentElement.dataset.interacciones = "1";

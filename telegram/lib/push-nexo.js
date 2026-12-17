@@ -130,13 +130,20 @@ async function processQueue(action, data) {
     try { batch.push(...await migrationRpc("nexo_fase8_push_eventos_job","lote")); }
     catch { console.warn("Web Push: cola de eventos adicionales no disponible."); }
   }
+  return drainBatch(batch,deliverPush,receipt=>migrationRpc("nexo_fase8_push_job","confirma",receipt));
+}
+
+export async function drainBatch(batch, deliver, confirm) {
+  let incomplete = false;
   for (let i=0; i<batch.length; i+=5) {
-    await Promise.all(batch.slice(i,i+5).map(async item => {
-      const result = await deliverPush(item);
+    const results = await Promise.allSettled(batch.slice(i,i+5).map(async item => {
+      const result = await deliver(item);
       const { despacho, dispositivo, llave, endpoint } = item;
-      await migrationRpc("nexo_fase8_push_job","confirma",{ despacho, dispositivo, llave, endpoint, ...result });
+      await confirm({ despacho, dispositivo, llave, endpoint, ...result });
     }));
+    if (results.some(r=>r.status==="rejected")) incomplete = true;
   }
+  if (incomplete) throw new Error("Hay envíos sin confirmar.");
   return batch.length;
 }
 

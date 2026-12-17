@@ -1,5 +1,6 @@
 const READ_OPERATIONS = new Set(["todas", "movimientos", "feed", "avatares", "perfil", "perfil_ver", "yo"]);
 const pending = new Map();
+export function resetPendingReads() { pending.clear(); }
 
 export async function webRequest(op, { token, datos, ...fields } = {}) {
   const body = JSON.stringify({ op, token, datos, ...fields });
@@ -27,7 +28,10 @@ async function send(body) {
       ? "Estás sin conexión. Revisa tu internet e inténtalo de nuevo."
       : "Se interrumpió la conexión. Actualiza para comprobar si se guardaron tus cambios.");
   }
-  const data = await response.json().catch(() => null);
+  const data = await response.json().catch(() => {
+    if (response.ok) throw new Error("Respuesta incompleta. Actualiza antes de volver a guardar.");
+    return null;
+  });
   if (!response.ok) {
     const error = new Error(data?.error || "No se pudo completar la solicitud.");
     error.status = response.status;

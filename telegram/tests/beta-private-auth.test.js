@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import web from "../api/web.js";
+import { allowAttempt } from "../lib/auth-limits.js";
+
+test("el límite de acceso separa correos, operaciones y orígenes y se recupera",()=>{
+  const ip="192.0.2.1";
+  for (let i=0; i<10; i++) assert.equal(allowAttempt("login",ip,email,0),true);
+  assert.equal(allowAttempt("login",ip,email,1),false);
+  assert.equal(allowAttempt("login","192.0.2.2",email,1),true);
+  assert.equal(allowAttempt("login",ip,"otra@example.test",1),true);
+  assert.equal(allowAttempt("nexo_recuperar",ip,email,1),true);
+  assert.equal(allowAttempt("login",ip,email,600000),true);
+});
 import { consumeAuthLink } from "../app/beta-access.js";
 import { BETA_HOST, BETA_BRANCH, BITACORA_V1_REF } from "../lib/runtime.js";
 
