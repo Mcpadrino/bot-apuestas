@@ -10,8 +10,19 @@ export function sessionToken() {
 export function setSession(token) {
   current = token || null;
   try {
-    if (current) localStorage.setItem(STORAGE_KEY, current);
+    if (current) {
+      const replacingCookie = current === "nexo-cookie" && localStorage.getItem(STORAGE_KEY) === current;
+      localStorage.setItem(STORAGE_KEY, current);
+      if (replacingCookie) localStorage.setItem("nexo-cambio-sesion",crypto.randomUUID());
+    }
     else localStorage.removeItem(STORAGE_KEY);
     return true;
   } catch { return false; }
+}
+
+export function watchSession(onChange) {
+  window.addEventListener("storage", event => {
+    if (event.storageArea !== localStorage) return;
+    if (event.key === STORAGE_KEY || event.key === "nexo-cambio-sesion" || event.key === null) onChange();
+  });
 }

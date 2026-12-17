@@ -220,7 +220,7 @@ export function mountInvitedBeta(api, onSaved, openReports) {
     finally {button.disabled=false;}
   };
   return {
-    show(profile) {current=profile; if (!profile.bienvenida) openWelcome(profile);},
+    show(profile) {current=profile; if (!profile.bienvenida && !welcome.open) openWelcome(profile);},
     async config(guest) {
       const active=++revision;
       byId("nx-invitado-editar").hidden=!guest;
