@@ -715,6 +715,12 @@ async function verifyBetaPilot(guest,owner,{before}) {
   assert.deepEqual(await preserved(),before);
   assert.equal(await get("select altas_sociales as value from privado.nexo_beta_piloto_control"),false);
   await db.exec(await readFile(new URL("migrations/20261213205518_nexo_reanudar_invitacion.sql",root),"utf8"));
+  const migration=await readFile(new URL("consolidacion/20261217010320_nexo_consolidacion_piloto.sql",root),"utf8");
+  const rollback=await readFile(new URL("consolidacion/revertir-alta-miembro.sql",root),"utf8");
+  await db.exec(migration);
+  assert.equal(await get("select has_table_privilege('anon','privado.nexo_identidades','SELECT') as value"),false);
+  assert.equal(await get("select count(*)::int as value from privado.nexo_capacidades_miembro"),29);
+  assert.equal(await get("select count(*)::int as value from privado.nexo_beta_red_permisos"),0);
   const orphan=randomUUID(), orphanEmail="rescate@example.test";
   const nextInvite=()=>guest("crear",{token:owner,email:orphanEmail,dias:1});
   const orphanInvite=await nextInvite();
@@ -817,6 +823,10 @@ async function verifyBetaPilot(guest,owner,{before}) {
   assert.ok((await get(diagnostic)).permisos_en_cuentas_no_activas>parity.permisos_en_cuentas_no_activas);
   assert.ok((await guest("administracion",{token:owner})).auditoria.some(event=>event.accion==="cerrar_sesiones"));
   assert.equal(await get("select has_function_privilege('anon','public.nexo_fase5_publicaciones(text,jsonb,text)','EXECUTE') as value"),false);
+  assert.equal(await get("select habilitada as value from privado.nexo_identidades where auth_id=$1",[celia.id]),false);
+  await db.exec(rollback);
+  assert.equal(await get("select to_regclass('privado.nexo_identidades') is null as value"),true);
+  assert.equal((await guest("perfil",{token:ana.session})).bienvenida,true);
   await db.exec(await readFile(new URL('fase8/desactivar-red-invitados.sql',root),'utf8'));
   await assert.rejects(social('social_perfil_leer',ana.session),/Sesión/);
   assert.equal(await get('select count(*)::int as value from privado.nexo_fase5_publicaciones where id=$1',[postId]),1);

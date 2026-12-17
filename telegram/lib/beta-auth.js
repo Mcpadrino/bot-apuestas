@@ -1,3 +1,4 @@
+import { allowAttempt } from "./auth-limits.js";
 import { AuthClient } from "@supabase/auth-js";
 import { migrationIdentity } from "./migration-v1.js";
 import { nexoPushEnabled } from "./push-nexo.js";
@@ -77,8 +78,12 @@ export function isManagedAuthOperation(op) {
 }
 
 export async function managedAuth(req, res, b, findSession) {
-  const auth = authClient();
   const data = b.datos || {};
+  const email = emailOf(b.op === "login" ? b.usuario : b.op === "registro" ? data.usuario : data.email);
+  if (config("VERCEL") === "1" && !allowAttempt(b.op,req.headers["x-vercel-forwarded-for"] || req.headers["x-forwarded-for"],email)) {
+    return res.status(429).json({error:"Demasiados intentos. Espera unos minutos antes de volver a intentarlo."});
+  }
+  const auth = authClient();
   const recover=email=>auth.resetPasswordForEmail(email,{
     ...(migrationMode() ? {redirectTo:"https://"+BETA_HOST+"/"} : {}),
   });
@@ -89,15 +94,17 @@ export async function managedAuth(req, res, b, findSession) {
       const { data: signed, error } = await auth.signInWithPassword({ email, password: b.pass });
       if (error || !signed.user?.email_confirmed_at) return res.status(401).json({ error: "No se pudo entrar. Revisa tus credenciales y confirma tu correo." });
       const data={id:signed.user.id};
-      let issued=await identity("sesion",data);
-      if (!issued && guestsEnabled(req)) {
-        issued=await guestIdentity("sesion",data)
-          || (guestMayEnroll(req,signed.user.email) ? await guestIdentity("activar",data) : null);
+      let issued;
+      try {
+        issued=await identity("sesion",data);
+        if (!issued && guestsEnabled(req)) {
+          issued=await guestIdentity("sesion",data)
+            || (guestMayEnroll(req,signed.user.email) ? await guestIdentity("activar",data) : null);
+        }
+      } finally {
+        await auth.signOut({ scope:"local" });
       }
-      await auth.signOut({ scope: "local" });
-      if (!issued?.token) return res.status(403).json({ error: migrationMode()
-        ? "Tu correo aún no está vinculado a una cuenta de Bitácora."
-        : "Tu cuenta necesita una invitación vigente para entrar a esta beta." });
+      if (!issued?.token) return res.status(403).json({ error:"Tu cuenta necesita una invitación vigente o la reactivación del administrador." });
       writeSession(res, issued.token);
       return res.status(200).json({ token: "nexo-cookie" });
     }
