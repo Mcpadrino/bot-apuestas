@@ -44,5 +44,11 @@ test("el Service Worker distingue la recepción, el fallo al mostrar y la apertu
   assert.equal(opened,origin+"/#avisos");
   assert.equal(diagnostic.prueba.estado,"abierta");
   assert.equal(diagnostic.prueba.id,id);
+  await handle("notificationclick",{notification:{data:{u:"https://outside.example/"},close(){}}});
+  assert.equal(opened,origin+"/");
+  let change;
+  scope.clients.matchAll=async()=>[{postMessage:data=>{ change=data; }}];
+  await handle("pushsubscriptionchange",{});
+  assert.equal(change.tipo,"suscripcion");
   assert.match(diagnostic.version,/^nexo-shell-\d+$/);
 });

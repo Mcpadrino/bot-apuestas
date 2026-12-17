@@ -60,6 +60,11 @@ export function mountPush(root, api, { deviceName, social, navigate, openMatch }
   const route = (accion, data) => api("push_nexo",{accion,...data});
   const supported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   const browserId = () => { try { return localStorage.getItem(storageKey); } catch { return null; } };
+  function detach() {
+    const id = browserId();
+    try { localStorage.removeItem(storageKey); } catch {}
+    return id;
+  }
   let state, diagnostic, busy = false, generation = 0;
 
   function renderDiagnostics(registration, subscription, vapid, workerInfo) {
@@ -103,6 +108,9 @@ export function mountPush(root, api, { deviceName, social, navigate, openMatch }
   }
 
   async function load(current) {
+    find("prueba").hidden = find("inmediata").hidden = true;
+    find("activar").hidden = true;
+    find("dispositivo").textContent = "Comprobando este dispositivo…";
     const response = await route("estado");
     if (generation !== current) return;
     state = response;
@@ -119,13 +127,15 @@ export function mountPush(root, api, { deviceName, social, navigate, openMatch }
     diagnostic = check;
     const configuredHere = here && check?.coincide && Boolean(subscription) && vapid !== false
       && (subscription.expirationTime == null || subscription.expirationTime > Date.now()) && Notification.permission === "granted";
+    const denied = supported() && Notification.permission === "denied";
     const test = find("prueba");
     const enable = find("activar");
-    enable.hidden = !supported() || configuredHere;
+    enable.hidden = !supported() || configuredHere || denied;
     enable.textContent = here || diagnostic?.suscrito_en ? "Registrar de nuevo este dispositivo" : "Activar en este dispositivo";
     test.hidden = !state.envio || !configuredHere;
     find("inmediata").hidden = test.hidden;
     find("dispositivo").textContent = configuredHere ? "Este dispositivo está registrado y tiene permiso."
+      : denied ? "Las notificaciones están bloqueadas. Permítelas en los ajustes del sitio y pulsa Actualizar."
       : here ? "Revisa el permiso del navegador o registra de nuevo este dispositivo."
       : supported() ? "Este dispositivo aún no está registrado." : "Este navegador no ofrece Web Push. En iPhone, abre Nexo desde la pantalla de inicio.";
     find("envio").textContent = state.envio ? "" : "El envío todavía no está habilitado.";
@@ -139,6 +149,7 @@ export function mountPush(root, api, { deviceName, social, navigate, openMatch }
         await route("baja",{ id:item.id });
         if (active !== generation) return;
         if (item.id === browserId() && supported()) {
+          detach();
           const registration = await navigator.serviceWorker.getRegistration();
           const subscription = await registration?.pushManager.getSubscription();
           await subscription?.unsubscribe().catch(() => {});
@@ -169,7 +180,12 @@ export function mountPush(root, api, { deviceName, social, navigate, openMatch }
     status.textContent = "";
     try { await task(current); }
     catch (error) {
-      if (current === generation) status.textContent = error.message || "No se pudo completar la operación.";
+      if (current === generation) {
+        if (find("dispositivo").textContent === "Comprobando este dispositivo…") {
+          find("dispositivo").textContent = "No se pudo confirmar el registro. Pulsa Actualizar.";
+        }
+        status.textContent = error.message || "No se pudo completar la operación.";
+      }
     } finally {
       if (current === generation) {
         busy = false;
@@ -236,6 +252,14 @@ export function mountPush(root, api, { deviceName, social, navigate, openMatch }
   dialog.querySelector("button").onclick = () => dialog.close();
 
   return {
+    detach,
+    subscriptionChanged() {
+      if (document.documentElement.dataset.pushNexo !== "1" || !browserId()) return;
+      // Renovar exige consentimiento. No reasociar una suscripción antigua a otro usuario.
+      find("prueba").hidden = find("inmediata").hidden = true;
+      status.textContent = "Cambió la suscripción. Pulsa Actualizar para comprobar el registro.";
+      if (!root.hidden && !form.hidden) find("dispositivo").textContent = "Registro pendiente de comprobar.";
+    },
     enter() {
       if (document.documentElement.dataset.pushNexo !== "1") return;
       root.hidden = false;

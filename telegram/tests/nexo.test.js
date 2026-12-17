@@ -401,6 +401,10 @@ test("PWA instalada: actualización aceptada, limpieza segura y shell sin conexi
     await page.goto(url + "/?offline=1", { waitUntil: "domcontentloaded" });
     await page.locator("#v-login").waitFor({ state: "visible" });
     assert.equal(await page.evaluate(async () => Boolean(await caches.match("/api/web"))), false);
+    await page.locator("#nexo-conexion").waitFor({state:"visible"});
+    await context.setOffline(false);
+    await page.locator("#nexo-conexion").waitFor({state:"hidden"});
+    await page.locator("#nexo-config-reintentar").waitFor({state:"hidden"});
   } finally {
     workerVersionOffset = 0;
     await context.close();
@@ -411,8 +415,13 @@ test("el enlace de recuperación se limpia y permite elegir contraseña", async 
   const context = await browser.newContext({ ...devices["Pixel 7"] });
   const page = await context.newPage();
   const fixtureCode = "x".repeat(64);
+  let retryConfig = true;
   await page.route("**/api/web", async route => {
     const { op, datos } = route.request().postDataJSON();
+    if (op === "nexo_config" && retryConfig) {
+      retryConfig = false;
+      return route.fulfill({status:503,json:{error:"Temporal"}});
+    }
     if (op === "nexo_config") return route.fulfill({ json: { correo: true, disponible: true } });
     if (op === "nexo_restablecer") {
       assert.equal(datos.codigo, fixtureCode);
@@ -422,6 +431,9 @@ test("el enlace de recuperación se limpia y permite elegir contraseña", async 
     return route.continue();
   });
   await page.goto(url + "/#auth=restablecer&codigo=" + fixtureCode);
+  await page.locator("#nexo-config-reintentar").waitFor();
+  assert.equal(new URL(page.url()).hash, "");
+  await page.click("#nexo-config-reintentar");
   await page.locator("#nexo-auth-dialog[open]").waitFor({ state: "visible" });
   assert.equal(new URL(page.url()).hash, "");
   assert.equal(await page.locator("#l-user").getAttribute("type"), "email");
@@ -964,6 +976,13 @@ test("Web Push distingue programación, aceptación y diagnóstico del dispositi
     assert.equal(await page.locator("#np-eventos").isHidden(),true);
     await page.click("#np-activar");
     await page.getByText("Este dispositivo está registrado y tiene permiso.").waitFor();
+    assert.equal(await page.locator('.menu-item[data-v="retos"]').first().evaluate(e=>getComputedStyle(e).display),"none");
+    await page.evaluate(()=>navigator.serviceWorker.dispatchEvent(new MessageEvent("message",{data:{tipo:"suscripcion"}})));
+    await page.getByText(/Cambió la suscripción/).waitFor();
+    await page.click("#np-actualizar");
+    await page.getByText("Este dispositivo está registrado y tiene permiso.").waitFor();
+    assert.ok(await page.evaluate(()=>document.getElementById("np-preferencias").getBoundingClientRect().top >=
+      document.getElementById("np-prueba").getBoundingClientRect().bottom));
     await page.getByRole("switch",{name:"Comentarios en tus publicaciones"}).check();
     await page.getByRole("switch",{name:"Horario de silencio"}).check();
     await page.fill("#np-desde","22:00");
@@ -984,6 +1003,11 @@ test("Web Push distingue programación, aceptación y diagnóstico del dispositi
     await page.locator("#np-lista").getByRole("button",{name:"Desactivar"}).click();
     await page.getByText("Dispositivo desactivado.",{exact:true}).waitFor();
     assert.equal(device,null);
+    assert.equal(await page.evaluate(()=>localStorage.getItem("nexo-push-dispositivo")),null);
+    await page.evaluate(()=>{ Notification.permission="denied"; });
+    await page.click("#np-actualizar");
+    await page.getByText(/Las notificaciones están bloqueadas/).waitFor();
+    assert.equal(await page.locator("#np-activar").isHidden(),true);
     await page.goto(url + "/?push=708b8da9-0537-4539-a72d-5e8bdb303be3#inicio");
     await page.locator("#np-destino").getByText("<b>Comentario de prueba</b>",{exact:true}).waitFor();
     await page.locator("#np-destino").getByRole("button",{name:"Cerrar"}).click();
@@ -1079,6 +1103,11 @@ test("una invitada verifica correo, omite preferencias y guarda su perfil en la 
     });
     assert.ok(bounds.outer>=12 && bounds.inner>=12 && bounds.bottom<=420 && bounds.horizontalOverflow===0 && bounds.scrollable);
     await page.fill("#nx-bienvenida-nombre","  Invitada Móvil  ");
+    const refresh=page.waitForResponse(r=>r.url().endsWith("/api/web") && r.request().postDataJSON()?.op==="perfil");
+    await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+    await refresh;
+    await page.waitForLoadState("networkidle");
+    assert.equal(await page.inputValue("#nx-bienvenida-nombre"),"  Invitada Móvil  ");
     await page.fill("#nx-bienvenida-busqueda"," Guadalajara ");
     await page.locator("#nx-bienvenida-busqueda").press("Enter");
     await page.getByText("Elige un equipo de la lista.").waitFor();

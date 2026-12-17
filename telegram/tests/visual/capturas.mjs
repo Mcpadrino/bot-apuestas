@@ -106,6 +106,12 @@ const ESCENAS = [
   ["amb-inmersiva-claro", "equipo", { hash: "inicio", tema: { modo: "claro" }, experiencia: { experiencia: "liquid", origen: "usuario", nivel: "completo", ambiente: "inmersiva" } }],
   ["tema-claro-comunidad", "normal", { hash: "comunidad", tema: { modo: "claro" } }],
   // Comparación (antes · propuestas · después): mismos datos, tamaño y estado. Equipo favorito de prueba «Halcones».
+  ["beta-push", "normal", { hash:"avisos", antes:page=>page.route("**/api/web",async route=>{
+    const {op}=route.request().postDataJSON();
+    if (op==="nexo_config") return route.fulfill({json:{correo:true,disponible:true,solo_consulta:true,push_nexo:true}});
+    if (op==="push_nexo") return route.fulfill({json:{tipos:["comentario"],zona:"America/Mexico_City",dispositivos:[],eventos:true,envio:true}});
+    return route.continue();
+  }), accion:page=>page.locator("#np-preferencias").waitFor(), completa:true }],
   ["cmp-inicio", "equipo", { hash: "inicio", completa: true }],
   ["cmp-perfil", "equipo", { hash: "perfil", antes: social, completa: true }],
   ["cmp-comunidad", "normal", { hash: "comunidad", antes: social }],
@@ -165,6 +171,10 @@ for (const ancho of anchos) {
     await page.waitForTimeout(300);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (overflow > 1) errores.push(`${nombre}@${ancho}: desborde horizontal de ${overflow}px`);
+    if (nombre==="beta-push" && await page.evaluate(()=>{
+      const rect=id=>document.getElementById(id).getBoundingClientRect();
+      return rect("np-preferencias").top < Math.max(rect("np-actualizar").bottom,rect("np-diagnostico").bottom);
+    })) errores.push(`beta-push@${ancho}: las preferencias cubren los controles del dispositivo`);
     if (experiencia && await page.locator("html").getAttribute("data-experiencia") !== experiencia) {
       errores.push(`${nombre}@${ancho}: la experiencia activa no coincide`);
     }

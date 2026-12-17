@@ -1,7 +1,7 @@
 import { bindBetaAccess } from "./beta-access.js";
 import { registerPwa } from "./pwa-update.js";
-import { sportsData, webRequest } from "./api.js";
-import { sessionToken, setSession } from "./session.js";
+import { resetPendingReads, sportsData, webRequest } from "./api.js";
+import { sessionToken, setSession, watchSession } from "./session.js";
 import { mainRoute, resolveRoute } from "./navigation.js";
 import { postImage, resetPostImages, showPostImage } from "./post-images.js";
 import { hiddenCard, orderedCards, relevantGames } from "./home.js";
@@ -102,6 +102,7 @@ const guestCanOpen = view => invitedRoutes.has(view) || (guestJournal && ["resul
 resetPostImages(token);
 
 function guardarSesion(next) {
+  resetPendingReads();
   token = next;
   sesionGeneracion++;
   resetPostImages(next);
@@ -112,7 +113,9 @@ async function api(op, datos) {
   const requestedWith = token;
   const requestedGeneration = sesionGeneracion;
   try {
-    return await webRequest(op, { token: requestedWith, datos });
+    const result = await webRequest(op, { token: requestedWith, datos });
+    if (sesionGeneracion !== requestedGeneration) throw new DOMException("Cambió la sesión.", "AbortError");
+    return result;
   } catch (error) {
     if (error.status === 401 && sesionGeneracion === requestedGeneration && token) {
       salirLocal();
@@ -152,7 +155,10 @@ function mostrarLogin(msg) {
   $("v-login").hidden = false; estado(msg || "");
 }
 function salirLocal() {
+  sesionGeneracion++;
+  resetPendingReads();
   token = null;
+  if ("caches" in window) caches.delete("compartido").catch(()=>{});
   setSession(null);
   resetPostImages();
   bitacora.reset();
@@ -166,12 +172,21 @@ function salirLocal() {
   clearTimeout(feedTimer);
   clearTimeout(guardarTimer);
 }
+watchSession(() => {
+  // Otra pestaña ya cambió la sesión. No modificar su almacenamiento ni reenviar formularios.
+  sesionGeneracion++;
+  token = null;
+  resetPendingReads();
+  document.body.hidden = true;
+  location.reload();
+});
 async function cargar() {
   if (!token) { mostrarLogin(); return; }
+  const generation = sesionGeneracion;
   estado("Cargando…");
   try {
     const requestedWith = token;
-    const [r, mv] = await Promise.all([api("todas"), api("movimientos").catch(() => null)]);
+    const [r, mv] = await Promise.all([api("todas"), guestAccount ? null : api("movimientos").catch(() => null)]);
     if (requestedWith !== token) return;
     if (r.invitado) {
       guestAccount=true;
@@ -188,9 +203,12 @@ async function cargar() {
         button.disabled=!guestCanOpen(button.dataset.v2);
         if (button.disabled) button.title="Aún en preparación para invitados";
       });
-      await cargarPerfil();
+      const loaded = await cargarPerfil();
+      if (generation !== sesionGeneracion) return;
       irA(vista);
-      if (perfil) invitedBeta.show(perfil);
+      if (loaded) invitedBeta.show(loaded);
+      else estado("No se pudo actualizar el perfil. Comprueba tu conexión y vuelve a cargar Nexo.");
+      if (guestCommunity) { bjContar(); bjDesdeUrl(); }
       return;
     }
     bancaInicial = Number(r.banca) || 200;          // ya incluye retiros y depósitos
@@ -222,7 +240,9 @@ async function cargar() {
     revisarYo(); revisarFondoClub();
     revisarTerminos();
     irA(vista);
-  } catch (e) { e.auth ? mostrarLogin(e.message) : estado(e.message || "No se pudo cargar. Toca Actualizar."); }
+  } catch (e) {
+    if (generation === sesionGeneracion) estado(e.message || "No se pudo cargar. Toca Actualizar.");
+  }
 }
 async function hacer(op, datos, errorTxt) {
   try { await api(op, datos); await cargar(); return true; }
@@ -236,8 +256,15 @@ const SECCIONES = {
   hoy: ["📺", "Marcadores"], melate: ["🎱", "Melate"], progol: ["⚽", "Progol"], duelo: ["🥊", "Modelo vs. mercado"], archivo: ["🗄️", "Partidos pasados"],
   lineas: ["📈", "Movimiento de líneas"], guru: ["🔮", "Modelos predictivos"], lol: ["🐉", "LoL Worlds"], comunidad: ["💬", "Comunidad"], quiniela: ["🏆", "Quiniela"], retos: ["⚔️", "Retos"],
   practica: ["🎮", "Práctica"], juegos: ["🕹️", "Minijuegos"], equipo: ["⭐", "Mi equipo"], opiniones: ["📝", "Opiniones"], avisos: ["🔔", "Notificaciones"], configuracion: ["⚙️", "Configuración"], admin: ["🛠️", "Administrador"] };
+const rutasArchivadas = new Set(["practica","quiniela","retos","opiniones"]);
 function irA(v) {
   vista = resolveRoute(v, SECCIONES, yo?.dueno);
+  if (document.documentElement.dataset.consultaV1 === "1" &&
+      rutasArchivadas.has(vista)) {
+    const nombre = SECCIONES[vista][1];
+    vista = vista === "opiniones" && (!guestAccount || guestCommunity) ? "comunidad" : "inicio";
+    estado(nombre + " pertenece a Bitácora y aún no está disponible en esta Beta.");
+  }
   if (guestAccount) {
     if (!guestCanOpen(vista)) vista="inicio";
     if (vista==="resultados") vista="normal";
@@ -834,7 +861,7 @@ document.addEventListener("visibilitychange", () => {
 
 $("menu-salir").addEventListener("click", () => $("salir").click());
 $("salir").addEventListener("click", async () => {
-  const previous = token;
+  const previous = token, dispositivo = pushCenter.detach();
   salirLocal();
   mostrarLogin("Cerraste sesión en este navegador.");
   $("l-btn").disabled = $("r-btn").disabled = true;
@@ -849,7 +876,7 @@ $("salir").addEventListener("click", async () => {
       }
     } catch {}
   }
-  try { await webRequest("salir", { token: previous, datos: { endpoint } }); }
+  try { await webRequest("salir", { token: previous, datos: { endpoint: dispositivo ? undefined : endpoint, dispositivo } }); }
   catch { if (!token) estado("Cerraste sesión en este navegador. El servidor no confirmó la revocación."); }
   finally { $("l-btn").disabled = $("r-btn").disabled = false; }
 });
@@ -2312,11 +2339,17 @@ function compartirApuesta(b) { abrirNuevaHistoria(b); }
 // ---- 📤 llegó algo desde "Compartir" de otra app (Draftea, Caliente, galería…)
 let cmpDatos = null;
 async function revisarCompartido() {
-  if (!/compartido=1/.test(location.search) || !("caches" in window)) return;
+  const share = new URLSearchParams(location.search).get("compartido");
+  if (share === "error") return estado("No se pudo recibir el contenido. Vuelve a compartirlo desde la otra aplicación.");
+  if (share !== "1" || !("caches" in window)) return;
   history.replaceState(null, "", location.pathname + location.hash);
   try {
     const c = await caches.open("compartido"), m = await c.match("/compartido/meta"); if (!m) return;
     const meta = await m.json(), archivos = [];
+    if (!Number.isFinite(meta.t) || Math.abs(Date.now()-meta.t)>300000) {
+      await caches.delete("compartido");
+      return estado("El contenido compartido caducó. Vuelve a compartirlo para continuar.");
+    }
     for (let i = 0; i < (meta.n || (meta.img ? 1 : 0)); i++) {
       const r = await c.match("/compartido/img/" + i) || (i === 0 ? await c.match("/compartido/img") : null);
       if (r) { const bl = await r.blob(); archivos.push(new File([bl], `boleto-${i + 1}.jpg`, { type: bl.type || "image/jpeg" })); }
@@ -5679,11 +5712,15 @@ function aplicarDiseno() {
 }
 // menú: favoritos arriba y secciones ocultas
 function pintarMenuFavs() {
-  const favs = (tema.favs || []).filter(v => SECCIONES[v]), cont = $("menu-favs");
+  const favs = (tema.favs || []).filter(v => Object.hasOwn(SECCIONES,v)
+    && (v !== "admin" || window.__dueno) && (!guestAccount || guestCanOpen(v))
+    && !(document.documentElement.dataset.consultaV1 === "1" && rutasArchivadas.has(v))), cont = $("menu-favs");
   cont.innerHTML = "";
   favs.forEach(v => {
     const orig = document.querySelector(`#menu-items > .menu-item[data-v="${v}"]`); if (!orig) return;
     const c = orig.cloneNode(true); c.classList.add("fav-copia");
+    c.removeAttribute("id");
+    c.querySelectorAll("[id]").forEach(item=>item.removeAttribute("id"));
     c.addEventListener("click", () => { irA(v); setTimeout(cerrarMenu, 120); });
     if (v === vista) c.setAttribute("aria-current", "page");
     cont.append(c);
@@ -6814,6 +6851,7 @@ function bjDesdeUrl(u) {
 if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => {
   const d = e.data || {};
   if (d.tipo === "aviso") bjContar();
+  if (d.tipo === "suscripcion" && token && listo) pushCenter.subscriptionChanged();
   if (d.tipo === "ir") bjDesdeUrl(d.u);
 });
 
@@ -7400,6 +7438,17 @@ async function revisarFondoClub() {
   } catch (e) {}
 }
 
+const conexion = $("nexo-conexion");
+function actualizarConexion() {
+  conexion.hidden = navigator.onLine !== false;
+}
+actualizarConexion();
+window.addEventListener("offline", actualizarConexion);
+window.addEventListener("online", () => {
+  actualizarConexion();
+  if (token && !listo) void cargar();
+  else if (token) void bjContar();
+});
 cargar();
 bindBetaAccess(message => {
   salirLocal();
@@ -7409,6 +7458,7 @@ bindBetaAccess(message => {
   history.replaceState(null,"","#inicio");
   location.reload();
 }).then(() => {
+  if (listo && rutasArchivadas.has(vista)) irA(vista);
   if (listo && vista === "normal") bitacora.enter();
   if (listo && vista === "comunidad") ownStories.enter();
   if (listo && vista === "avisos") pushCenter.enter();
