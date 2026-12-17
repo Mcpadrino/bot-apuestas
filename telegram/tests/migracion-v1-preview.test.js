@@ -41,6 +41,7 @@ before(() => {
       assert.equal(headers.get("authorization"), key.startsWith("sb_secret_") ? null : "Bearer " + key);
       assert.equal(data.p_respaldo, proof);
     }
+    if (fn === "nexo_v1_identidad" && data.p_accion === "salir") return Response.json(true);
     if (fn === "nexo_v1_identidad" && data.p_accion === "estado") return Response.json(true);
     if (fn === "nexo_v1_identidad" && data.p_accion === "resolver") return Response.json(data.p_datos.token === token ? "owner-history" : null);
     if (fn === "web" && data.p_accion === "todas") {
@@ -322,6 +323,11 @@ test("el Web Push propio solo acepta sesiones y trabajadores en el alias Beta au
     const result = await send({accion:"estado",titular:"otra"});
     assert.equal(result.body.llave,override.NEXO_FASE8_PUSH_PUBLIC);
     assert.equal(JSON.stringify(result.body).includes(override.NEXO_FASE8_PUSH_PRIVATE),false);
+    const start = events.length;
+    const logout = await request(web,{op:"salir",host:BETA_HOST,datos:{dispositivo:"708b8da9-0537-4539-a72d-5e8bdb303be3",titular:"otra"}});
+    assert.equal(logout.status,200);
+    const calls = events.slice(start).filter(([,op])=>op==="baja" || op==="salir");
+    assert.deepEqual(calls.slice(0,2),[["nexo_fase8_push","baja"],["nexo_v1_identidad","salir"]]);
     const reply = { code:null };
     await automation({method:"POST",headers:{host:BETA_HOST},body:{op:"nexo_push"}},{
       setHeader(){},status(code){reply.code=code;return this;},json(){},

@@ -127,9 +127,19 @@ export default async function handler(req, res) {
     }
     if (b.op === "salir") {
       const token = webSession(req, txt(b.token, 100));
+      if (managed) writeSession(res);
       if (token && migration) {
-        await migrationIdentity("salir", { token });
-        if (guestsEnabled(req)) await guestIdentity("salir",{token});
+        const id = b.datos?.dispositivo;
+        if (nexoPushEnabled(req) && typeof id === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) {
+          // La RPC resuelve el titular por sesión. Un fallo de Push no debe impedir revocarla.
+          await migrationRpc("nexo_fase8_push","baja",{token,id}).catch(() => {
+            console.warn("No se pudo desvincular el dispositivo al salir.");
+          });
+        }
+        const revocations = [migrationIdentity("salir", { token })];
+        if (guestsEnabled(req)) revocations.push(guestIdentity("salir",{token}));
+        const results = await Promise.allSettled(revocations);
+        if (results.some(r=>r.status==="rejected")) return res.status(503).json({error:"No se confirmó el cierre remoto."});
       }
       else if (token) {
         const endpoint = b.datos?.endpoint;
@@ -139,7 +149,6 @@ export default async function handler(req, res) {
         }
         await rpc("web", "salir", { token });
       }
-      if (managed) writeSession(res);
       return res.status(200).json({ ok: true });
     }
 

@@ -416,6 +416,12 @@ test("consulta aditiva conserva registros y permisos, vincula una identidad y re
   const pending = await diagnostics("estado",token,{huella});
   assert.equal((Date.parse(scheduled.programada)-Date.parse(pending.prueba.creada))/1000,30);
   assert.equal(pending.prueba.estado,"programada");
+  const report = await readFile(new URL("consolidacion/estado-push.sql",root),"utf8");
+  await db.exec("begin");
+  await db.query("update privado.nexo_fase8_push_cola set creado=now()-interval '2 days' where llave=$1",["prueba:"+scheduled.id]);
+  assert.ok((await db.query(report)).rows.some(r=>r.tipo==="prueba" && r.estado==="suscripcion_cambio"));
+  assert.deepEqual(await worker("lote"),[]);
+  await db.exec("rollback");
   assert.deepEqual(await worker("prueba",{prueba:scheduled.id}),[]);
   await db.query("update privado.nexo_fase8_push_cola set siguiente=now() where llave=$1",["prueba:"+scheduled.id]);
   const [scheduledItem] = await worker("prueba",{prueba:scheduled.id});
